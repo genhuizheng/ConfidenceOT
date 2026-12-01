@@ -6,6 +6,8 @@ Means over 8 replicates; 256 native pairs (S1) and 96 conflict / aligned / globa
 0 failures, balanced-solver marginal error < 2e-7. This is the local test scale; the same scripts run on the TACC
 N = 5,000 root (`tacc/submit_otdb.sh splatter_s1|splatter_s2`).
 
+**Variant note (2026-11-30).** ConfidenceOT has two versions, never merged: ConfidenceOT-UOT (unbalanced backbone, solver `confidenceot`) and ConfidenceOT-BOT (balanced backbone, solver `confidenceot_bot`). Every "ConfidenceOT" in this report was the UOT variant and is now named so. ConfidenceOT-BOT at N = 200 (S1 / S2 / S2b, C1-C4) is in `results/ot_depth_benchmark_20261117/splatter_cotbot/` and side by side with exact BOT, BOT, UOT and ConfidenceOT-UOT in `n5000_tacc_20261130/tables/FIVE_WAY_N200.tsv` (RESULTS_SPLATTER_N5000.md).
+
 ## 1 Native scenarios (S1): depth is independent of population in Splatter
 
 Depth carries almost no population information here (η² of log nCount by group 0.013 source / 0.027 target), so any
@@ -20,12 +22,12 @@ All-shared pairs, mean over the 8 levels:
 | C1 | Entropic balanced | 0.692 | 0.050 | 0.050 | 0.043 |
 | C1 | Entropic UOT | 0.712 | 0.051 | 0.051 | 0.043 |
 | C1 | Partial (m 0.8) | 0.937 | 0.116 | 0.116 | 0.101 |
-| C1 | ConfidenceOT | 0.706 | 0.052 | 0.052 | 0.044 |
+| C1 | ConfidenceOT-UOT | 0.706 | 0.052 | 0.052 | 0.044 |
 | C2 | Exact balanced | 0.833 | 0.216 | 0.212 | 0.194 |
 | C2 | Entropic balanced | 0.574 | 0.095 | 0.096 | 0.080 |
 | C2 | Entropic UOT | 0.579 | 0.075 | 0.077 | 0.067 |
 | C2 | Partial (m 0.8) | 0.910 | 0.178 | 0.177 | 0.176 |
-| C2 | ConfidenceOT | 0.578 | 0.082 | 0.085 | 0.069 |
+| C2 | ConfidenceOT-UOT | 0.578 | 0.082 | 0.085 | 0.069 |
 
 - Biology dominates: every solver puts 3-4.7x the independent-coupling mass on the correct population.
 - Depth association is small but real, and it is mostly **within** the correct population (within-group correlation
@@ -38,7 +40,7 @@ All-shared pairs, mean over the 8 levels:
 
 **Unmatched populations.** Entropic UOT's mass loss is not specific to the unmatched population at ε 0.1, λ 1:
 transported share of the lost source population 0.606 vs 0.682 for shared cells (C1). Partial OT is far more specific
-(0.261 vs 0.935, C1). ConfidenceOT's coupling equals its UOT backbone; its specificity is in the gate: C1 rejects 0.55
+(0.261 vs 0.935, C1). ConfidenceOT-UOT's coupling equals its UOT backbone; its specificity is in the gate: C1 rejects 0.55
 of lost-source cells and 0.30 of emerged-target cells while rejecting 0.01-0.08 of shared cells. On C2 the gate
 rejects almost nothing (unmatched 0.001-0.009). At N = 200 the gate is weaker than at N = 5,000 (L1 lost-source 0.27).
 Gate rejections among shared cells lean to shallow cells (Spearman rejection vs log nCount -0.12 to -0.19), but they
@@ -50,7 +52,7 @@ Constructed from L0_matched all_shared by binomial thinning (PLAN.md S2). Read f
 
 **Conflict arm** (correct target groups thinned, wrong groups keep source-like depth), share of the transported mass:
 
-| f | Cost | Exact | Entropic bal. | UOT | Partial | ConfidenceOT | Independent |
+| f | Cost | Exact | Entropic bal. | UOT | Partial | ConfidenceOT-UOT | Independent |
 |---|---|---|---|---|---|---|---|
 | 1 | C1 | 0.904 | 0.777 | 0.789 | 0.967 | 0.788 | 0.204 |
 | 0.1 | C1 | 0.892 | 0.743 | 0.755 | 0.955 | 0.744 | 0.204 |
@@ -59,7 +61,7 @@ Constructed from L0_matched all_shared by binomial thinning (PLAN.md S2). Read f
 | 0.25 | C2 | 0.912 | 0.866 | 0.350 | 0.854 | 0.350 | 0.204 |
 | 0.1 | C2 | 0.886 | 0.860 | **0.081** | 0.873 | **0.081** | 0.204 |
 
-At C2 f = 0.1, UOT / ConfidenceOT send 0.918 of these cells' transported mass to the wrong, depth-similar groups
+At C2 f = 0.1, UOT / ConfidenceOT-UOT send 0.918 of these cells' transported mass to the wrong, depth-similar groups
 (Group3-5) while still transporting 0.485 of their mass. This is the one setting where technical similarity overrides
 biology: an unbalanced coupling on a depth-sensitive cost. Two things prevent it:
 - **a depth-robust cost**: on C1 (rank, cosine) the correct share stays 0.74-0.79 at every f; the small loss goes to the
@@ -67,7 +69,7 @@ biology: an unbalanced coupling on a depth-sensitive cost. Two things prevent it
 - **balanced marginals**: exact and entropic balanced OT stay at 0.86-0.91 on C2, because the thinned target cells must
   receive mass.
 
-The ConfidenceOT gate does not flag this failure on C2 (rejected shared target 0.002 at f 0.1); the coupling is wrong
+The ConfidenceOT-UOT gate does not flag this failure on C2 (rejected shared target 0.002 at f 0.1); the coupling is wrong
 while the gate stays open.
 
 **Aligned arm** (Group1/2 thinned on both sides, so depth tracks biology, η² 0.97 at f 0.1): coupling-depth
@@ -75,7 +77,7 @@ correlation rises to 0.73-0.90 while the correct-group share stays 0.61-0.88. Th
 correct, and it is why coupling-depth correlation alone is not an error measure (`S2_association_vs_harm`).
 
 **Global arm** (whole target thinned, same populations): C1 keeps correct mass 0.73-0.75 down to f 0.1; C2 UOT /
-ConfidenceOT fall to 0.48. On C1 the gate starts rejecting shared target cells at f 0.1 (0.122 overall, 0.35 of the
+ConfidenceOT-UOT fall to 0.48. On C1 the gate starts rejecting shared target cells at f 0.1 (0.122 overall, 0.35 of the
 shallowest quartile): a depth-driven false rejection once depth differs 10-fold.
 
 ## Answer for Dataset A
@@ -119,11 +121,11 @@ level and cost):
   so C2 + UOT fails whenever cells within a side differ strongly in depth, even when depth is biologically
   informative. C1 UOT stays at 0.68-0.85.
 - **Global arm** (whole target thinned to about 1/20 of the source depth at L1-L5): balanced and UOT degrade equally
-  (C1 0.34-0.62, C2 0.29-0.49); exact OT and partial OT keep 0.68-0.94. ConfidenceOT on C1 rejects 0.97-1.00 of the
+  (C1 0.34-0.62, C2 0.29-0.49); exact OT and partial OT keep 0.68-0.94. ConfidenceOT-UOT on C1 rejects 0.97-1.00 of the
   source (asserted mass ≈ 0): with every population shared, a 20-fold depth gap between sides closes the gate, a
   depth-driven reject-all. On C2 it rejects ≤ 0.02 and asserts mass with a false share of 0.69-0.71.
 
-**ConfidenceOT readout.** Its full coupling contains uniform mass on rejected rows, so its correct-group share must be
+**ConfidenceOT-UOT readout.** Its full coupling contains uniform mass on rejected rows, so its correct-group share must be
 read on the retained x retained block (false_asserted_share) together with the rejected fractions, as in the table
 above for the global arm; the per-solver tables keep the full-coupling value for comparability and flag this here.
 
@@ -164,7 +166,7 @@ Script `compare_bot_uot.py`; tables and figures in `results/ot_depth_benchmark_2
   population, 0.7-1.9% of shared cells, false asserted share 0.08-0.12). C1 was selected on L5 Case 2 F1 at N = 5,000;
   this N = 200 comparison does not reselect it.
 - **A global 20-fold depth gap** (S2b global arm) hurts both entropic solvers equally on every cost; exact and partial
-  OT keep 0.74-0.97. The ConfidenceOT gate then rejects 0.93-1.00 of the source on C1, C3, C4 (asserted mass ≤ 0.02)
+  OT keep 0.74-0.97. The ConfidenceOT-UOT gate then rejects 0.93-1.00 of the source on C1, C3, C4 (asserted mass ≤ 0.02)
   although every population is shared, while on C2 it rejects ≤ 0.02 and asserts mass that is 0.70 false. Under a
   conflict on L1-L5 it rejects 0.07-0.34 of shared cells on cosine costs (none on C2).
 - C4 matches identity well but keeps the highest depth correlation (0.11-0.23): depth association without identity
