@@ -4,13 +4,13 @@
 #
 #   Rscript 02_run_cnv_tool.R TOOL INPUT_DIR OUT_DIR SPECIES THREADS
 #     TOOL     infercnv | copykat | scevan | conicsmat
-#     SPECIES  mouse (KP-Tracer: gene symbols, GENCODE vM23 positions) | human (Quinn: Ensembl ids, GENCODE v28 / v19)
+#     SPECIES  mouse (KP-Tracer: gene symbols, GENCODE vM23 positions) | human (Quinn: gene symbols in the units, GENCODE v28 / v19)
 #
 # Reference cells = cells.tsv is_reference (KP: the authors' normal cells; Quinn: none).
 #   infercnv   CreateInfercnvObject + run(cutoff = 0.1 [the documented 10x setting], HMM = FALSE, analysis_mode =
 #              "samples", no_plot = TRUE, resume_mode = FALSE); ref_group_names = the ref_ groups, or NULL (mean of all
 #              cells) without a reference. Profile: obj@expr.data (genes x cells, centred at 1).
-#   copykat    copykat(id.type = "S" mouse / "E" human, genome = "mm10" / "hg20", norm.cell.names = reference cells;
+#   copykat    copykat(id.type = "E" if most names are Ensembl ids else "S", genome = "mm10" / "hg20", norm.cell.names = reference cells;
 #              without a reference cell.line = "yes" (the README's setting for data with no normal cells), plot.genes =
 #              "FALSE"). Profile: $CNAmat without its chrom / chrompos / abspos columns (bins x cells). Cells that fail
 #              its filters are absent.
@@ -59,14 +59,21 @@ if (tool == "infercnv") {
 } else if (tool == "copykat") {
   suppressPackageStartupMessages(library(copykat))
   old <- setwd(work)
-  idt <- if (species == "mouse") "S" else "E"; gen <- if (species == "mouse") "mm10" else "hg20"
+  # id type from the names themselves (2026-11-30: the Quinn units carry symbols, not Ensembl ids; "E" filtered every cell)
+  idt <- if (mean(grepl("^ENS(MUS)?G[0-9]", rownames(counts))) > 0.5) "E" else "S"
+  gen <- if (species == "mouse") "mm10" else "hg20"
   cl <- if (length(ref)) "no" else "yes"
   call <- list(id.type = idt, genome = gen, cell.line = cl, norm.cell.names = if (length(ref)) "reference cells" else "")
   ck <- copykat(rawmat = as.matrix(counts), id.type = idt, genome = gen, cell.line = cl,
                 norm.cell.names = if (length(ref)) ref else "", plot.genes = "FALSE", sam.name = "unit", n.cores = threads)
   setwd(old)
   m <- ck$CNAmat
-  m <- m[, !(colnames(m) %in% c("chrom", "chrompos", "abspos")), drop = FALSE]
+  # annotation columns: hg20 $CNAmat chrom / chrompos / abspos; mm10 abspos, chromosome_name, start_position,
+  # end_position, ensembl_gene_id, mgi_symbol, band (seen in the 2026-11-30 pilot)
+  annot <- c("chrom", "chrompos", "abspos", "chromosome_name", "start_position", "end_position", "ensembl_gene_id",
+             "mgi_symbol", "hgnc_symbol", "band")
+  call$annotation_columns_dropped <- intersect(colnames(m), annot)
+  m <- m[, !(colnames(m) %in% annot), drop = FALSE]
   key <- setNames(cells$cell, make.names(cells$cell))              # copykat may sanitise names
   cn <- ifelse(colnames(m) %in% cells$cell, colnames(m), key[colnames(m)])
   if (anyNA(cn)) fail(sprintf("copykat: %d output columns match no cell", sum(is.na(cn))))
@@ -75,7 +82,8 @@ if (tool == "infercnv") {
   suppressPackageStartupMessages(library(SCEVAN))
   old <- setwd(work)
   call <- list(organism = species, FIXED_NORMAL_CELLS = length(ref) > 0, SUBCLONES = FALSE, plotTree = FALSE)
-  res <- pipelineCNA(as.matrix(counts), sample = "unit", par_cores = threads,
+  # at most 8 forked workers: with 64 the 22k-cell Quinn pilot's workers died (each holds the dense matrix)
+  res <- pipelineCNA(as.matrix(counts), sample = "unit", par_cores = min(threads, 8L),
                      norm_cell = if (length(ref)) ref else NULL, FIXED_NORMAL_CELLS = length(ref) > 0,
                      SUBCLONES = FALSE, plotTree = FALSE, organism = species)
   setwd(old)
