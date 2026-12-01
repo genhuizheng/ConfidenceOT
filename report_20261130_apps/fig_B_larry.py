@@ -224,8 +224,12 @@ Scored day-2 cells (Neu vs Mono): {', '.join(f"{u.replace('LARRY_','')} {int(fb.
 **e**, Exact relatives. Left: for each retained day-2 cell with at least 1 retained sister, the share of its coupling mass
 on its sisters divided by the uniform expectation (sisters / retained target cells); median over cells; dashed line = 1.
 Denominator: retained day-2 cells with at least 1 retained sister (scored cells per unit in `data/e_clone_mass.tsv`).
-Median ratio {cb.median_m_over_uniform.min():.2f}-{cb.median_m_over_uniform.max():.2f} (best): below uniform in every unit, so the
-coupling does not put more mass on actual relatives than on random target cells. Right: share of day-2 cells whose 10
+Median ratio {cb.median_m_over_uniform.min():.2f}-{cb.median_m_over_uniform.max():.2f} (best; the pre-specified readout): the typical
+day-2 cell puts less mass on its relatives than uniform. The distribution is skewed: the mean ratio is 1.0-3.1 and
+31-42% of cells are above uniform (post hoc, `per_cell.tsv.gz`), so a minority of cells concentrate mass on relatives.
+A kNN baseline in a generic expression space reaches similar or higher sister shares in a local pilot
+(`research_20261130_ot_validation/derived/larry_gate_baselines.tsv`; different representation, not a like-for-like
+comparison). Right: share of day-2 cells whose 10
 highest-mass partners include a sister ("top-10 hit"), vs chance: {cb.top10_hit_rate.min()*100:.1f}-{cb.top10_hit_rate.max()*100:.1f}% vs
 {cb.top10_chance.min()*100:.1f}-{cb.top10_chance.max()*100:.1f}%. In the two LK units the hit rate is about 3x chance
 (LK d2->d4 {cb.at['LARRY_LK_d2_to_d4','top10_hit_rate']*100:.1f}% vs {cb.at['LARRY_LK_d2_to_d4','top10_chance']*100:.1f}%), but it concerns under 2% of cells;
@@ -261,7 +265,7 @@ TACC origin: `/scratch/10119/ghzheng/OT_project/larry_20261112/score/` (scored 2
         "d": {"title": "At the published level", "compared": "AUROC across units and configurations, PRESCIENT reference, shuffled-clone null.",
               "observe": "AUROC 0.65-0.81, overlapping PRESCIENT; fate distance below the null in 4/4 units.", "meaning": "Fate-level agreement with independent clones."},
         "e": {"title": "Exact relatives: weak at best", "compared": "Mass on actual sisters vs uniform; top-10 hit vs chance.",
-              "observe": "Mass on sisters is below uniform in every unit; top-10 hits are 3x chance in LK but under 2% of cells.",
+              "observe": "Median mass on sisters is below uniform (mean above: skewed); top-10 hits are 3x chance in LK but under 2% of cells.",
               "meaning": "Fate-level information, not cell-level ancestry."},
     }
     write_text(NAME, cap, src, notes)

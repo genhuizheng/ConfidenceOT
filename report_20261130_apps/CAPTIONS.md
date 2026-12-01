@@ -18,6 +18,10 @@ DC 0.53; CD8 T (0.22) and megakaryocytes (0.31) send most of their retained mass
 cells, so for these two types the coupling does not resolve the labelled type. Over all types, the share of retained mass between
 equal types is 0.67-0.84 per donor against
 0.21-0.42 expected under independence (`same_label.tsv`).
+Independence is the weakest null: a plain nearest-neighbour match in a generic expression space gives 0.88 (1-NN) on the
+local pilot, against 0.77 for the coupling's retained block (post hoc,
+`research_20261130_ot_validation/derived/kang_gate_baselines.tsv`; different representation). Identity preservation is
+therefore expected from any expression matching and is not specific to OT.
 
 **c**, Rejected fraction of each type's cells, per donor (dots) and median (bar), on the Source side (control cells with no
 credible IFN-β counterpart) and the Target side (IFN-β cells with no credible control counterpart). Denominator: that
@@ -84,8 +88,12 @@ Scored day-2 cells (Neu vs Mono): LSK_d2_to_d4 108, LSK_d2_to_d6 128, LK_d2_to_d
 **e**, Exact relatives. Left: for each retained day-2 cell with at least 1 retained sister, the share of its coupling mass
 on its sisters divided by the uniform expectation (sisters / retained target cells); median over cells; dashed line = 1.
 Denominator: retained day-2 cells with at least 1 retained sister (scored cells per unit in `data/e_clone_mass.tsv`).
-Median ratio 0.50-0.76 (best): below uniform in every unit, so the
-coupling does not put more mass on actual relatives than on random target cells. Right: share of day-2 cells whose 10
+Median ratio 0.50-0.76 (best; the pre-specified readout): the typical
+day-2 cell puts less mass on its relatives than uniform. The distribution is skewed: the mean ratio is 1.0-3.1 and
+31-42% of cells are above uniform (post hoc, `per_cell.tsv.gz`), so a minority of cells concentrate mass on relatives.
+A kNN baseline in a generic expression space reaches similar or higher sister shares in a local pilot
+(`research_20261130_ot_validation/derived/larry_gate_baselines.tsv`; different representation, not a like-for-like
+comparison). Right: share of day-2 cells whose 10
 highest-mass partners include a sister ("top-10 hit"), vs chance: 0.3-1.8% vs
 0.3-0.5%. In the two LK units the hit rate is about 3x chance
 (LK d2->d4 1.6% vs 0.5%), but it concerns under 2% of cells;

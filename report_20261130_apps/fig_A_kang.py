@@ -164,6 +164,10 @@ DC {diag['DC']:.2f}; CD8 T ({diag['CD8 T']:.2f}) and megakaryocytes ({diag['Mk']
 cells, so for these two types the coupling does not resolve the labelled type. Over all types, the share of retained mass between
 equal types is {slb.same_label_mass.min():.2f}-{slb.same_label_mass.max():.2f} per donor against
 {slb.independent_expectation.min():.2f}-{slb.independent_expectation.max():.2f} expected under independence (`same_label.tsv`).
+Independence is the weakest null: a plain nearest-neighbour match in a generic expression space gives 0.88 (1-NN) on the
+local pilot, against 0.77 for the coupling's retained block (post hoc,
+`research_20261130_ot_validation/derived/kang_gate_baselines.tsv`; different representation). Identity preservation is
+therefore expected from any expression matching and is not specific to OT.
 
 **c**, Rejected fraction of each type's cells, per donor (dots) and median (bar), on the Source side (control cells with no
 credible IFN-β counterpart) and the Target side (IFN-β cells with no credible control counterpart). Denominator: that

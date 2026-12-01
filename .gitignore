@@ -125,3 +125,4 @@ lineage_validation/**/*.svg
 /report_20261118/out_layoutcheck/
 /report_20261130_apps/out/
 /report_20261130_apps/__pycache__/
+/research_20261130_ot_validation/derived/
