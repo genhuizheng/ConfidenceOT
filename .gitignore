@@ -123,3 +123,5 @@ lineage_validation/**/*.svg
 # 2026-11-18 report: rendered figures, decks and derived panel tables (scripts are tracked)
 /report_20261118/out/
 /report_20261118/out_layoutcheck/
+/report_20261130_apps/out/
+/report_20261130_apps/__pycache__/
