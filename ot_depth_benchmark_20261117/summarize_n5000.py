@@ -172,6 +172,10 @@ def ext_by_level() -> None:
         c["disjoint_wrong"] = c.false_asserted_mass
         e = pd.concat([e, c], ignore_index=True)
     e.loc[~e.method.str.startswith("ConfidenceOT"), "disjoint_wrong"] = 1 - e.correct_mass
+    # balanced plans move every cell's full mass: their relative row / column masses are equal in theory, so a mass
+    # AUROC only ranks numerical residue (solver tolerance) and is not applicable (user 2026-11-30)
+    bal = e.method.isin(["moscot_bal", "moscot_temporal", "cinemaot_tutorial", "cinemaot_default", "ConfidenceOT-BOT (C1)"])
+    e.loc[bal, ["unmatched_auroc_source", "unmatched_auroc_target"]] = np.nan
     lv = ["L1_depth", "L2_depth_dropout", "L3_batch", "L4_batch_perturb", "L5_batch_perturb_imbalance"]
     meth = ["wot", "moscot_bal", "moscot_unbal", "moscot_temporal", "cinemaot_tutorial", "cinemaot_default", "cinemaotw",
             "ConfidenceOT-UOT (C1)", "ConfidenceOT-BOT (C1)"]
@@ -372,6 +376,9 @@ def method_tables(m: pd.DataFrame, e: pd.DataFrame) -> None:
         c = c.rename(columns={"retained_correct_share": "correct_mass", "retained_depth_corr_count_within": "depth_corr_count_within",
                               "mass_auroc_source": "unmatched_auroc_source", "mass_auroc_target": "unmatched_auroc_target"})
         x = pd.concat([x, c], ignore_index=True)
+    # mass AUROC is not applicable to balanced plans (equal row / column masses in theory)
+    bal = x.method.isin(["moscot_bal", "moscot_temporal", "cinemaot_tutorial", "cinemaot_default", "ConfidenceOT-BOT (C1)"])
+    x.loc[bal, ["unmatched_auroc_source", "unmatched_auroc_target"]] = np.nan
     lv2 = lambda d, col: d.groupby(["method", "level"])[[col]].mean().groupby(level="method")
     c1, ss, st, c3 = (x[x.case == k] for k in ("Case1_all_shared", "Case2_source_unmatched", "Case2_target_unmatched", "Case3_none_shared"))
     parts = [span(lv2(c1, "correct_mass"), "correct_mass").add_prefix("case1_"),

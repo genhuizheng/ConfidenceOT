@@ -111,6 +111,12 @@ def external(us: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
         db = ((b.reindex(sb.index, fill_value=0) - sb).abs() / sb[sb > 0]).max()
         dev.append({"level": r.level, "case": r.case, "replicate": r.replicate, "method": r.method, "marginal_dev": float(max(da, db))})
     dev = pd.DataFrame(dev)
+    # a balanced plan cannot carry more same-group mass than sum_g min(a_g, b_g); above it, the marginals were not met
+    cap = {k: pd.concat([sa, sb], axis=1).min(1).sum() for k, (sa, sb) in share.items()}
+    for i, r in e[e.method.isin(BALANCED_EXT)].iterrows():
+        c_ = cap.get((r.level, r.case, r.replicate))
+        if c_ is not None and pd.notna(r.correct_share) and r.correct_share > c_ + 1e-3:
+            e.loc[i, "flag"] = (e.loc[i, "flag"] + "; " if e.loc[i, "flag"] else "") +                 f"correct share above the balanced ceiling {c_:.3f} (marginals not met)"
     # rows that never produced output: CINEMA-OT tutorial disjoint units where the package solver returned NaN
     have = set(zip(e.method, e.level, e.case, e.replicate))
     miss = []
@@ -171,7 +177,9 @@ def main():
                 L.append(f"| {meth} | " + " | ".join(cells) + " |")
             L.append("")
             if q in ("correct_share", "wrong_mass"):
-                g = d.groupby(["level", "method"])[q].mean().dropna().reset_index()
+                # rows whose balanced marginals were not met (above the balanced ceiling) do not compete for "best"
+                ok = ~d.flag.str.contains("above the balanced ceiling", na=False)
+                g = d[ok].groupby(["level", "method"])[q].mean().dropna().reset_index()
                 for v in LV:
                     gv = g[g.level == v]
                     if gv.empty:
@@ -205,7 +213,8 @@ def main():
     b = pd.DataFrame(best)
     b.to_csv(TAB / "COMPARE_ALL_best.tsv", sep="\t", index=False)
     L += ["## Best method per scenario and level", "",
-          "Highest correct share / lowest wrong-group mass / highest F1; methods within 0.005 of the best are listed together. "
+          "Highest correct share / lowest wrong-group mass / highest F1; methods within 0.005 of the best are listed together; "
+          "rows above the balanced ceiling (marginals not met) are excluded. "
           "A higher correct share at a lower transported mass (moscot unbalanced, UOT) means the method matched less mass, "
           "so read it with the mass table.", "",
           "| Scenario | Category | " + " | ".join(LVS[v] for v in LV) + " |", "|---|---|" + "---|" * len(LV)]
@@ -214,7 +223,7 @@ def main():
         L.append(f"| {s} | {c} | " + " | ".join((f"{d.loc[LVS[v], 'best']} ({d.loc[LVS[v], 'value']:.3f})" if LVS[v] in d.index else "—") for v in LV) + " |")
     # flags
     L += ["", "## Flags (secondary)", ""]
-    fl = a[a.flag != ""].groupby(["method", "flag"]).size().reset_index(name="rows")
+    fl = a[a.flag != ""].assign(flag=lambda d: d.flag.str.replace(r"ceiling [0-9.]+", "ceiling", regex=True)).groupby(["method", "flag"]).size().reset_index(name="rows")
     for _, r in fl.iterrows():
         L.append(f"- {r.method}: {r.flag}, {r.rows} rows")
     if not dev.empty:

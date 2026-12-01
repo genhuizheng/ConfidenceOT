@@ -344,11 +344,14 @@ def panels_ext():
                               "mass_auroc_source": "unmatched_auroc_source", "mass_auroc_target": "unmatched_auroc_target"})
         e = pd.concat([e, c], ignore_index=True)
     meth = [m for m in EXT if m in set(e.method)]
+    # mass AUROC is not applicable to balanced plans (every row / column carries its full mass in theory)
+    bal_m = ["moscot_bal", "moscot_temporal", "cinemaot_tutorial", "cinemaot_default", "confidenceot_c1_balanced"]
+    e.loc[e.method.isin(bal_m), ["unmatched_auroc_source", "unmatched_auroc_target"]] = np.nan
     c1 = e[e.case == "Case1_all_shared"]
     dot_methods(c1, "correct_mass", meth, "All populations shared, L1-L5", "E1_ext_correct", "Correct matching mass", ref=0.2)
     dot_methods(c1, "depth_corr_count_within", meth, "All populations shared, L1-L5", "E2_ext_within_depth_corr",
                 "Within-group depth correlation", xlim=(-0.05, 0.85))
-    m2 = [m for m in meth + ["cinemaotw"] if m in set(e.method)]
+    m2 = [m for m in meth + ["cinemaotw"] if m in set(e.method) and m not in bal_m]
     dot_methods(e[e.case == "Case2_source_unmatched"], "unmatched_auroc_source", m2, "Source population unmatched",
                 "E3_ext_auroc_source", "Unmatched AUROC (source)", ref=0.5)
     dot_methods(e[e.case == "Case2_target_unmatched"], "unmatched_auroc_target", [m for m in m2 if m != "cinemaotw"],

@@ -78,8 +78,8 @@ Case 3 recall is 0.975-1.000 and false asserted mass 0 for both versions at ever
 - On the 60 units, ConfidenceOT-UOT has:
   - lower false rejection (source 0.016 vs 0.034 when all populations are shared);
   - less false asserted mass (0.023-0.035 vs 0.033-0.050);
-  - a usable mass-based unmatched signal (AUROC source 0.91, target 0.82). ConfidenceOT-BOT's marginals are fixed by
-    the balanced plan (0.60 / 0.45).
+  - a mass-based unmatched signal (AUROC source 0.91, target 0.82). A balanced plan moves every cell's full mass, so
+    ConfidenceOT-BOT has none: the AUROC is not applicable.
 
 Supporting metrics (defined before these runs, read for both versions):
 - matching accuracy on the retained support;
@@ -374,7 +374,7 @@ couplings and gates. Per-level tables are in `tables/EXT_BY_LEVEL.md`; Rejection
 | False rejection of shared cells (all shared: source / target) | 0.016 / 0.069 | 0.034 / 0.073 |
 | False asserted mass (all shared / disjoint) | 0.035 / 0.000 | 0.050 / 0.000 |
 | Within-group depth correlation on retained x retained | 0.068 | 0.068 |
-| Mass AUROC for unmatched cells (source / target) | 0.908 / 0.819 | 0.602 / 0.454 |
+| Mass AUROC for unmatched cells (source / target) | 0.908 / 0.819 | not applicable (balanced plan) |
 
 The full-coupling correct share (uniform mass on rejected rows included) is 0.72-0.89. It is listed only to show that
 effect and is not read as matching.
@@ -392,7 +392,8 @@ External comparison, per level (`EXT_BY_LEVEL.md`):
 - Threshold-free unmatched signal (AUROC):
   - source side: moscot unbalanced 0.98-1.00, WOT 0.86-1.00, CINEMA-OTW 0.94-0.98, ConfidenceOT-UOT 0.75-0.99;
   - target side: WOT 0.62-1.00, moscot unbalanced 0.74-0.97, ConfidenceOT-UOT 0.65-0.92;
-  - the balanced methods and CINEMA-OT are near 0.5.
+  - not applicable to balanced plans (moscot balanced / temporal, CINEMA-OT, ConfidenceOT-BOT): every row carries
+    its full mass, and the AUROCs computed earlier (0.4-0.7) only ranked solver residue.
   - AUROC ranks cells but makes no decision. Only the two ConfidenceOT versions output a rejection, so only they have
     an F1 above 0.
 - Disjoint populations: every external coupling links different groups with all of its transported mass. moscot
@@ -403,7 +404,10 @@ Validity of the external comparison:
   for that case.
 - Iteration caps (user 2026-11-30): a result at the cap is a result. moscot reports `converged = False` on 12 of 15
   all-shared units for balanced and for temporal (L1-L4, at the authors' ε 1e-3), and on 1 target-unmatched unit each.
-  These rows are used as they are.
+  These rows are used as they are, with flags. On the all-shared units at L1-L4, 22 of the 24 non-converged
+  balanced / temporal rows have a correct share (0.991-1.000) above the balanced ceiling of 0.988. That is impossible
+  for a plan that meets its marginals; their population marginals deviate by up to 4.7%. They are flagged and excluded
+  from "best" (`COMPARE_ALL.md`).
 - CINEMA-OT default stays near the independent coupling (correct 0.22-0.29). With the same number of confounders as the
   tutorial setting, its 10x larger smoothness flattens the plan: a property of the package default. The tutorial setting
   is the informative CINEMA-OT arm.
