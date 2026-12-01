@@ -164,16 +164,18 @@ DC {diag['DC']:.2f}; CD8 T ({diag['CD8 T']:.2f}) and megakaryocytes ({diag['Mk']
 cells, so for these two types the coupling does not resolve the labelled type. Over all types, the share of retained mass between
 equal types is {slb.same_label_mass.min():.2f}-{slb.same_label_mass.max():.2f} per donor against
 {slb.independent_expectation.min():.2f}-{slb.independent_expectation.max():.2f} expected under independence (`same_label.tsv`).
-Independence is the weakest null: a plain nearest-neighbour match in a generic expression space gives 0.88 (1-NN) on the
-local pilot, against 0.77 for the coupling's retained block (post hoc,
-`research_20261130_ot_validation/derived/kang_gate_baselines.tsv`; different representation). Identity preservation is
-therefore expected from any expression matching and is not specific to OT.
+Independence is the weakest null. A plain 1-nearest-neighbour match in the OT's own coordinates (rebuilt exactly,
+checked against each run's cost) keeps the type for 0.72-0.94 of retained control cells, above the coupling's
+retained block in every unit (post hoc, `results/app_search_20261117/posthoc_20261130/knn_identity.tsv`). Identity
+preservation is a property of the geometry, not evidence for OT.
 
 **c**, Rejected fraction of each type's cells, per donor (dots) and median (bar), on the Source side (control cells with no
 credible IFN-β counterpart) and the Target side (IFN-β cells with no credible control counterpart). Denominator: that
 donor's cells of that type on that side. Overall donor median: Source {allrej['source']:.3f}, Target {allrej['target']:.3f}.
 Rejection is low everywhere and highest in CD14+ monocytes on the Source side. Small types (DC, Mk: 203 / 122 control
-cells over 8 donors) give noisy per-donor values.
+cells over 8 donors) give noisy per-donor values. Within each quartile of sequencing depth the monocytes stay above the
+lymphoid cells (CD14+ 0.08-0.17, FCGR3A+ 0.04-0.29, CD4 T 0.00-0.06; donor medians; post hoc,
+`posthoc_20261130/depth_stratified_contrasts.tsv`), so the pattern is not a depth artefact.
 
 **d**, Source rejected fraction (donor median) against the IFN-α/γ hallmark score shift of matched cells (coupling-weighted
 mean over each control cell's retained IFN-β partners minus its own score; donor median of the type mean). The two

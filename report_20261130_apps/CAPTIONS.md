@@ -18,16 +18,18 @@ DC 0.53; CD8 T (0.22) and megakaryocytes (0.31) send most of their retained mass
 cells, so for these two types the coupling does not resolve the labelled type. Over all types, the share of retained mass between
 equal types is 0.67-0.84 per donor against
 0.21-0.42 expected under independence (`same_label.tsv`).
-Independence is the weakest null: a plain nearest-neighbour match in a generic expression space gives 0.88 (1-NN) on the
-local pilot, against 0.77 for the coupling's retained block (post hoc,
-`research_20261130_ot_validation/derived/kang_gate_baselines.tsv`; different representation). Identity preservation is
-therefore expected from any expression matching and is not specific to OT.
+Independence is the weakest null. A plain 1-nearest-neighbour match in the OT's own coordinates (rebuilt exactly,
+checked against each run's cost) keeps the type for 0.72-0.94 of retained control cells, above the coupling's
+retained block in every unit (post hoc, `results/app_search_20261117/posthoc_20261130/knn_identity.tsv`). Identity
+preservation is a property of the geometry, not evidence for OT.
 
 **c**, Rejected fraction of each type's cells, per donor (dots) and median (bar), on the Source side (control cells with no
 credible IFN-β counterpart) and the Target side (IFN-β cells with no credible control counterpart). Denominator: that
 donor's cells of that type on that side. Overall donor median: Source 0.042, Target 0.037.
 Rejection is low everywhere and highest in CD14+ monocytes on the Source side. Small types (DC, Mk: 203 / 122 control
-cells over 8 donors) give noisy per-donor values.
+cells over 8 donors) give noisy per-donor values. Within each quartile of sequencing depth the monocytes stay above the
+lymphoid cells (CD14+ 0.08-0.17, FCGR3A+ 0.04-0.29, CD4 T 0.00-0.06; donor medians; post hoc,
+`posthoc_20261130/depth_stratified_contrasts.tsv`), so the pattern is not a depth artefact.
 
 **d**, Source rejected fraction (donor median) against the IFN-α/γ hallmark score shift of matched cells (coupling-weighted
 mean over each control cell's retained IFN-β partners minus its own score; donor median of the type mean). The two
@@ -66,7 +68,9 @@ the pair), and all target-day cells. Denominators: day-2 cells with / without si
 target cells. Rejection does not separate cells with and without relatives: e.g. LSK d2->d4
 0.24 vs 0.25; in both LK units cells
 with sisters are rejected more (d2->d4 0.41 vs 0.29; d2->d6
-0.91 vs 0.70), the opposite of what a 'no descendant' reading would predict.
+0.91 vs 0.70), the opposite of what a 'no descendant' reading would predict; this holds within every quartile of sequencing depth (post hoc,
+`results/app_search_20261117/posthoc_20261130/depth_stratified_contrasts.tsv`), although overall rejection falls
+steeply with depth (source 0.68 in the shallowest quartile vs 0.27 in the deepest, median over units).
 Day-6 units reject most day-2 cells (0.72 LSK, 0.72 LK).
 † M4-E calibration flag (LSK_d2->d4, LK_d2->d6); shown, not removed.
 
@@ -91,9 +95,10 @@ Denominator: retained day-2 cells with at least 1 retained sister (scored cells 
 Median ratio 0.50-0.76 (best; the pre-specified readout): the typical
 day-2 cell puts less mass on its relatives than uniform. The distribution is skewed: the mean ratio is 1.0-3.1 and
 31-42% of cells are above uniform (post hoc, `per_cell.tsv.gz`), so a minority of cells concentrate mass on relatives.
-A kNN baseline in a generic expression space reaches similar or higher sister shares in a local pilot
-(`research_20261130_ot_validation/derived/larry_gate_baselines.tsv`; different representation, not a like-for-like
-comparison). Right: share of day-2 cells whose 10
+In the OT's own coordinates (rebuilt exactly), plain kNN-10 finds a sister in its top 10 as rarely as the coupling
+(0.4-2.9% vs 0.3-1.8% of cells), and kNN-50 predicts Neu vs Mono fate about as well (AUROC 0.62-0.89 vs 0.67-0.78;
+post hoc, `results/app_search_20261117/posthoc_20261130/knn_fate_larry.tsv`, `knn_sisters.tsv`): fate-level
+agreement is a property of the expression geometry, not specific to OT. Right: share of day-2 cells whose 10
 highest-mass partners include a sister ("top-10 hit"), vs chance: 0.3-1.8% vs
 0.3-0.5%. In the two LK units the hit rate is about 3x chance
 (LK d2->d4 1.6% vs 0.5%), but it concerns under 2% of cells;
@@ -126,8 +131,11 @@ expand at 7 dpi, are rejected less as 3->7 dpi Targets (0.33). Mirror image on t
 0.70 at 7->30 dpi). Cardiomyocytes are almost never rejected. Endocardium is rejected heavily as a
 Source at Ctrl->3 dpi and 3->7 dpi (ventricle 0.55 / 0.55,
 atrium 0.74 / 0.51); so are 3-dpi macrophages
-(0.87) and neutrophils (0.77) at 3->7 dpi. Whether the endocardial rejection
-reflects an injury response of the endocardium is a hypothesis, not tested here. Rejection means no credible
+(0.87) and neutrophils (0.77) at 3->7 dpi. Stratified by sequencing depth (post hoc,
+`results/app_search_20261117/posthoc_20261130/depth_stratified_contrasts.tsv`, Ctrl->3 dpi): the endocardial Source
+rejection is largely a depth effect (atrium 0.93 / 0.93 / 0.70 / 0.30 from the shallowest to the deepest quartile),
+col11a1a and proliferating fibroblasts are rejected as Targets in every quartile (0.83-1.00), and col12a1a Target
+rejection rises with depth (0.00 / 0.36 / 0.40 / 0.92), which is unexplained. Rejection means no credible
 counterpart on the other side; it is not proof of a new lineage, of cell death or of differentiation.
 
 **c**, For the retained target cells of col12a1a and nppc fibroblasts, the share of their incoming retained mass that

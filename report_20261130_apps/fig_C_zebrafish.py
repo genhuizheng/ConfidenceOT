@@ -245,8 +245,11 @@ expand at 7 dpi, are rejected less as 3->7 dpi Targets ({r('3dpi_to_7dpi','targe
 {r('7dpi_to_30dpi','source','Fibroblasts (nppc)'):.2f} at 7->30 dpi). Cardiomyocytes are almost never rejected. Endocardium is rejected heavily as a
 Source at Ctrl->3 dpi and 3->7 dpi (ventricle {r('Ctrl_to_3dpi','source','Endocardium (Ventricle)'):.2f} / {r('3dpi_to_7dpi','source','Endocardium (Ventricle)'):.2f},
 atrium {r('Ctrl_to_3dpi','source','Endocardium (Atrium)'):.2f} / {r('3dpi_to_7dpi','source','Endocardium (Atrium)'):.2f}); so are 3-dpi macrophages
-({r('3dpi_to_7dpi','source','Macrophages'):.2f}) and neutrophils ({r('3dpi_to_7dpi','source','Neutrophils'):.2f}) at 3->7 dpi. Whether the endocardial rejection
-reflects an injury response of the endocardium is a hypothesis, not tested here. Rejection means no credible
+({r('3dpi_to_7dpi','source','Macrophages'):.2f}) and neutrophils ({r('3dpi_to_7dpi','source','Neutrophils'):.2f}) at 3->7 dpi. Stratified by sequencing depth (post hoc,
+`results/app_search_20261117/posthoc_20261130/depth_stratified_contrasts.tsv`, Ctrl->3 dpi): the endocardial Source
+rejection is largely a depth effect (atrium 0.93 / 0.93 / 0.70 / 0.30 from the shallowest to the deepest quartile),
+col11a1a and proliferating fibroblasts are rejected as Targets in every quartile (0.83-1.00), and col12a1a Target
+rejection rises with depth (0.00 / 0.36 / 0.40 / 0.92), which is unexplained. Rejection means no credible
 counterpart on the other side; it is not proof of a new lineage, of cell death or of differentiation.
 
 **c**, For the retained target cells of col12a1a and nppc fibroblasts, the share of their incoming retained mass that
