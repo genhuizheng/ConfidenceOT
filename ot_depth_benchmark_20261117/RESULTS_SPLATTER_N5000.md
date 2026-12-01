@@ -33,6 +33,21 @@ Panels:
 - `E1` / `E2` / `E3` (external);
 - `D3_gate_global_f0.1_COT-UOT` (the failure mode).
 
+## All methods x scenarios x L0-L5 (user 2026-11-30)
+
+Full numerical tables: `tables/COMPARE_ALL.md` (`compare_all_methods_n5000.py`). Covered: exact BOT, BOT, UOT,
+ConfidenceOT-BOT, ConfidenceOT-UOT (C1, L0-L5) and WOT, moscot x 3, CINEMA-OT x 2, CINEMA-OTW (authors' settings, L1-L5;
+L0 not run). The categories are kept apart:
+- A, matching quality: correct share on the method's support, transported mass, wrong-group mass;
+- B, rejection F1: only for methods with a rejection output; the others are "no rejection output", not F1 = 0.
+
+Convergence and validity flags are secondary:
+- moscot balanced / temporal: not converged on 13 rows each, all finite. Population-level marginal deviation median
+  0.2%, max 4.7%.
+- CINEMA-OT tutorial: 10 disjoint rows are a numerical failure (the package solver returned NaN). In finished rows its
+  population-level marginal deviation is median 5%, max 29%.
+- No NaN / Inf anywhere else.
+
 ## Primary metric: Rejection F1, and the main version (user 2026-11-30)
 
 The core metric is the protocol's Case 2 Rejection F1 (effective readout, `summarize_local.py`). It is shown with its
