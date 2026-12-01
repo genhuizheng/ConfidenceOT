@@ -308,7 +308,7 @@ equivalent partners is not a mismatch (correctness is the y axis).
 f = 0.1). Fraction of shared cells rejected by the gate, source (blue) and target (orange). From L1 on (target depth
 about 1/20 of the source) both versions reject 0.90-1.00 of the source although every cell has a counterpart. From L3
 on the source is rejected entirely and the target keeps its cells, which then have no partner (asserted mass 0). At L0
-(10-fold gap only) the source is kept and 0.15-0.17 of the target is rejected.
+(10-fold gap only) the source is kept and about 0.16 of the target is rejected.
 
 Data: `out/Figure2_v2/data/`. Sources and code: `sources.md`.
 """
