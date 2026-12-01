@@ -10,7 +10,7 @@
 #   infercnv   CreateInfercnvObject + run(cutoff = 0.1 [the documented 10x setting], HMM = FALSE, analysis_mode =
 #              "samples", no_plot = TRUE, resume_mode = FALSE); ref_group_names = the ref_ groups, or NULL (mean of all
 #              cells) without a reference. Profile: obj@expr.data (genes x cells, centred at 1).
-#   copykat    copykat(id.type = "E" if most names are Ensembl ids else "S", genome = "mm10" / "hg20", norm.cell.names = reference cells;
+#   copykat    (cells named c1..cN inside the call) copykat(id.type = "E" if most names are Ensembl ids else "S", genome = "mm10" / "hg20", norm.cell.names = reference cells;
 #              without a reference cell.line = "yes" (the README's setting for data with no normal cells), plot.genes =
 #              "FALSE"). Profile: $CNAmat without its chrom / chrompos / abspos columns (bins x cells). Cells that fail
 #              its filters are absent.
@@ -63,10 +63,16 @@ if (tool == "infercnv") {
   idt <- if (mean(grepl("^ENS(MUS)?G[0-9]", rownames(counts))) > 0.5) "E" else "S"
   gen <- if (species == "mouse") "mm10" else "hg20"
   cl <- if (length(ref)) "no" else "yes"
-  call <- list(id.type = idt, genome = gen, cell.line = cl, norm.cell.names = if (length(ref)) "reference cells" else "")
-  ck <- copykat(rawmat = as.matrix(counts), id.type = idt, genome = gen, cell.line = cl,
-                norm.cell.names = if (length(ref)) ref else "", plot.genes = "FALSE", sam.name = "unit", n.cores = threads)
-  setwd(old)
+  call <- list(id.type = idt, genome = gen, cell.line = cl, norm.cell.names = if (length(ref)) "reference cells" else "",
+               cell_names = "c1..cN inside copykat, mapped back")
+  # copykat sees syntactic names c1..cN (2026-11-30: in cell.line mode baseline.synthetic returns a data.frame, whose
+  # check.names turns "-1" barcodes into ".1", so its clusters matched no cell and CNA.MCMC got an empty clu)
+  alias <- setNames(cells$cell, paste0("c", seq_len(nrow(cells))))
+  rm_ <- as.matrix(counts); colnames(rm_) <- names(alias)
+  ck <- copykat(rawmat = rm_, id.type = idt, genome = gen, cell.line = cl,
+                norm.cell.names = if (length(ref)) names(alias)[alias %in% ref] else "", plot.genes = "FALSE",
+                sam.name = "unit", n.cores = threads)
+  rm(rm_); setwd(old)
   m <- ck$CNAmat
   # annotation columns: hg20 $CNAmat chrom / chrompos / abspos; mm10 abspos, chromosome_name, start_position,
   # end_position, ensembl_gene_id, mgi_symbol, band (seen in the 2026-11-30 pilot)
@@ -74,8 +80,7 @@ if (tool == "infercnv") {
              "mgi_symbol", "hgnc_symbol", "band")
   call$annotation_columns_dropped <- intersect(colnames(m), annot)
   m <- m[, !(colnames(m) %in% annot), drop = FALSE]
-  key <- setNames(cells$cell, make.names(cells$cell))              # copykat may sanitise names
-  cn <- ifelse(colnames(m) %in% cells$cell, colnames(m), key[colnames(m)])
+  cn <- unname(alias[colnames(m)])
   if (anyNA(cn)) fail(sprintf("copykat: %d output columns match no cell", sum(is.na(cn))))
   profile <- t(as.matrix(m)); rownames(profile) <- cn
 } else if (tool == "scevan") {
