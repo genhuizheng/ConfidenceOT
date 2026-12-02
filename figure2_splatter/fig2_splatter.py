@@ -4,12 +4,12 @@
 
 Panel a is the v2 design panel (report_20261118/fig2_v2_n5000.panel_a), unchanged except for its position.
 Inputs (results/ot_depth_benchmark_20261117/n5000_tacc_20261130/ unless stated):
-  tables/COMPARE_ALL_long.tsv         b-d: correct-group share per fit and method (compare_all_methods_n5000.py), flags
-  tables/F1_BY_SCENARIO_per_fit.tsv   f: Rejection F1 / FRR per fit (PLAN definition, effective readout), cost C1
-  METRICS_n5000.tsv                   e (gate-free mass-level reference at N = 5,000), f (global arm)
-  figure2_splatter/data/e_n5000_CELL_CURVES.tsv, e_n5000_CELL_GATE.tsv   e: ConfidenceOT cell level (TACC job 1186980,
+  tables/COMPARE_ALL_long.tsv         b-d: correct-group share per fit and method (compare_all_methods_n5000.py), flags; e: matched mass in the disjoint case (wrong_mass)
+  tables/F1_BY_SCENARIO_per_fit.tsv   g: Rejection F1 / FRR per fit (PLAN definition, effective readout), cost C1
+  METRICS_n5000.tsv                   f (gate-free mass-level reference at N = 5,000), g (global arm)
+  figure2_splatter/data/e_n5000_CELL_CURVES.tsv, e_n5000_CELL_GATE.tsv   f: ConfidenceOT cell level (TACC job 1186980,
                                       tacc/score_cell_level_cot.py on the saved v3-grid couplings and gates)
-  figure2_splatter/data/e_cell_level_n200.tsv   e: gate-free cell level at N = 200 (cell_level_n200.py)
+  figure2_splatter/data/e_cell_level_n200.tsv   f: gate-free cell level at N = 200 (cell_level_n200.py)
 Writes figure2_splatter/out/Figure2 (figure, panel crops, panels json) and figure2_splatter/out/source_data/*.tsv.
 """
 from __future__ import annotations
@@ -41,7 +41,7 @@ EXTERNAL = ["WOT", "moscot balanced", "moscot temporal", "moscot unbalanced", "C
 METHODS = INTERNAL + EXTERNAL
 COL = dict(v2.MCOL) | {"WOT": "#8FB0C6", "moscot balanced": "#6E8E7D", "moscot temporal": "#A9C4A0",
                        "moscot unbalanced": "#3E6B55", "CINEMA-OT tutorial": "#BCA177", "CINEMA-OT default": "#E3D3A8"}
-H = 7.85
+H = 9.05
 
 
 class Shifted:
@@ -86,6 +86,18 @@ def load():
                              "rows_above_balanced_ceiling": ceil, "rows_not_converged": nconv, "rows_numerical_failure": fail})
     bars = pd.DataFrame(bars)
     bars.to_csv(SRC_DATA / "b_c_d_correct_group_share.tsv", sep="\t", index=False)
+    dis = []   # Case 3: no correct group exists, so all matched mass is wrong (wrong_mass = matched mass)
+    for m in METHODS:
+        for lv in LV:
+            d = ca[(ca.case == "populations_disjoint") & (ca.method == m) & (ca.level == lv)]
+            if d.empty:
+                dis.append({"method": m, "level": lv, "status": "not run", "n": 0, "fits": 0}); continue
+            mu, sd = mstd(d.wrong_mass)
+            dis.append({"method": m, "level": lv, "status": "ok" if d.wrong_mass.notna().any() else "failed",
+                        "n": int(d.wrong_mass.notna().sum()), "fits": len(d), "wrong_mass_mean": mu, "wrong_mass_sd": sd,
+                        "rows_numerical_failure": int(d.flag.str.startswith("numerical failure").sum())})
+    dis = pd.DataFrame(dis)
+    dis.to_csv(SRC_DATA / "e_disjoint_matched_mass.tsv", sep="\t", index=False)
 
     cur = pd.read_csv(DATA / "e_n5000_CELL_CURVES.tsv", sep="\t")
     gate = pd.read_csv(DATA / "e_n5000_CELL_GATE.tsv", sep="\t")
@@ -110,12 +122,12 @@ def load():
     g = g.assign(method=g.solver.map({"confidenceot": UOTV, "confidenceot_bot": BOTV}))
     g[["level", "replicate", "method", "rejected_fraction_shared_source", "rejected_fraction_shared_target"]].to_csv(
         SRC_DATA / "f_global_arm_C1.tsv", sep="\t", index=False)
-    return bars, cur, gate, gfr, n2, f1, g
+    return bars, dis, cur, gate, gfr, n2, f1, g
 
 
 # --------------------------------------------------------------------------------------------------------- panels
 def method_key(sh):
-    x0, y0 = 3.25, 6.05
+    x0, y0 = 3.25, 7.25
     ax = sh.ax(x0, y0, 3.9, 1.72); ax.set_xlim(0, 3.9); ax.set_ylim(0, 1.72); fs.blank(ax)
     ax.text(0.0, 1.62, "Methods (same colours in every panel)", fontsize=fs.FS_TITLE, color=fs.INK, va="top")
     ax.text(0.0, 1.36, "Same cost, controlled (C1 representation, ε = 0.1)", fontsize=fs.FS_ANNOT, color=fs.INK, va="top")
@@ -175,9 +187,43 @@ def bars_panel(sh, bars, case, letter, y0, title):
         ax.axvline(i - 0.5, color=fs.GUIDE, lw=0.5, zorder=0)
 
 
+def disjoint_panel(sh, dis, letter, y0, title):
+    """Case 3 (no population shared): matched mass of every method; all of it joins different populations, 0 is ideal."""
+    x0, x1, y1 = 0.0, 7.2, y0 + 1.18
+    sh.panel(letter, x0, y0, x1, y1, title)
+    ax = sh.ax(0.50, y0 + 0.26, 6.62, 0.70); fs.tidy(ax)
+    d = dis.set_index(["level", "method"])
+    nm, gw = len(METHODS), 0.86
+    w = gw / nm
+    for i, lv in enumerate(LV):
+        for j, mth in enumerate(METHODS):
+            x = i + (j - (nm - 1) / 2) * w
+            r = d.loc[(lv, mth)]
+            if r.status == "failed":
+                ax.text(x, 0.04, "failed", ha="center", va="bottom", fontsize=fs.FS_ANNOT - 0.4, color=fs.INK, rotation=90)
+                continue
+            if r.status != "ok":
+                continue
+            c = COL[mth]
+            fc, ec, hatch = ("white", c, "//////") if mth == BOTV else (c, c, None)
+            ax.bar(x, r.wrong_mass_mean, w * 0.92, color=fc, edgecolor=ec, lw=0.6, hatch=hatch, zorder=2)
+            if pd.notna(r.wrong_mass_sd) and r.wrong_mass_sd > 0:
+                ax.errorbar(x, r.wrong_mass_mean, yerr=r.wrong_mass_sd, color=fs.INK, lw=0.45, capsize=0.8, zorder=3)
+            if r.wrong_mass_mean < 0.005:   # a zero bar is invisible: write the value
+                ax.text(x, 0.02, "0", ha="center", va="bottom", fontsize=fs.FS_ANNOT - 0.4, color=fs.INK)
+        if lv == "L0_matched":   # external methods were run on L1-L5 only
+            xs = 0 + (np.arange(len(INTERNAL), nm) - (nm - 1) / 2) * w
+            ax.text(xs.mean(), 0.06, "not run", ha="center", va="bottom", fontsize=fs.FS_ANNOT - 0.4, color=fs.INK, rotation=90)
+    ax.set_xticks(range(len(LV))); ax.set_xticklabels(LVS); ax.set_xlim(-0.5, len(LV) - 0.5)
+    ax.set_ylim(0, 1.05); ax.set_yticks([0, 0.25, 0.5, 0.75, 1.0])
+    ax.set_ylabel("Matched mass", labelpad=2)
+    for i in range(1, len(LV)):
+        ax.axvline(i - 0.5, color=fs.GUIDE, lw=0.5, zorder=0)
+
+
 def panel_e(sh, cur, gate, gfr, n2):
     x0, y0, x1, y1 = 0.0, 0.0, 4.40, 2.28
-    sh.panel("e", x0, y0, x1, y1, "Cell-level matching: precision vs coverage")
+    sh.panel("f", x0, y0, x1, y1, "Cell-level matching: precision vs coverage")
     # e1 / e2: N = 5,000 accuracy-coverage of the two ConfidenceOT versions (curves to their gate) + gate-free references
     specs = (("Case2_source_unmatched", "population_lost", "Lost population (source)", 0.36),
              ("Case2_target_unmatched", "population_emerged", "Emerged population (target)", 1.82))
@@ -230,7 +276,7 @@ def panel_e(sh, cur, gate, gfr, n2):
 
 def panel_f(sh, f1, g):
     x0, y0, x1, y1 = 4.45, 0.0, 7.20, 2.28
-    sh.panel("f", x0, y0, x1, y1, "ConfidenceOT rejection and depth robustness")
+    sh.panel("g", x0, y0, x1, y1, "ConfidenceOT rejection and depth robustness")
     x = np.arange(len(LV))
     specs = [("Unmatched population: F1", (4.88, 1.13), "f1"), ("All shared: false rejection", (6.20, 1.13), "frr"),
              ("No population shared: F1", (4.88, 0.27), "dis"), ("Target 10x shallower: rejected", (6.20, 0.27), "glob")]
@@ -264,13 +310,14 @@ def panel_f(sh, f1, g):
 
 def main():
     fs.apply()
-    bars, cur, gate, gfr, n2, f1, g = load()
+    bars, dis, cur, gate, gfr, n2, f1, g = load()
     sh = fs.Sheet(7.2, H, "Figure2")
     v2.panel_a(Shifted(sh, H - 5.40))
     method_key(sh)
-    bars_panel(sh, bars, "all_shared", "b", 4.78, "All populations shared: correct-group share of the matched mass")
-    bars_panel(sh, bars, "population_lost", "c", 3.58, "Source population unmatched (lost from the target)")
-    bars_panel(sh, bars, "population_emerged", "d", 2.38, "Target population unmatched (emerged in the target)")
+    bars_panel(sh, bars, "all_shared", "b", 5.98, "All populations shared: correct-group share of the matched mass")
+    bars_panel(sh, bars, "population_lost", "c", 4.78, "Source population unmatched (lost from the target)")
+    bars_panel(sh, bars, "population_emerged", "d", 3.58, "Target population unmatched (emerged in the target)")
+    disjoint_panel(sh, dis, "e", 2.38, "No population shared: matched mass (every match joins different populations; 0 is ideal)")
     panel_e(sh, cur, gate, gfr, n2)
     panel_f(sh, f1, g)
     sh.save(OUT)

@@ -32,7 +32,20 @@ perturbed on the target (993 of 10,000 genes); L5 + target proportions 40 / 25 /
 - No common population-correspondence F1 can be computed for all 11 methods: per-cell couplings were not kept for the
   gate-free and native methods at N = 5,000 (see NOTES.md).
 
-**e**, Cell-level matching.
+**e**, No population shared (Case 3): matched mass of every method, as a fraction of the uniform total. No correct
+partner population exists, so every unit of matched mass joins different populations; 0 is ideal. Correct-group share
+is undefined here, which is why this case is not in b-d.
+- Balanced plans (exact BOT, BOT, WOT, moscot balanced / temporal, CINEMA-OT) must transport the whole mass: 1.00 by
+  construction.
+- UOT 0.63-0.64 and moscot unbalanced 0.18-0.22: less mass, all of it wrong.
+- ConfidenceOT-UOT and ConfidenceOT-BOT: 0 at every level (written as 0 above the axis). One side is wholly rejected, so
+  the retained x retained block is empty. This is the one-sided reject-all; the other side keeps cells (raw target-side
+  recall 0.25-0.52 at C1, g).
+- CINEMA-OT tutorial: the package Sinkhorn returned NaN on 10 of 15 units. Bars are means of the remaining fits (L1 1,
+  L2 2, L3 1, L4 1 of 3); at L5 every fit failed ("failed").
+- `source_data/e_disjoint_matched_mass.tsv` (with the number of fits per bar).
+
+**f**, Cell-level matching.
 - Left / middle (N = 5,000, L1-L5, 15 units per curve): accuracy-coverage curves of ConfidenceOT-UOT (solid) and
   ConfidenceOT-BOT (dashed).
   - Cells of the side holding the unmatched population are added in order of gate confidence (signed rejection margin).
@@ -62,7 +75,7 @@ perturbed on the target (993 of 10,000 genes); L5 + target proportions 40 / 25 /
   - At N = 5,000 the same correspondence F1 of ConfidenceOT-UOT is 0.988 (population lost) and 0.949 (emerged);
     ConfidenceOT-BOT 0.986 / 0.944 (`source_data/e_cell_gate_n5000.tsv`).
 
-**f**, Rejection by the two ConfidenceOT versions (source side blue, target side orange; solid ConfidenceOT-UOT, dashed
+**g**, Rejection by the two ConfidenceOT versions (source side blue, target side orange; solid ConfidenceOT-UOT, dashed
 ConfidenceOT-BOT).
 - Top left: rejection F1 for the population without a counterpart (cell-level decisions, population ground truth,
   PLAN definition with effective readout), on the side holding it.

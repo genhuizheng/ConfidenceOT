@@ -15,7 +15,7 @@ The L0 / L1 files of the INVALID folder were verified: correct_mass recomputed f
 to 5 decimals for every solver checked (L0 / L1 x all_shared / population_lost x replicates 1, 5 x 4 solvers).
 
 Consequences:
-- A cell-level comparison of the gate-free solvers with ConfidenceOT is only possible at N = 200, L0-L1. Panel e keeps
+- A cell-level comparison of the gate-free solvers with ConfidenceOT is only possible at N = 200, L0-L1. Panel f keeps
   N = 200 in its own sub-panel and says so.
 - Native methods cannot be evaluated at the cell level. Their group x group transitions are never turned into cell-level
   values.
@@ -26,7 +26,7 @@ Consequences:
   matching F1 and is undefined when nothing must be rejected.
 - No common matching F1 exists in the protocol. Renaming the correct-group share as F1 would be wrong: it has no
   false-negative side.
-- A cell-level population-correspondence F1 was defined for panel e (user request 2026-12-01, a new metric):
+- A cell-level population-correspondence F1 was defined for panel f (user request 2026-12-01, a new metric):
   - query cells: those of the side holding the unmatched population (source for all_shared);
   - a query cell is assigned when it is retained by the gate (every cell for gate-free solvers) and its coupling row
     over the other side's retained cells is non-zero;
@@ -43,7 +43,7 @@ Consequences:
 - Panels b-d therefore use the established matching metric under its own name: correct-group share of the matched mass
   on each method's support. Transported mass is given in the source data.
 
-## Accuracy-coverage curves (panel e, N = 5,000)
+## Accuracy-coverage curves (panel f, N = 5,000)
 
 - Order: retained cells first, then by signed_rejection_margin (decision cost minus rejection cost), most confident
   first.
@@ -54,7 +54,7 @@ Consequences:
 
 ## Limitations
 
-- Mixed sizes in panel e are explicit:
+- Mixed sizes in panel f are explicit:
   - N = 5,000 for ConfidenceOT curves, with mass-level gate-free references;
   - N = 200 for the per-cell correspondence of gate-free solvers.
   - At N = 200 the gate is weak and partial OT has the higher correspondence F1. The N = 200 result does not show a
@@ -65,9 +65,9 @@ Consequences:
 - moscot balanced / temporal L1-L4 all-shared fits stopped at the iteration cap with marginals off by up to 4.7%; their
   bars are flagged.
 - CINEMA-OT tutorial failed numerically (package Sinkhorn returned NaN) on 10 of 15 disjoint units. Disjoint results are
-  not in b-d; they are in the supplementary tables (COMPARE_ALL.md).
+  shown in panel e as matched mass (correct-group share is undefined there); the failed units are marked.
 - L5 combines batch, perturbation and unequal proportions. Its drop is driven by population imbalance (balanced-plan
   ceiling 0.75; emerged G5 is 8% of the target), not by more depth noise.
-- The disjoint-case F1 in f uses the protocol's effective readout; raw target-side recall is lower (0.25-0.52 at C1).
-- Global depth shift (f, bottom right): both versions reject most shared source cells. This is a real failure mode.
+- The disjoint-case F1 in g uses the protocol's effective readout; raw target-side recall is lower (0.25-0.52 at C1).
+- Global depth shift (g, bottom right): both versions reject most shared source cells. This is a real failure mode.
 - Splatter only; depth is simulated.
