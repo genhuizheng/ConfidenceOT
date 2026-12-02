@@ -1,0 +1,280 @@
+"""Figure 2 (redesign, 2026-12-01): Splatter N = 5,000 as a comparative OT benchmark. Read-only on completed results.
+
+    python figure2_splatter/fig2_splatter.py
+
+Panel a is the v2 design panel (report_20261118/fig2_v2_n5000.panel_a), unchanged except for its position.
+Inputs (results/ot_depth_benchmark_20261117/n5000_tacc_20261130/ unless stated):
+  tables/COMPARE_ALL_long.tsv         b-d: correct-group share per fit and method (compare_all_methods_n5000.py), flags
+  tables/F1_BY_SCENARIO_per_fit.tsv   f: Rejection F1 / FRR per fit (PLAN definition, effective readout), cost C1
+  METRICS_n5000.tsv                   e (gate-free mass-level reference at N = 5,000), f (global arm)
+  figure2_splatter/data/e_n5000_CELL_CURVES.tsv, e_n5000_CELL_GATE.tsv   e: ConfidenceOT cell level (TACC job 1186980,
+                                      tacc/score_cell_level_cot.py on the saved v3-grid couplings and gates)
+  figure2_splatter/data/e_cell_level_n200.tsv   e: gate-free cell level at N = 200 (cell_level_n200.py)
+Writes figure2_splatter/out/Figure2 (figure, panel crops, panels json) and figure2_splatter/out/source_data/*.tsv.
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+sys.path.insert(0, str(ROOT / "report_20261118"))
+import figstyle as fs  # noqa: E402
+import fig2_v2_n5000 as v2  # noqa: E402
+from matplotlib.lines import Line2D  # noqa: E402
+from matplotlib.patches import Patch, Rectangle  # noqa: E402
+
+R = ROOT / "results/ot_depth_benchmark_20261117/n5000_tacc_20261130"
+T = R / "tables"
+DATA = HERE / "data"
+OUT = HERE / "out"
+SRC_DATA = OUT / "source_data"
+LV = ["L0_matched", "L1_depth", "L2_depth_dropout", "L3_batch", "L4_batch_perturb", "L5_batch_perturb_imbalance"]
+LVS = ["L0", "L1", "L2", "L3", "L4", "L5"]
+UOTV, BOTV = "ConfidenceOT-UOT", "ConfidenceOT-BOT"
+INTERNAL = ["Exact BOT", "BOT (entropic)", "UOT (entropic)", BOTV, UOTV]
+EXTERNAL = ["WOT", "moscot balanced", "moscot temporal", "moscot unbalanced", "CINEMA-OT tutorial", "CINEMA-OT default"]
+METHODS = INTERNAL + EXTERNAL
+COL = dict(v2.MCOL) | {"WOT": "#8FB0C6", "moscot balanced": "#6E8E7D", "moscot temporal": "#A9C4A0",
+                       "moscot unbalanced": "#3E6B55", "CINEMA-OT tutorial": "#BCA177", "CINEMA-OT default": "#E3D3A8"}
+H = 7.85
+
+
+class Shifted:
+    """Proxy of a figstyle.Sheet that shifts every y coordinate (used to place the unchanged v2 panel a)."""
+
+    def __init__(self, sh, dy):
+        self.sh, self.dy, self.fig, self.W, self.H = sh, dy, sh.fig, sh.W, sh.H
+
+    def ax(self, x, y, w, h, **kw):
+        return self.sh.ax(x, y + self.dy, w, h, **kw)
+
+    def text(self, x, y, s, **kw):
+        return self.sh.text(x, y + self.dy, s, **kw)
+
+    def panel(self, letter, x0, y0, x1, y1, title=None):
+        return self.sh.panel(letter, x0, y0 + self.dy, x1, y1 + self.dy, title)
+
+
+def mstd(v):
+    v = pd.Series(v).dropna()
+    return (v.mean(), v.std()) if len(v) else (np.nan, np.nan)
+
+
+# ------------------------------------------------------------------------------------------------------------ data
+def load():
+    SRC_DATA.mkdir(parents=True, exist_ok=True)
+    ca = pd.read_csv(T / "COMPARE_ALL_long.tsv", sep="\t")
+    ca["flag"] = ca.flag.fillna("")
+    bars = []
+    for case in ("all_shared", "population_lost", "population_emerged"):
+        for m in METHODS:
+            for lv in LV:
+                d = ca[(ca.case == case) & (ca.method == m) & (ca.level == lv)]
+                if d.empty:
+                    bars.append({"case": case, "method": m, "level": lv, "status": "not run", "n": 0}); continue
+                mu, sd = mstd(d.correct_share)
+                ceil = int(d.flag.str.contains("above the balanced ceiling").sum())
+                nconv = int(d.flag.str.contains("not converged").sum())
+                fail = int(d.flag.str.startswith("numerical failure").sum())
+                bars.append({"case": case, "method": m, "level": lv, "status": "ok", "n": int(d.correct_share.notna().sum()),
+                             "correct_share_mean": mu, "correct_share_sd": sd, "transported_mass_mean": d["mass"].mean(),
+                             "rows_above_balanced_ceiling": ceil, "rows_not_converged": nconv, "rows_numerical_failure": fail})
+    bars = pd.DataFrame(bars)
+    bars.to_csv(SRC_DATA / "b_c_d_correct_group_share.tsv", sep="\t", index=False)
+
+    cur = pd.read_csv(DATA / "e_n5000_CELL_CURVES.tsv", sep="\t")
+    gate = pd.read_csv(DATA / "e_n5000_CELL_GATE.tsv", sep="\t")
+    qs = {"Case2_source_unmatched": "source", "Case2_target_unmatched": "target", "Case1_all_shared": "source"}
+    cur = cur[[qs.get(c) == s for c, s in zip(cur.case, cur.query_side)]]
+    gate = gate[[qs.get(c) == s for c, s in zip(gate.case, gate.query_side)]]
+    cur.to_csv(SRC_DATA / "e_cell_curves_n5000.tsv", sep="\t", index=False)
+    gate.to_csv(SRC_DATA / "e_cell_gate_n5000.tsv", sep="\t", index=False)
+    m = pd.read_csv(R / "METRICS_n5000.tsv", sep="\t", low_memory=False)
+    gf = m[(m.stage == "s1") & (m.cost == "C1") & m.solver.isin(["emd", "sinkhorn", "uot"]) & m.level.isin(LV[1:])
+           & m.case.isin(["population_lost", "population_emerged"])]
+    gf = gf.assign(method=gf.solver.map({"emd": "Exact BOT", "sinkhorn": "BOT (entropic)", "uot": "UOT (entropic)"}))
+    gfr = gf.groupby(["case", "method"]).correct_mass.agg(["mean", "std", "count"]).reset_index()
+    gfr.to_csv(SRC_DATA / "e_gatefree_mass_level_n5000.tsv", sep="\t", index=False)
+    n2 = pd.read_csv(DATA / "e_cell_level_n200.tsv", sep="\t")
+    n2.to_csv(SRC_DATA / "e_cell_level_n200.tsv", sep="\t", index=False)
+
+    f1 = pd.read_csv(T / "F1_BY_SCENARIO_per_fit.tsv", sep="\t")
+    f1 = f1[(f1.cost == "C1") & f1.method.isin([UOTV, BOTV])]
+    f1.to_csv(SRC_DATA / "f_rejection_per_fit_C1.tsv", sep="\t", index=False)
+    g = m[(m.stage == "s2") & (m.arm == "global") & (m.f == 0.1) & (m.cost == "C1") & m.solver.isin(["confidenceot", "confidenceot_bot"])]
+    g = g.assign(method=g.solver.map({"confidenceot": UOTV, "confidenceot_bot": BOTV}))
+    g[["level", "replicate", "method", "rejected_fraction_shared_source", "rejected_fraction_shared_target"]].to_csv(
+        SRC_DATA / "f_global_arm_C1.tsv", sep="\t", index=False)
+    return bars, cur, gate, gfr, n2, f1, g
+
+
+# --------------------------------------------------------------------------------------------------------- panels
+def method_key(sh):
+    x0, y0 = 3.25, 6.05
+    ax = sh.ax(x0, y0, 3.9, 1.72); ax.set_xlim(0, 3.9); ax.set_ylim(0, 1.72); fs.blank(ax)
+    ax.text(0.0, 1.62, "Methods (same colours in every panel)", fontsize=fs.FS_TITLE, color=fs.INK, va="top")
+    ax.text(0.0, 1.36, "Same cost, controlled (C1 representation, ε = 0.1)", fontsize=fs.FS_ANNOT, color=fs.INK, va="top")
+    ax.text(2.02, 1.36, "Native pipelines (authors' preprocessing)", fontsize=fs.FS_ANNOT, color=fs.INK, va="top")
+    for i, mth in enumerate(INTERNAL):
+        y = 1.12 - i * 0.19
+        bar_swatch(ax, 0.02, y, mth)
+        ax.text(0.27, y, mth + {"Exact BOT": " (ε = 0)", UOTV: " (main)"}.get(mth, ""), fontsize=fs.FS_LEGEND - 0.3,
+                va="center", color=fs.INK)
+    for i, mth in enumerate(EXTERNAL):
+        y = 1.12 - i * 0.19
+        bar_swatch(ax, 2.04, y, mth)
+        ax.text(2.29, y, mth, fontsize=fs.FS_LEGEND - 0.3, va="center", color=fs.INK)
+    ax.add_patch(Rectangle((0.02, 0.10), 0.18, 0.1, fc=COL["moscot balanced"], ec=fs.INK, lw=0.4, hatch="xxxx"))
+    ax.text(0.27, 0.15, "fits above the balanced ceiling (marginals not met)", fontsize=fs.FS_LEGEND - 0.3, va="center", color=fs.INK)
+    ax.plot([2.04, 2.22], [0.15, 0.15], **fs.REF_KW)
+    ax.text(2.29, 0.15, "independent coupling (0.2)", fontsize=fs.FS_LEGEND - 0.3, va="center", color=fs.INK)
+
+
+def bar_swatch(ax, x, y, mth, w=0.18, h=0.1):
+    c = COL[mth]
+    if mth == BOTV:
+        ax.add_patch(Rectangle((x, y - h / 2), w, h, fc="white", ec=c, lw=0.8, hatch="//////"))
+    else:
+        ax.add_patch(Rectangle((x, y - h / 2), w, h, fc=c, ec=c, lw=0.5))
+
+
+def bars_panel(sh, bars, case, letter, y0, title):
+    x0, x1, y1 = 0.0, 7.2, y0 + 1.18
+    sh.panel(letter, x0, y0, x1, y1, title)
+    ax = sh.ax(0.50, y0 + 0.26, 6.62, 0.70); fs.tidy(ax)
+    d = bars[bars.case == case].set_index(["level", "method"])
+    nm, gw = len(METHODS), 0.86
+    w = gw / nm
+    for i, lv in enumerate(LV):
+        for j, mth in enumerate(METHODS):
+            x = i + (j - (nm - 1) / 2) * w
+            r = d.loc[(lv, mth)]
+            if r.status != "ok" or pd.isna(r.correct_share_mean):
+                continue
+            c = COL[mth]
+            hatch = "//////" if mth == BOTV else ("xxxx" if r.rows_above_balanced_ceiling > 0 else None)
+            fc = "white" if mth == BOTV else c
+            ec = c if mth == BOTV else (fs.INK if hatch else c)
+            ax.bar(x, r.correct_share_mean, w * 0.92, color=fc, edgecolor=ec, lw=0.4 if hatch and mth != BOTV else 0.6,
+                   hatch=hatch, zorder=2)
+            if pd.notna(r.correct_share_sd) and r.correct_share_sd > 0:
+                ax.errorbar(x, r.correct_share_mean, yerr=r.correct_share_sd, color=fs.INK, lw=0.45, capsize=0.8, zorder=3)
+        if lv == "L0_matched":   # external methods were run on L1-L5 only
+            xs = 0 + (np.arange(len(INTERNAL), nm) - (nm - 1) / 2) * w
+            ax.text(xs.mean(), 0.06, "not run", ha="center", va="bottom", fontsize=fs.FS_ANNOT - 0.4, color=fs.INK, rotation=90)
+    ax.set_xticks(range(len(LV))); ax.set_xticklabels(LVS); ax.set_xlim(-0.5, len(LV) - 0.5)
+    ax.set_ylim(0, 1.05); ax.set_yticks([0, 0.25, 0.5, 0.75, 1.0])
+    ax.set_ylabel("Correct-group share", labelpad=2)
+    ax.axhline(0.2, **fs.REF_KW, zorder=1)
+    for i in range(1, len(LV)):
+        ax.axvline(i - 0.5, color=fs.GUIDE, lw=0.5, zorder=0)
+
+
+def panel_e(sh, cur, gate, gfr, n2):
+    x0, y0, x1, y1 = 0.0, 0.0, 4.40, 2.28
+    sh.panel("e", x0, y0, x1, y1, "Cell-level matching: precision vs coverage")
+    # e1 / e2: N = 5,000 accuracy-coverage of the two ConfidenceOT versions (curves to their gate) + gate-free references
+    specs = (("Case2_source_unmatched", "population_lost", "Population lost (source cells)", 0.36),
+             ("Case2_target_unmatched", "population_emerged", "Population emerged (target cells)", 1.82))
+    grid = np.round(np.linspace(0.01, 1.0, 100), 3)
+    for case, case_otdb, title, xa in specs:
+        ax = sh.ax(xa, 0.36, 1.04, 1.36); fs.tidy(ax)
+        for v, ls, mfc in ((UOTV, "-", fs.REJECT), (BOTV, (0, (3.0, 1.6)), "white")):
+            d = cur[(cur.case == case) & (cur.backbone == ("uot" if v == UOTV else "balanced"))].copy()
+            d["cov"] = d.coverage.round(2)
+            p = d.pivot_table(index="cov", columns="unit", values="mass_correct")
+            ok = p.notna().mean(1) >= 0.9          # coverage points reached by >= 90% of the 15 units
+            mu = p[ok].mean(1)
+            ax.plot(mu.index, mu.values, color=fs.REJECT, lw=1.1, ls=ls, zorder=3)
+            gg = gate[(gate.case == case) & (gate.backbone == ("uot" if v == UOTV else "balanced"))]
+            ax.errorbar(gg.coverage_gate.mean(), gg.mass_correct_gate.mean(), xerr=gg.coverage_gate.std(),
+                        yerr=gg.mass_correct_gate.std(), color=fs.REJECT, marker="D", ms=3.2, mfc=mfc, mec=fs.REJECT,
+                        mew=0.8, elinewidth=0.6, capsize=1.2, zorder=4, ls="none")
+        for mth, xo in (("Exact BOT", 0.975), ("BOT (entropic)", 1.0), ("UOT (entropic)", 1.025)):
+            r = gfr[(gfr.case == case_otdb) & (gfr.method == mth)].iloc[0]
+            ax.errorbar(xo, r["mean"], yerr=r["std"], color=COL[mth], marker="o", ms=3.0, elinewidth=0.6, capsize=1.0,
+                        ls="none", zorder=4, clip_on=False)
+        ax.axvline(0.8, **fs.REF_KW, zorder=1)
+        ax.set_xlim(0, 1.03); ax.set_ylim(0.6, 1.0); ax.set_xticks([0, 0.25, 0.5, 0.75, 1.0])
+        ax.set_yticks([0.6, 0.7, 0.8, 0.9, 1.0]); ax.set_xlabel("Coverage (cells kept)")
+        if xa < 1:
+            ax.set_ylabel("Correct-group share of matched mass")
+        ax.set_title(title, pad=2, fontsize=fs.FS_ANNOT + 0.2)
+    # e3: N = 200 cell-level population correspondence (precision vs recall), every internal solver with couplings
+    ax = sh.ax(3.46, 0.36, 0.88, 1.36); fs.tidy(ax)
+    meths = [("Exact BOT", "o"), ("BOT (entropic)", "o"), ("UOT (entropic)", "o"), ("Partial OT (m 0.8)", "s"), (UOTV, "D")]
+    pcol = dict(COL) | {"Partial OT (m 0.8)": "#7D3C98"}
+    rows = []
+    for mth, mk in meths:
+        for case, fill in (("population_lost", True), ("population_emerged", False)):
+            d = n2[(n2.method == mth) & (n2.case == case)]
+            px, sx = mstd(d.corr_precision); py, sy = mstd(d.corr_recall)
+            rows.append({"method": mth, "case": case, "precision": px, "precision_sd": sx, "recall": py, "recall_sd": sy,
+                         "coverage": d.coverage.mean(), "F1": d.corr_F1.mean(), "fits": len(d)})
+            ax.errorbar(px, py, xerr=sx, yerr=sy, color=pcol[mth], marker=mk, ms=3.0, mfc=pcol[mth] if fill else "white",
+                        mec=pcol[mth], mew=0.8, elinewidth=0.5, capsize=0.8, ls="none", zorder=3)
+    pd.DataFrame(rows).to_csv(SRC_DATA / "e_correspondence_n200_summary.tsv", sep="\t", index=False)
+    ax.set_xlim(0.7, 1.0); ax.set_ylim(0.7, 1.0); ax.set_xticks([0.7, 0.8, 0.9, 1.0]); ax.set_yticks([0.7, 0.8, 0.9, 1.0])
+    ax.set_xlabel("Precision"); ax.set_ylabel("Recall", labelpad=1)
+    ax.set_title("N = 200 (L0, L1)", pad=2, fontsize=fs.FS_ANNOT + 0.2)
+    h = [Line2D([], [], color=fs.INK, marker="o", ls="none", ms=3.0, label="lost (filled)"),
+         Line2D([], [], color=fs.INK, marker="o", ls="none", ms=3.0, mfc="white", label="emerged (open)"),
+         Line2D([], [], color=pcol["Partial OT (m 0.8)"], marker="s", ls="none", ms=3.0, label="Partial OT (m 0.8)")]
+    ax.legend(handles=h, loc="lower left", frameon=False, fontsize=fs.FS_LEGEND - 0.8, handletextpad=0.2, borderaxespad=0.1)
+
+
+def panel_f(sh, f1, g):
+    x0, y0, x1, y1 = 4.45, 0.0, 7.20, 2.28
+    sh.panel("f", x0, y0, x1, y1, "ConfidenceOT rejection and depth robustness")
+    x = np.arange(len(LV))
+    specs = [("Unmatched population: F1", (4.88, 1.13), "f1"), ("All shared: false rejection", (6.20, 1.13), "frr"),
+             ("No population shared: F1", (4.88, 0.27), "dis"), ("Target 10x shallower: rejected", (6.20, 0.27), "glob")]
+    for title, (xa, ya), kind in specs:
+        ax = sh.ax(xa, ya, 0.92, 0.55); fs.tidy(ax)
+        for v in (UOTV, BOTV):
+            d = f1[f1.method == v]
+            if kind == "f1":
+                series = ((d[d.case == "population_lost"], "f1_source", fs.SRC), (d[d.case == "population_emerged"], "f1_target", fs.TGT))
+            elif kind == "frr":
+                series = ((d[d.case == "all_shared"], "frr_source", fs.SRC), (d[d.case == "all_shared"], "frr_target", fs.TGT))
+            elif kind == "dis":
+                series = ((d[d.case == "populations_disjoint"], "f1_source", fs.SRC), (d[d.case == "populations_disjoint"], "f1_target", fs.TGT))
+            else:
+                gv = g[g.method == v]
+                series = ((gv, "rejected_fraction_shared_source", fs.SRC), (gv, "rejected_fraction_shared_target", fs.TGT))
+            for dd, col, c in series:
+                q = dd.groupby("level")[col].agg(["mean", "std"]).reindex(LV)
+                v2.vline(ax, x, q, c, v, lw=0.9)
+        ax.set_xticks(x); ax.set_xticklabels(LVS, fontsize=fs.FS_TICK - 0.8)
+        ax.tick_params(axis="y", labelsize=fs.FS_TICK - 0.8)
+        ax.set_ylim(0, 0.4 if kind == "frr" else 1.05)
+        ax.set_yticks([0, 0.2, 0.4] if kind == "frr" else [0, 0.5, 1.0])
+        ax.set_title(title, pad=2, fontsize=fs.FS_ANNOT - 0.1)
+    h = [Line2D([], [], color=fs.SRC, lw=1.0, label="source side"), Line2D([], [], color=fs.TGT, lw=1.0, label="target side"),
+         Line2D([], [], color=fs.INK, lw=1.0, marker="D", ms=2.6, label=UOTV),
+         Line2D([], [], color=fs.INK, lw=1.0, ls=(0, (3.0, 1.6)), marker="D", ms=2.6, mfc="white", label=BOTV)]
+    sh.fig.legend(handles=h, loc="upper left", bbox_to_anchor=(4.62 / sh.W, 2.16 / sh.H), ncol=2, frameon=False,
+                  fontsize=fs.FS_LEGEND - 0.8, handlelength=1.7, columnspacing=0.8, handletextpad=0.3)
+
+
+def main():
+    fs.apply()
+    bars, cur, gate, gfr, n2, f1, g = load()
+    sh = fs.Sheet(7.2, H, "Figure2")
+    v2.panel_a(Shifted(sh, H - 5.40))
+    method_key(sh)
+    bars_panel(sh, bars, "all_shared", "b", 4.78, "All populations shared: correct-group share of the matched mass")
+    bars_panel(sh, bars, "population_lost", "c", 3.58, "Source population unmatched (lost from the target)")
+    bars_panel(sh, bars, "population_emerged", "d", 2.38, "Target population unmatched (emerged in the target)")
+    panel_e(sh, cur, gate, gfr, n2)
+    panel_f(sh, f1, g)
+    sh.save(OUT)
+
+
+if __name__ == "__main__":
+    main()

@@ -126,3 +126,12 @@ lineage_validation/**/*.svg
 /report_20261130_apps/out/
 /report_20261130_apps/__pycache__/
 /research_20261130_ot_validation/derived/
+
+# real_data_virtualcell: downloaded data, figures and generated tables are never committed
+real_data_virtualcell/data/
+real_data_virtualcell/figures/
+real_data_virtualcell/out/
+
+# Figure 2 redesign: rendered figures, source data and downloaded inputs (generated)
+figure2_splatter/out/
+figure2_splatter/data/
