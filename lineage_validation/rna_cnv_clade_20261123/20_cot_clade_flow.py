@@ -193,7 +193,12 @@ def main() -> None:
                           for i in range(k) for j in range(k)]).to_csv(out / arm / "flows" / f"{u}.tsv", sep="\t", index=False)
             grp = ("Quinn" if not kp else ("KP_pair" if rec["level"] == "L1" else "KP_pooled")) + f"_{rec['mouse']}"
             (out / arm / grp).mkdir(exist_ok=True)
-            fig = draw(u, b, kp, order, Z, M, gs, gt, ss_all[S], st_all[T], keep, rec, arm)
+            cells = pd.DataFrame([{"side": side, "clade": c, "retained": int((gg[keep[side]] == c).sum()),
+                                   "rejected": int((gg[~keep[side]] == c).sum())}
+                                  for side, gg in (("source", gs_all), ("target", gt_all)) for c in order])
+            (out / arm / "cells").mkdir(exist_ok=True)
+            cells.to_csv(out / arm / "cells" / f"{u}.tsv", sep="\t", index=False)
+            fig = draw(u, b, kp, order, Z, M, gs, gt, ss_all[S], st_all[T], keep, rec, arm, cells)
             for ext in ("png", "pdf"):
                 fig.savefig(out / arm / grp / f"{u}.{ext}", dpi=300 if ext == "png" else None)
             pdf_arm[arm].savefig(fig); figs[arm] = fig
@@ -221,10 +226,12 @@ def main() -> None:
     print(f"done -> {out}")
 
 
-def draw(u, b, kp, order, Z, M, gs, gt, st_s, st_t, keep, rec, arm):
+def draw(u, b, kp, order, Z, M, gs, gt, st_s, st_t, keep, rec, arm, cells):
     k = len(order)
-    fig = plt.figure(figsize=(7.2, 4.9))
-    ax = fig.add_axes([0.0, 0.25, 1.0, 0.75]); ax.set_xlim(0, 10); ax.set_ylim(0, 1); ax.axis("off")
+    H0 = 4.9; Pc = max(1.1, 0.45 + 0.105 * k); H = H0 + Pc        # flow part as before, the cell panel below it
+    yy = lambda f_, h_: [(f_ * H0 + Pc) / H, h_ * H0 / H]  # noqa: E731
+    fig = plt.figure(figsize=(7.2, H))
+    ax = fig.add_axes([0.0, *yy(0.25, 0.75)[:1], 1.0, yy(0.25, 0.75)[1]]); ax.set_xlim(0, 10); ax.set_ylim(0, 1); ax.axis("off")
     XS0, XS1, XT0, XT1 = 2.25, 2.5, 7.5, 7.75
     gap = 0.012; top = 0.80; Htot = 0.74 - gap * (k - 1)
     tot = sum(m.sum() for m in M.values()); scale = Htot / tot
@@ -310,7 +317,7 @@ def draw(u, b, kp, order, Z, M, gs, gt, st_s, st_t, keep, rec, arm):
         x += 0.45 + 0.072 * len(nm)
     if kp:
         present = [s_ for s_ in F92.STATE_COL if s_ in set(st_s) | set(st_t)]
-        lx = fig.add_axes([0.0, 0.155, 1.0, 0.07]); lx.axis("off"); lx.set_xlim(0, 10); lx.set_ylim(0, 2)
+        lx = fig.add_axes([0.0, *yy(0.155, 0.07)[:1], 1.0, yy(0.155, 0.07)[1]]); lx.axis("off"); lx.set_xlim(0, 10); lx.set_ylim(0, 2)
         lx.text(0.15, 1.5, "Bar fill = RNA state:", fontsize=st.FS_MIN, va="center", color=st.INK)
         x, row = 1.35, 1.5
         for s_ in present:
@@ -320,7 +327,7 @@ def draw(u, b, kp, order, Z, M, gs, gt, st_s, st_t, keep, rec, arm):
             lx.add_patch(Rectangle((x, row - 0.3), 0.14, 0.6, facecolor=F92.STATE_COL[s_], edgecolor="none"))
             lx.text(x + 0.18, row, s_, fontsize=st.FS_MIN, va="center", color=st.INK)
             x += w_
-    bx = fig.add_axes([0.30, 0.03, 0.50, 0.10]); bx.set_xlim(0, 1); bx.set_ylim(-0.6, 1.6); bx.axis("off")
+    bx = fig.add_axes([0.30, *yy(0.03, 0.10)[:1], 0.50, yy(0.03, 0.10)[1]]); bx.set_xlim(0, 1); bx.set_ylim(-0.6, 1.6); bx.axis("off")
     bx.text(0, 1.3, f"Mass reaching targets with a clade ({rec['ev_share']:.0%} of the retained coupling)",
             fontsize=st.FS_TITLE, va="center", color=st.INK)
     xx = 0
@@ -332,6 +339,31 @@ def draw(u, b, kp, order, Z, M, gs, gt, st_s, st_t, keep, rec, arm):
         elif v > 0:
             bx.text(1.01 if xx > 0 else -0.01, 0, lab, ha="left" if xx > 0 else "right", va="center", fontsize=st.FS_MIN, color=st.INK)
         xx += v
+    # cell panel: every clade of the unit (also those M4-E rejects entirely), retained and rejected cells per side
+    nice = lambda c: c.split("|")[-1]  # noqa: E731
+    h_ax = (Pc - 0.55) / H
+    for x0, side, ttl in ((0.10, "source", "Source cells by clade"), (0.60, "target", "Target cells by clade")):
+        cx = fig.add_axes([x0, 0.30 / H, 0.30, h_ax])
+        c = cells[cells.side == side].set_index("clade").reindex(order).fillna(0)
+        xmax = float((c.retained + c.rejected).max()) or 1.0                  # per side: source and target differ in size
+        yv = np.arange(k)[::-1]
+        cx.barh(yv, c.retained, color=C_RET, height=0.62, edgecolor=st.INK, lw=0.3)
+        cx.barh(yv, c.rejected, left=c.retained, color="white", height=0.62, edgecolor=st.INK, lw=0.3)
+        for yv_, (cl_, r_) in zip(yv, c.iterrows()):
+            n_ = r_.retained + r_.rejected
+            if n_ > 0:
+                cx.text(n_ + 0.01 * xmax, yv_, f"{int(r_.retained)} / {int(r_.rejected)}" + (f" ({r_.rejected / n_:.0%} rejected)" if r_.rejected else ""),
+                        va="center", ha="left", fontsize=st.FS_MIN, color=st.INK)
+        cx.set_yticks(yv); cx.set_yticklabels([nice(c_) for c_ in order], fontsize=st.FS_MIN)
+        cx.set_xlim(0, xmax * 1.45); cx.set_ylim(-0.6, k - 0.4)
+        cx.tick_params(axis="x", labelsize=st.FS_MIN); cx.set_xlabel("cells (retained / rejected)", fontsize=st.FS_MIN)
+        for sp in ("top", "right"):
+            cx.spines[sp].set_visible(False)
+        cx.set_title(ttl, fontsize=st.FS_TITLE, loc="left", color=st.INK)
+    lg = fig.add_axes([0.42, (Pc - 0.22) / H, 0.16, 0.12 / H]); lg.axis("off"); lg.set_xlim(0, 1); lg.set_ylim(0, 1)
+    for i_, (nm, fc) in enumerate((("retained", C_RET), ("rejected", "white"))):
+        lg.add_patch(Rectangle((0.05 + 0.5 * i_, 0.25), 0.1, 0.5, facecolor=fc, edgecolor=st.INK, lw=0.3))
+        lg.text(0.18 + 0.5 * i_, 0.5, nm, va="center", fontsize=st.FS_MIN, color=st.INK)
     return fig
 
 
