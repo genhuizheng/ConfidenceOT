@@ -1,26 +1,30 @@
-"""ConfidenceOT (RNA, M4-E) clade-to-clade flow, one figure per unit (user 2026-12-02: every KP mouse and Quinn, like
+"""ConfidenceOT (M4-E) clade-to-clade flow, one figure per unit and arm (user 2026-12-02: every KP mouse and Quinn, like
 the RNA-OT vs CRISPR-OT flow of 92_flow_figure.py, but ConfidenceOT only; the question is whether the retained source
-and target cells are matched within the same clade).
+and target cells are matched within the same clade; then RNA + CNV drawn the same way for comparison).
 
-    python lineage_validation/rna_cnv_clade_20261123/20_cot_clade_flow.py [--tag l5best] [--out DIR]
-        [--check results/rna_cnv_clade_20261123/score_tools_20261201/units.tsv]
+    python lineage_validation/rna_cnv_clade_20261123/20_cot_clade_flow.py [--arm rna=ROWS --arm infercnvpy=ROWS ...]
+        [--tag l5best] [--out DIR] [--check .../score_tools_20261201/units.tsv]
 
-Inputs (local copies, read-only):
-  rows     results/rna_lineage_discordance_20261110/inputs_A/v3_grid_20261104/kp/rows/<unit>/<key>/<config>/
-           {coupling_m4e.npz, cell_confidence.csv.gz}: the 2026-11-04 RNA fits. Their M4-E gates equal the kp_rna arm
-           of the RNA + CNV runs for every cell (environment check 2026-11-27).
+Arms: NAME=ROWS, a v3-grid rows/ directory (<unit>/<key>/<config>/{coupling_m4e.npz, cell_confidence.csv.gz}). The
+first arm is the reference of the comparison PDFs. Default: rna = the local 2026-11-04 RNA fits
+(results/rna_lineage_discordance_20261110/inputs_A/v3_grid_20261104/kp/rows), whose M4-E gates equal the kp_rna arm
+of the RNA + CNV runs for every cell (environment check 2026-11-27).
+Other inputs (read-only):
   bundles  results/crispr_matrix_benchmark_20261108/bundles/*.pkl (49 units: 40 KP pairs, 5 KP pooled, 4 Quinn)
   clades   KP: results/rna_lineage_discordance_20261110/state_lineage_ext/all_cells__original/cells.tsv.gz (the A2
-           clades; "minor" and unassigned = no clade). Quinn: the bundle's LineageGroup.
-Per unit, the definition of 10_score_arms.py (same_clade, ev_share):
+           clades: UPGMA on 1 - s within a tumour family, cut 0.5, clusters < 20 cells pooled as "minor"; minor and
+           unassigned = no clade). Quinn: the bundle's LineageGroup.
+Per unit and arm, the definition of 10_score_arms.py (same_clade, ev_share):
   F        the M4-E coupling on retained sources x retained targets, normalised to total mass 1
-  blocks   F summed into source clade x target clade. Display only: a named clade with < 2% of the retained cells on
-           both sides is drawn inside "Other" (the 92_ rule); the numbers are computed per cell, before merging.
+  blocks   F summed into source clade x target clade. Display only: a named clade with < 2% of the unit's cells on both
+           sides is drawn inside "Other" (the 92_ rule, on all cells so every arm draws the same columns in the same
+           order); the numbers are computed per cell, before merging.
   ribbons  same clade (source and target in one named clade), different clade (target has a clade, the source has
            another one or none), target without clade (not scored)
   bar      over the mass reaching targets with a clade: same clade / different clade; same clade = same_clade
-Writes OUT/units.tsv, OUT/flows/<unit>.tsv, OUT/<group>/<unit>.{png,pdf}, OUT/all_units.pdf (every figure, one per
-page) and OUT/CAPTION.md. Text notes are in the caption, not in the figures.
+Writes OUT/<arm>/{units.tsv, flows/<unit>.tsv, <group>/<unit>.{png,pdf}, all_units.pdf},
+OUT/compare_<ref>_vs_<arm>.pdf (pages alternate the reference and that arm, unit by unit) and OUT/CAPTION.md. Text
+notes are in the caption, not in the figures.
 """
 
 from __future__ import annotations
@@ -56,6 +60,12 @@ SPECIAL = ("minor", "Other", "unassigned")
 OTHER_SHARE, MIN_RIBBON = 0.02, 0.002
 C_SAME, C_DIFF, C_NONE = "#2C6E9B", "#D98C2B", "#B0B5B9"
 C_RET, C_QUINN_BAR = "#5F666B", "#C9CED2"
+ARM_TITLE = {"rna": "ConfidenceOT: RNA", "rna_cnv": "ConfidenceOT: RNA + CNV (infercnvpy)",
+             "infercnvpy": "ConfidenceOT: RNA + CNV (infercnvpy)", "infercnv": "ConfidenceOT: RNA + CNV (inferCNV)",
+             "pyinfercnv": "ConfidenceOT: RNA + CNV (pyinfercnv)", "copykat": "ConfidenceOT: RNA + CNV (CopyKAT)",
+             "pycopykat": "ConfidenceOT: RNA + CNV (pycopykat)", "conicsmat": "ConfidenceOT: RNA + CNV (CONICSmat)",
+             "genomicinstability_noref": "ConfidenceOT: RNA + CNV (genomicInstability)",
+             "scevan": "ConfidenceOT: RNA + CNV (SCEVAN)"}
 
 
 def load(name, path):
@@ -66,19 +76,41 @@ def load(name, path):
 F92 = load("flow92", DISC / "92_flow_figure.py")          # ribbon(), spread(), STATE_COL
 
 
+def unit_labels(b, kp, cl):
+    sid, tid = np.asarray(b["source_ids"]).astype(str), np.asarray(b["target_ids"]).astype(str)
+    if kp:
+        ls = cl.clade.reindex(sid).fillna("unassigned").astype(str).to_numpy(dtype=object)
+        lt = cl.clade.reindex(tid).fillna("unassigned").astype(str).to_numpy(dtype=object)
+        ss = cl.state.reindex(sid).fillna("NA").astype(str).to_numpy(dtype=object)
+        stt = cl.state.reindex(tid).fillna("NA").astype(str).to_numpy(dtype=object)
+    else:
+        def q(side, ids):
+            s_ = pd.Series(np.asarray(b[f"{side}_lineage"]).astype(str), index=np.asarray(b[f"{side}_ids"]).astype(str))
+            return s_[~s_.index.duplicated()].reindex(ids).fillna("unassigned").astype(str).to_numpy(dtype=object)
+        ls, lt = q("source", sid), q("target", tid)
+        ss, stt = np.full(len(sid), "NA", object), np.full(len(tid), "NA", object)
+    for arr in (ls, lt):
+        arr[np.isin(arr, list(NO_CLADE - {"minor"}))] = "unassigned"
+    return sid, tid, ls, lt, ss, stt
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--rows", type=Path, default=RES / "rna_lineage_discordance_20261110" / "inputs_A" / "v3_grid_20261104" / "kp" / "rows")
+    ap.add_argument("--arm", action="append", help="NAME=ROWS; repeatable, the first is the reference")
     ap.add_argument("--bundles", type=Path, default=RES / "crispr_matrix_benchmark_20261108" / "bundles")
     ap.add_argument("--inputs", type=Path, default=RES / "crispr_matrix_benchmark_20261108" / "inputs")
     ap.add_argument("--clades", type=Path, default=RES / "rna_lineage_discordance_20261110" / "state_lineage_ext" / "all_cells__original" / "cells.tsv.gz")
     ap.add_argument("--trees", type=Path, default=RES / "rna_lineage_discordance_20261110" / "explore" / "trees")
     ap.add_argument("--tag", default="l5best", choices=list(CONFIGS))
     ap.add_argument("--out", type=Path)
-    ap.add_argument("--check", type=Path, help="10_score_arms.py units.tsv: compare same_clade / gates with its rna arm")
+    ap.add_argument("--check", type=Path, help="10_score_arms.py units.tsv: compare same_clade / gates with its arm of the same name")
     a = ap.parse_args()
+    default = RES / "rna_lineage_discordance_20261110" / "inputs_A" / "v3_grid_20261104" / "kp" / "rows"
+    arms = dict(x.split("=", 1) for x in (a.arm or [f"rna={default}"]))
+    ref = next(iter(arms))
     out = a.out or RES / "rna_cnv_clade_20261123" / f"cot_clade_flow_{a.tag}"
-    (out / "flows").mkdir(parents=True, exist_ok=True)
+    for arm in arms:
+        (out / arm / "flows").mkdir(parents=True, exist_ok=True)
     st.apply()
     cl = pd.read_csv(a.clades, sep="\t", dtype={"cell": str, "mouse": str}).set_index("cell")
     cl_fam = cl.reset_index()[["cell", "family", "clade"]]
@@ -92,101 +124,104 @@ def main() -> None:
         return LT.family_tree(fam, cl_fam[cl_fam.family == fam], tables.get("t"), tables.get("prior"), tables.get("mc"), a.trees)
 
     key, cid = CONFIGS[a.tag]
-    recs, pages = [], []
-    for f in sorted(a.bundles.glob("*.pkl")):
+    recs = {arm: [] for arm in arms}
+    bun = sorted(a.bundles.glob("*.pkl"), key=lambda f: ("Quinn" in f.stem, f.stem))
+    pdf_arm = {arm: PdfPages(out / arm / "all_units.pdf") for arm in arms}
+    pdf_cmp = {arm: PdfPages(out / f"compare_{ref}_vs_{arm}.pdf") for arm in arms if arm != ref}
+    for f in bun:
         b = pickle.load(open(f, "rb")); u = f.stem
-        d = a.rows / u / key / cid
-        if not (d / "coupling_m4e.npz").exists():
-            recs.append({"unit": u, "status": "missing"}); print(u, "missing"); continue
-        sid, tid = np.asarray(b["source_ids"]).astype(str), np.asarray(b["target_ids"]).astype(str)
-        z = np.load(d / "coupling_m4e.npz", allow_pickle=True)
-        P = z["coupling"][np.ix_(pd.Index(z["source_ids"].astype(str)).get_indexer(sid),
-                                 pd.Index(z["target_ids"].astype(str)).get_indexer(tid))].astype(np.float64)
-        g = pd.read_csv(d / "cell_confidence.csv.gz", usecols=["method", "side", "observation_id", "retained"], dtype={"observation_id": str})
-        g = g[g.method == "M4-E"]
-        keep = {s_: g[g.side == s_].drop_duplicates("observation_id").set_index("observation_id").retained.reindex(ids).fillna(False).to_numpy(bool)
-                for s_, ids in (("source", sid), ("target", tid))}
-        S, T = np.flatnonzero(keep["source"]), np.flatnonzero(keep["target"])
         kp = b["dataset"] == "KPTracer"
-        if kp:
-            lab = lambda ids: cl.clade.reindex(ids).fillna("unassigned").astype(str).to_numpy(dtype=object)  # noqa: E731
-            state = lambda ids: cl.state.reindex(ids).fillna("NA").astype(str).to_numpy(dtype=object)  # noqa: E731
-            lab_s_all, lab_t_all = lab(sid), lab(tid)
-            st_s, st_t = state(sid[S]), state(tid[T])
-        else:
-            def lab_q(side, ids):
-                s_ = pd.Series(np.asarray(b[f"{side}_lineage"]).astype(str), index=np.asarray(b[f"{side}_ids"]).astype(str))
-                return s_[~s_.index.duplicated()].reindex(ids).fillna("unassigned").astype(str).to_numpy(dtype=object)
-            lab_s_all, lab_t_all = lab_q("source", sid), lab_q("target", tid)
-            st_s, st_t = np.full(len(S), "NA", object), np.full(len(T), "NA", object)
-        for arr in (lab_s_all, lab_t_all):
-            arr[np.isin(arr, list(NO_CLADE - {"minor"}))] = "unassigned"
-        cs, ct = lab_s_all[S], lab_t_all[T]
-        rec = {"unit": u, "dataset": b["dataset"], "level": u.split("__")[0], "mouse": str(b["mouse"]), "config": a.tag,
-               "n_source": len(sid), "n_target": len(tid), "source_retained": float(keep["source"].mean()),
-               "target_retained": float(keep["target"].mean())}
-        if len(S) == 0 or len(T) == 0 or P[np.ix_(S, T)].sum() <= 0:
-            recs.append(rec | {"status": "empty retained block"}); print(u, "empty retained block"); continue
-        Fc = P[np.ix_(S, T)]; Fc = Fc / Fc.sum()
-        named_s = ~np.isin(cs, list(NO_CLADE)); named_t = ~np.isin(ct, list(NO_CLADE))
-        same_cell = named_s[:, None] & named_t[None, :] & (cs[:, None] == ct[None, :])
-        w = Fc.sum(0); ev_mass = float(w[named_t].sum())
-        m_same = float(Fc[same_cell].sum())
-        m_diff_named = float(Fc[np.ix_(named_s, named_t)].sum()) - m_same
-        m_diff_nosrc = float(Fc[np.ix_(~named_s, named_t)].sum())
-        rec |= {"status": "ok", "ev_share": ev_mass, "same_clade": m_same / ev_mass if ev_mass > 0 else np.nan,
-                "diff_clade_named_source": m_diff_named / ev_mass if ev_mass > 0 else np.nan,
-                "diff_clade_source_without_clade": m_diff_nosrc / ev_mass if ev_mass > 0 else np.nan,
-                "target_without_clade_mass": 1 - ev_mass}
-        # display groups
-        fs = pd.Series(cs).value_counts(normalize=True); ft = pd.Series(ct).value_counts(normalize=True)
+        sid, tid, ls_all, lt_all, ss_all, st_all = unit_labels(b, kp, cl)
+        # display groups from all cells of the unit: every arm draws the same clades in the same order
+        fs = pd.Series(ls_all).value_counts(normalize=True); ft = pd.Series(lt_all).value_counts(normalize=True)
         allc = sorted(set(fs.index) | set(ft.index))
         small = [c for c in allc if c not in SPECIAL and fs.get(c, 0) < OTHER_SHARE and ft.get(c, 0) < OTHER_SHARE]
         mp = {c: ("Other" if c in small else c) for c in allc}
-        gs = np.array([mp[c] for c in cs]); gt = np.array([mp[c] for c in ct])
-        named = sorted({c for c in set(gs) | set(gt) if c not in SPECIAL})
+        gs_all = np.array([mp[c] for c in ls_all]); gt_all = np.array([mp[c] for c in lt_all])
+        named = sorted({c for c in set(gs_all) | set(gt_all) if c not in SPECIAL})
         Z = None
         if kp and named:
             tree = tree_of(named[0].split("|")[0])
             order, pr = LT.pruned_order(tree, named)
             Z = (pr, tree["names"]) if tree is not None else None
         else:
-            mass_t = pd.Series(w, index=gt).groupby(level=0).sum()
-            order = sorted(named, key=lambda c: (-mass_t.get(c, 0), c))
-        order = order + [c for c in SPECIAL if c in set(gs) | set(gt)]
+            nt = pd.Series(gt_all).value_counts()
+            order = sorted(named, key=lambda c: (-nt.get(c, 0), c))
+        order = order + [c for c in SPECIAL if c in set(gs_all) | set(gt_all)]
         k = len(order); ix = {c: i for i, c in enumerate(order)}
-        Os, Ot = np.eye(k)[[ix[c] for c in gs]], np.eye(k)[[ix[c] for c in gt]]
-        cat_same = np.where(same_cell, Fc, 0.0)
-        cat_none = Fc * (~named_t)[None, :]
-        cat_diff = Fc - cat_same - cat_none
-        M = {kname: Os.T @ X @ Ot for kname, X in (("same", cat_same), ("diff", cat_diff), ("none", cat_none))}
-        pd.DataFrame([{"source_clade": order[i], "target_clade": order[j], "same_clade": M["same"][i, j],
-                       "different_clade": M["diff"][i, j], "target_without_clade": M["none"][i, j]}
-                      for i in range(k) for j in range(k)]).to_csv(out / "flows" / f"{u}.tsv", sep="\t", index=False)
-        rec |= {"retained_sources": len(S), "retained_targets": len(T), "clades_drawn": k,
-                "merged_into_other": ", ".join(x.split("|")[-1] for x in small)}
-        recs.append(rec)
-        grp = ("Quinn" if not kp else ("KP_pair" if rec["level"] == "L1" else "KP_pooled")) + f"_{rec['mouse']}"
-        (out / grp).mkdir(exist_ok=True)
-        fig = draw(u, b, kp, order, Z, M, gs, gt, st_s, st_t, keep, rec)
-        for ext in ("png", "pdf"):
-            fig.savefig(out / grp / f"{u}.{ext}", dpi=300 if ext == "png" else None)
-        pages.append((grp, u, fig))
-        print(f"{u}: same clade {rec['same_clade']:.3f}, ev {ev_mass:.3f}, retained {rec['source_retained']:.2f} / {rec['target_retained']:.2f}", flush=True)
-    R = pd.DataFrame(recs); R.to_csv(out / "units.tsv", sep="\t", index=False)
-    with PdfPages(out / "all_units.pdf") as pdf:
-        for grp, u, fig in sorted(pages, key=lambda x: (x[0].split("_")[0] != "KP", x[0], x[1])):
-            pdf.savefig(fig); plt.close(fig)
+        figs = {}
+        for arm, rows in arms.items():
+            d = Path(rows) / u / key / cid
+            rec = {"unit": u, "dataset": b["dataset"], "level": u.split("__")[0], "mouse": str(b["mouse"]), "config": a.tag,
+                   "arm": arm, "n_source": len(sid), "n_target": len(tid),
+                   "merged_into_other": ", ".join(x.split("|")[-1] for x in small)}
+            if not (d / "coupling_m4e.npz").exists():
+                recs[arm].append(rec | {"status": "missing"}); print(u, arm, "missing"); continue
+            z = np.load(d / "coupling_m4e.npz", allow_pickle=True)
+            P = z["coupling"][np.ix_(pd.Index(z["source_ids"].astype(str)).get_indexer(sid),
+                                     pd.Index(z["target_ids"].astype(str)).get_indexer(tid))].astype(np.float64)
+            g = pd.read_csv(d / "cell_confidence.csv.gz", usecols=["method", "side", "observation_id", "retained"],
+                            dtype={"observation_id": str})
+            g = g[g.method == "M4-E"]
+            keep = {s_: g[g.side == s_].drop_duplicates("observation_id").set_index("observation_id").retained.reindex(ids)
+                    .fillna(False).to_numpy(bool) for s_, ids in (("source", sid), ("target", tid))}
+            S, T = np.flatnonzero(keep["source"]), np.flatnonzero(keep["target"])
+            rec |= {"source_retained": float(keep["source"].mean()), "target_retained": float(keep["target"].mean())}
+            if len(S) == 0 or len(T) == 0 or P[np.ix_(S, T)].sum() <= 0:
+                recs[arm].append(rec | {"status": "empty retained block"}); print(u, arm, "empty retained block"); continue
+            cs, ct = ls_all[S], lt_all[T]
+            Fc = P[np.ix_(S, T)]; Fc = Fc / Fc.sum()
+            named_s = ~np.isin(cs, list(NO_CLADE)); named_t = ~np.isin(ct, list(NO_CLADE))
+            same_cell = named_s[:, None] & named_t[None, :] & (cs[:, None] == ct[None, :])
+            w = Fc.sum(0); ev_mass = float(w[named_t].sum())
+            m_same = float(Fc[same_cell].sum())
+            m_diff_named = float(Fc[np.ix_(named_s, named_t)].sum()) - m_same
+            m_diff_nosrc = float(Fc[np.ix_(~named_s, named_t)].sum())
+            rec |= {"status": "ok", "ev_share": ev_mass, "same_clade": m_same / ev_mass if ev_mass > 0 else np.nan,
+                    "diff_clade_named_source": m_diff_named / ev_mass if ev_mass > 0 else np.nan,
+                    "diff_clade_source_without_clade": m_diff_nosrc / ev_mass if ev_mass > 0 else np.nan,
+                    "target_without_clade_mass": 1 - ev_mass, "retained_sources": len(S), "retained_targets": len(T),
+                    "source_minor_share": float(np.mean(cs == "minor")), "target_minor_share": float(np.mean(ct == "minor"))}
+            gs, gt = gs_all[S], gt_all[T]
+            Os, Ot = np.eye(k)[[ix[c] for c in gs]], np.eye(k)[[ix[c] for c in gt]]
+            cat_same = np.where(same_cell, Fc, 0.0)
+            cat_none = Fc * (~named_t)[None, :]
+            cat_diff = Fc - cat_same - cat_none
+            M = {kn: Os.T @ X @ Ot for kn, X in (("same", cat_same), ("diff", cat_diff), ("none", cat_none))}
+            pd.DataFrame([{"source_clade": order[i], "target_clade": order[j], "same_clade": M["same"][i, j],
+                           "different_clade": M["diff"][i, j], "target_without_clade": M["none"][i, j]}
+                          for i in range(k) for j in range(k)]).to_csv(out / arm / "flows" / f"{u}.tsv", sep="\t", index=False)
+            grp = ("Quinn" if not kp else ("KP_pair" if rec["level"] == "L1" else "KP_pooled")) + f"_{rec['mouse']}"
+            (out / arm / grp).mkdir(exist_ok=True)
+            fig = draw(u, b, kp, order, Z, M, gs, gt, ss_all[S], st_all[T], keep, rec, arm)
+            for ext in ("png", "pdf"):
+                fig.savefig(out / arm / grp / f"{u}.{ext}", dpi=300 if ext == "png" else None)
+            pdf_arm[arm].savefig(fig); figs[arm] = fig
+            recs[arm].append(rec)
+            print(f"{u} [{arm}]: same clade {rec['same_clade']:.3f}, ev {ev_mass:.3f}, "
+                  f"retained {rec['source_retained']:.2f} / {rec['target_retained']:.2f}", flush=True)
+        for arm, pdf in pdf_cmp.items():
+            for nm in (ref, arm):
+                if nm in figs:
+                    pdf.savefig(figs[nm])
+        for fig in figs.values():
+            plt.close(fig)
+    for pdf in list(pdf_arm.values()) + list(pdf_cmp.values()):
+        pdf.close()
+    for arm in arms:
+        R = pd.DataFrame(recs[arm]); R.to_csv(out / arm / "units.tsv", sep="\t", index=False)
+        if a.check and "same_clade" in R:
+            c = pd.read_csv(a.check, sep="\t"); c = c[(c.arm == arm) & (c.config == a.tag)].set_index("unit")
+            if len(c):
+                j = R.set_index("unit")[["same_clade", "source_retained", "target_retained"]].join(
+                    c[["same_clade", "source_retained", "target_retained"]], rsuffix="_10")
+                for v in ("same_clade", "source_retained", "target_retained"):
+                    print(f"check {arm} vs 10_score_arms: {v} max |diff| {np.nanmax(np.abs(j[v] - j[v + '_10'])):.2e}")
     (out / "CAPTION.md").write_text(caption(a.tag), encoding="utf-8")
-    if a.check:
-        c = pd.read_csv(a.check, sep="\t"); c = c[(c.arm == "rna") & (c.config == a.tag)].set_index("unit")
-        j = R.set_index("unit")[["same_clade", "source_retained", "target_retained"]].join(c[["same_clade", "source_retained", "target_retained"]], rsuffix="_10")
-        for v in ("same_clade", "source_retained", "target_retained"):
-            print(f"check vs 10_score_arms rna: {v} max |diff| {np.nanmax(np.abs(j[v] - j[v + '_10'])):.2e}")
-    print(f"{len(pages)} figures -> {out}")
+    print(f"done -> {out}")
 
 
-def draw(u, b, kp, order, Z, M, gs, gt, st_s, st_t, keep, rec):
+def draw(u, b, kp, order, Z, M, gs, gt, st_s, st_t, keep, rec, arm):
     k = len(order)
     fig = plt.figure(figsize=(7.2, 4.9))
     ax = fig.add_axes([0.0, 0.25, 1.0, 0.75]); ax.set_xlim(0, 10); ax.set_ylim(0, 1); ax.axis("off")
@@ -251,7 +286,7 @@ def draw(u, b, kp, order, Z, M, gs, gt, st_s, st_t, keep, rec):
             ax.plot([XT1, XT1 + 0.04, XT1 + 0.1], [yc, yl, yl], color="#9AA0A6", lw=0.4)
     if Z is not None and Z[0] is not None and Z[0][0] != "leaf":
         y_of = {order[i]: ly_s[i] for i in src if order[i] not in SPECIAL}
-        for c in [c for c in order if c not in SPECIAL and c not in y_of]:
+        for c in [c for c in order if c not in SPECIAL and c not in y_of and c in set(gt)]:
             y_of[c] = ly_t[order.index(c)]
         LT.draw_pruned(ax, Z[0], Z[1], y_of, 0.1, TIP, y_bar=0.015, color=st.INK, fontsize=st.FS_MIN)
     parts = u.split("__")
@@ -261,6 +296,7 @@ def draw(u, b, kp, order, Z, M, gs, gt, st_s, st_t, keep, rec):
         s_title, t_title = f"Source: {parts[2]} (primary)", f"Target: {tsite} (metastasis)"
     else:
         s_title, t_title = f"Quinn {parts[1].split('_')[-1]} source: {parts[2]} (lung)", "Target: metastases"
+    ax.text(5.0, 0.99, ARM_TITLE.get(arm, arm), ha="center", va="top", fontsize=st.FS_TITLE, fontweight="bold", color=st.INK)
     for xc, title, side in ((1.9, s_title, "source"), (8.1, t_title, "target")):
         ax.text(xc, 0.99, title, ha="center", va="top", fontsize=st.FS_TITLE)
         r = keep[side].mean(); n = len(keep[side])
@@ -272,7 +308,6 @@ def draw(u, b, kp, order, Z, M, gs, gt, st_s, st_t, keep, rec):
         ax.add_patch(Rectangle((x, 0.857), 0.2, 0.024, facecolor=colr, edgecolor="none", alpha=0.85))
         ax.text(x + 0.26, 0.869, nm, fontsize=st.FS_TICK, va="center", color=st.INK)
         x += 0.45 + 0.072 * len(nm)
-    # bottom: state legend (KP) and the same-clade bar
     if kp:
         present = [s_ for s_ in F92.STATE_COL if s_ in set(st_s) | set(st_t)]
         lx = fig.add_axes([0.0, 0.155, 1.0, 0.07]); lx.axis("off"); lx.set_xlim(0, 10); lx.set_ylim(0, 2)
@@ -289,8 +324,7 @@ def draw(u, b, kp, order, Z, M, gs, gt, st_s, st_t, keep, rec):
     bx.text(0, 1.3, f"Mass reaching targets with a clade ({rec['ev_share']:.0%} of the retained coupling)",
             fontsize=st.FS_TITLE, va="center", color=st.INK)
     xx = 0
-    for v, colr, nm in ((rec["same_clade"], C_SAME, "Same clade"),
-                        (1 - rec["same_clade"], C_DIFF, "Different clade")):
+    for v, colr, nm in ((rec["same_clade"], C_SAME, "Same clade"), (1 - rec["same_clade"], C_DIFF, "Different clade")):
         bx.barh(0, v, left=xx, color=colr, height=0.7, edgecolor="white", lw=0.6)
         lab = f"{nm} {v:.0%}"
         if v >= 0.06 + 0.012 * len(lab):
@@ -302,19 +336,24 @@ def draw(u, b, kp, order, Z, M, gs, gt, st_s, st_t, keep, rec):
 
 
 def caption(tag):
-    return f"""# ConfidenceOT clade-to-clade flow ({tag}), one figure per unit
+    return f"""# ConfidenceOT clade-to-clade flow ({tag}), one figure per unit and arm
 
-Generated by `lineage_validation/rna_cnv_clade_20261123/20_cot_clade_flow.py` from the 2026-11-04 RNA fits (v3 grid,
-frozen calibration v3, acceptance 0.99). Their M4-E gates equal the kp_rna arm of the RNA + CNV runs.
+Generated by `lineage_validation/rna_cnv_clade_20261123/20_cot_clade_flow.py`. All fits are v3 grid M4-E (frozen
+calibration v3, acceptance 0.99). The RNA arm is the 2026-11-04 fit, whose gates equal kp_rna. The RNA + CNV arms are
+the beta 1 runs (c_rna / median + c_cnv / median, CNV PCA 30).
 
-- **Header.** For each side, the share of the unit's cells that M4-E retains (dark) or rejects (white).
-- **Columns.** Retained source cells (left) and retained target cells (right), stacked by CRISPR clade. KP clades
-  are the A2 clades of the original annotation, ordered by the family's clade tree (average linkage on the mean
-  1 - s between clades; a summary of the edits, not the authors' Cassiopeia tree). Quinn clades are the authors'
-  LineageGroups, ordered by target mass, and have no tree. The numbers in brackets are retained cells.
-  - "minor": KP clades of < 20 cells, which count as no clade.
+- **Header.** The arm. For each side, the share of the unit's cells that M4-E retains (dark) or rejects (white).
+- **Columns.** Retained source cells (left) and retained target cells (right), stacked by CRISPR clade.
+  - KP clades are the A2 clades of the original annotation (UPGMA on 1 - s within a tumour family, cut 0.5). They are
+    ordered by the family's clade tree (average linkage on the mean 1 - s between clades; a summary of the edits, not
+    the authors' Cassiopeia tree).
+  - Quinn clades are the authors' LineageGroups, ordered by target cell count. They have no tree.
+  - The numbers in brackets are retained cells.
+  - Clade groups and order are fixed per unit from all of its cells, so every arm draws the same columns.
+- **Special groups.**
+  - "minor": the cells of KP clusters with < 20 cells, pooled. They count as no clade.
   - "unassigned": cells without a clade.
-  - "Other": named clades with < 2% of the retained cells on both sides, merged for display only. The numbers are
+  - "Other": named clades with < 2% of the unit's cells on both sides, merged for display only. The numbers are
     computed per cell, before merging.
 - **Bar fill.** The authors' RNA state of the cells (KP). Quinn has no state annotation, so its bars are grey.
 - **Ribbon width.** The M4-E coupling mass between a source and a target clade, on the retained cells, normalised to
@@ -326,8 +365,8 @@ frozen calibration v3, acceptance 0.99). Their M4-E gates equal the kp_rna arm o
 - **Bottom bar.** Of the mass that reaches targets with a clade, the same-clade and different-clade shares. The
   same-clade share is the same_clade of `10_score_arms.py`. The header gives that mass as a share of all retained
   mass (ev_share).
-- No chance baseline (user 2026-11-23). units.tsv also splits the different-clade share into sources with another
-  clade and sources without one.
+- No chance baseline (user 2026-11-23). units.tsv splits the different-clade share into sources with another clade
+  and sources without one, and gives the minor share of retained cells per side.
 """
 
 
