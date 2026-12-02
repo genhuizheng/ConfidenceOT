@@ -15,7 +15,8 @@
 #             rna_cnv_bB c = c_rna / median + B * c_cnv / median (02_run_pair --cnv-weight B), e.g. rna_cnv_b0.25
 #             cnv        CNV only
 # --tool      infercnvpy (default: the existing exports) | infercnv | copykat | scevan | conicsmat (the exports of
-#             cnv_tools/, $base/cnv_exports/<tool>/<dataset_id>/<patient_id>/)
+#             cnv_tools/, $base/cnv_exports/<tool>/<dataset_id>/<patient_id>/) | pycopykat | pyinfercnv |
+#             genomicinstability_noref | cnvkit_noref (cnv_tools_extra/, $base/cnv_exports_extra/<tool>/..., 2026-12-01)
 # root        $base/kp_<ARM> for infercnvpy, $base/kp_<ARM>__<tool> otherwise
 # cnvroot   $root/cnv_root/{KPTracer,Quinn2021} -> the tool's export trees (symbolic links; nothing copied or
 #           recomputed), so one --cnv-root serves both datasets (<root>/<dataset_id>/<patient_id>/)
@@ -36,7 +37,7 @@ while (( $# )); do
     esac
 done
 [[ -n "$arm" && -n "$stage" ]] || { echo "usage: bash $0 [--dry-run] [--tool TOOL] rna|rna_cnv|rna_cnv_bB|cnv cnvroot|worklist|run|status" >&2; exit 2; }
-case $tool in infercnvpy|infercnv|copykat|scevan|conicsmat) ;; *) echo "unknown tool $tool" >&2; exit 2 ;; esac
+case $tool in infercnvpy|infercnv|copykat|scevan|conicsmat|pycopykat|pyinfercnv|genomicinstability_noref|cnvkit_noref) ;; *) echo "unknown tool $tool" >&2; exit 2 ;; esac
 beta=""; source_=$arm
 if [[ $arm == rna_cnv_b* ]]; then
     beta=${arm#rna_cnv_b}; source_=rna_cnv
@@ -50,7 +51,11 @@ root=$base/kp_$arm; [[ $tool != infercnvpy ]] && root=${root}__$tool
 units=${V3_KP_UNITS:-/scratch/10119/ghzheng/OT_project/lineage_preprocessing_factorial_20261103/UNITS.tsv}
 kp_cnv=${KP_CNV_ROOT:-/scratch/10119/ghzheng/OT_project/kp_tracer_confidenceot/cnv_profiles/infercnvpy_mouse}
 quinn_cnv=${QUINN_CNV_ROOT:-/scratch/10119/ghzheng/OT_project/quinn2021_confidenceot/cnv_profiles/infercnvpy_experiment}
-if [[ $tool != infercnvpy ]]; then kp_cnv=$base/cnv_exports/$tool; quinn_cnv=$base/cnv_exports/$tool; fi
+case $tool in
+    infercnvpy) ;;
+    infercnv|copykat|scevan|conicsmat) kp_cnv=$base/cnv_exports/$tool; quinn_cnv=$base/cnv_exports/$tool ;;
+    *) kp_cnv=$base/cnv_exports_extra/$tool; quinn_cnv=$base/cnv_exports_extra/$tool ;;
+esac
 nodes=${RNACNV_NODES:-2}; hours=${RNACNV_HOURS:-24}; procs=${RNACNV_PROCS:-36}; fitw=${RNACNV_FIT_WORKERS:-4}
 configs="ranknm256-midrank|none|scale|cos|pca50;logcpm|none|noscale|sqeuc|pca30"
 export PYTHONPATH=$repo/src:$repo/cancer_metastasis:$repo/realdata_benchmark:$repo
