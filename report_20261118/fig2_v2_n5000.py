@@ -138,6 +138,85 @@ def load():
 
 
 # ---------------------------------------------------------------------------------------------------------- panels
+def panel_a(sh):
+    """Benchmark design, checked against the generator (realdata_benchmark/splatter_n5000/20_generate_n5000.R, param set
+    splatter_default, paired) and the N = 5,000 data: 5 groups, 10,000 genes, 5,000 cells per side, 3 simulations per
+    level; the unmatched population is Group 5 in Case 2; Case 3 source G1-G2 vs target G3-G5. Levels (cumulative): L0 no
+    technical difference; L1 target library size x 0.5 (median nCount target / source 0.50); L2 + Splatter dropout on both
+    sides (0.48); L3 + source / target batch effect (Splatter batch factors); L4 + Group 1 perturbed on the target
+    (993 of 10,000 genes); L5 + target proportions 0.40 / 0.25 / 0.15 / 0.12 / 0.08 (source 0.2 each)."""
+    import glyphs as g
+    from matplotlib.patches import Circle, Rectangle
+    x0, y0, x1, y1 = 0.0, 3.62, 3.05, 5.40
+    sh.panel("a", x0, y0, x1, y1, "Benchmark design (Splatter, known truth; schematic)")
+    ax = sh.ax(0.04, 3.64, 3.00, 1.48); ax.set_xlim(0, 3.00); ax.set_ylim(0, 1.48); fs.blank(ax)
+    # ---------------- cases: which groups each side holds; red ring = no counterpart (must be rejected)
+    xs0, xt0, dx, r = 0.78, 1.15, 0.066, 0.022
+    g.label(ax, xs0 + 2 * dx, 1.40, "Source", color=fs.SRC, size=fs.FS_ANNOT)
+    g.label(ax, xt0 + 2 * dx, 1.40, "Target", color=fs.TGT, size=fs.FS_ANNOT)
+    cases = [("Case 1", "all shared", [1, 2, 3, 4, 5], [1, 2, 3, 4, 5]),
+             ("Case 2", "population lost", [1, 2, 3, 4, 5], [1, 2, 3, 4]),
+             ("Case 2", "population emerged", [1, 2, 3, 4], [1, 2, 3, 4, 5]),
+             ("Case 3", "none shared", [1, 2], [3, 4, 5])]
+    for i, (c, sub, s_, t_) in enumerate(cases):
+        y = 1.22 - i * 0.255
+        g.label(ax, 0.0, y + 0.05, c, ha="left", size=fs.FS_ANNOT)
+        g.label(ax, 0.0, y - 0.065, sub, ha="left", color=fs.INK)
+        for x_, mine, other in ((xs0, s_, t_), (xt0, t_, s_)):
+            for k in range(1, 6):
+                cx = x_ + (k - 1) * dx
+                if k in mine:
+                    g.cell(ax, cx, y, r, fs.POP[k - 1], nucleus=False)
+                    if k not in other:
+                        ax.add_patch(Circle((cx, y), r + 0.006, fc="none", ec=fs.REJECT, lw=0.75, zorder=5))
+                else:
+                    ax.add_patch(Circle((cx, y), r, fc="white", ec=fs.NEUTRAL, lw=0.5, ls=(0, (1.2, 1.0)), zorder=4))
+        if i < 3:
+            g.rule(ax, 0.0, 1.47, y - 0.128)
+    # group key and the rejection key
+    for k in range(5):
+        g.cell(ax, 0.03 + k * 0.215, 0.20, 0.022, fs.POP[k], nucleus=False)
+        g.label(ax, 0.068 + k * 0.215, 0.20, f"G{k + 1}", ha="left", color=fs.INK)
+    g.cell(ax, 0.03, 0.065, 0.022, fs.POP[4], nucleus=False)
+    ax.add_patch(Circle((0.03, 0.065), 0.030, fc="none", ec=fs.REJECT, lw=0.8, zorder=5))
+    g.label(ax, 0.075, 0.065, "no counterpart: should be rejected", ha="left", color=fs.INK)
+    # ---------------- technical levels (cumulative)
+    xl, xi, xt = 1.55, 1.79, 1.93
+    g.label(ax, xl, 1.40, "Technical levels (cumulative)", ha="left", size=fs.FS_ANNOT)
+    rows = [("L0", ["no technical difference"], 1.22), ("L1", ["target depth × 0.5"], 1.045),
+            ("L2", ["+ dropout (both sides)"], 0.87), ("L3", ["+ batch effect"], 0.695),
+            ("L4", ["+ Group 1 perturbed on the", "target (10% of genes)"], 0.50),
+            ("L5", ["+ target proportions", "40 / 25 / 15 / 12 / 8%"], 0.255)]
+    s = 0.062
+    for l, txt, y in rows:
+        g.label(ax, xl, y, l, ha="left", size=fs.FS_ANNOT)
+        if l in ("L0", "L1"):
+            ht = 2 * s if l == "L0" else s
+            ax.add_patch(Rectangle((xi - 0.06, y - s), 0.05, 2 * s, fc=g.tint(fs.SRC, 0.8), ec="none"))
+            ax.add_patch(Rectangle((xi + 0.01, y - s), 0.05, ht, fc=g.tint(fs.TGT, 0.8), ec="none"))
+            ax.plot([xi - 0.08, xi + 0.08], [y - s, y - s], color=fs.INK, lw=0.45)
+        elif l == "L2":
+            g.matrix_icon(ax, xi, y, s, fs.TGT, rows=4, cols=5, seed=4, holes=0.4)
+        elif l == "L3":
+            rng = np.random.default_rng(3)
+            ax.scatter(xi - 0.035 + rng.normal(0, 0.016, 10), y + 0.025 + rng.normal(0, 0.016, 10), s=2.2, color=fs.SRC, lw=0)
+            ax.scatter(xi + 0.035 + rng.normal(0, 0.016, 10), y - 0.025 + rng.normal(0, 0.016, 10), s=2.2, color=fs.TGT, lw=0)
+        elif l == "L4":
+            g.cell(ax, xi - 0.045, y, 0.026, fs.POP[0], nucleus=False)
+            g.arrow(ax, xi - 0.012, y, xi + 0.022, y, color=fs.POP[0], lw=0.6, ms=4)
+            g.cell(ax, xi + 0.055, y, 0.026, fs.POP[0], nucleus=False)
+        else:   # proportions to scale: source 0.2 each (top), target 0.40 / 0.25 / 0.15 / 0.12 / 0.08 (bottom)
+            for row_y, props, col in ((y + 0.045, [0.2] * 5, fs.SRC), (y - 0.045, [0.40, 0.25, 0.15, 0.12, 0.08], fs.TGT)):
+                ax.plot([xi - 0.118, xi - 0.118], [row_y - 0.026, row_y + 0.026], color=col, lw=1.4, solid_capstyle="butt")
+                xx = xi - 0.08
+                for k, f in enumerate(props):
+                    ax.add_patch(Rectangle((xx, row_y - 0.026), 0.16 * f, 0.052, fc=fs.POP[k], ec="white", lw=0.3)); xx += 0.16 * f
+        lead = fs.FS_ANNOT * 1.32 / 72
+        for j, line in enumerate(txt):
+            g.label(ax, xt, y + (len(txt) - 1) * lead / 2 - j * lead, line, ha="left")
+    g.label(ax, 3.00, 0.065, "5,000 cells per side, 3 simulations per level", ha="right", color=fs.INK)
+
+
 def panel_b(sh, b, ref):
     x0, y0, x1, y1 = 3.15, 3.62, 7.20, 5.40
     sh.panel("b", x0, y0, x1, y1, "Rejection of unmatched populations (N = 5,000, main configuration)")
@@ -274,9 +353,14 @@ preprocessing and settings. ConfidenceOT has two versions, shown separately: Con
 lines, filled diamonds; the main version) and ConfidenceOT-BOT (balanced backbone; dashed lines, open diamonds). Means
 ± SD over the 3 simulations unless stated.
 
-**a**, Benchmark design (schematic). Case 1 all populations shared; Case 2 one population lost from the target (source
-cells without a counterpart) or emerged in the target; Case 3 no population shared. L0 (no technical difference) is
-included in b, c and f.
+**a**, Benchmark design (schematic). Five Splatter groups (G1-G5), 10,000 genes, 5,000 cells per side, 3 independent
+simulations per level. Cases: all populations shared; G5 lost from the target (G5 source cells have no counterpart) or
+emerged in the target (G5 target cells have no counterpart); no population shared (source G1-G2, target G3-G5). Red
+rings mark the cells without a counterpart, the positives of the rejection F1 in b. Technical levels are cumulative: L0
+no technical difference; L1 target library size halved (median nCount target / source 0.50); L2 + Splatter dropout on
+both sides (0.48); L3 + a source / target batch effect (Splatter batch factors); L4 + Group 1 perturbed on the target
+(993 of 10,000 genes); L5 + target group proportions 0.40 / 0.25 / 0.15 / 0.12 / 0.08 (icon to scale; top bar source,
+0.2 each; bottom bar target), so the emerged G5 is 8% of the target at L5.
 
 **b**, Left: Rejection F1 for the population without a counterpart: lost population on the source side (blue) and
 emerged population on the target side (orange). F1 is computed per fit on the side holding that population (PLAN
@@ -333,7 +417,7 @@ def main():
     fs.apply()
     b, ref, cc, d, ev, fdat = load()
     sh = fs.Sheet(7.2, 5.4, "Figure2_v2")
-    f2.panel_a(sh)
+    panel_a(sh)
     panel_b(sh, b, ref); panel_c(sh, cc); panel_d(sh, d); panel_e(sh, ev); panel_f(sh, fdat)
     sh.save()
     write_text(b, ref, cc, d, ev, fdat)
