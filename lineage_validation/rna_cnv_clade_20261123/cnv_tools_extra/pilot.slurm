@@ -23,7 +23,7 @@ LOGS=$BASE/logs/cnv_tools_extra
 TOOLS=${CNVX_TOOLS:-"infercna genomicinstability cnvkit pycopykat pyinfercnv"}
 UNITS=${CNVX_UNITS:-"KPTracer/3724 KPTracer/3457 Quinn2021/10k"}
 HG38=$(find "$ENVS/cnvx_cnvkit" -name "ensembl-gene-info.hg38.tsv" 2> /dev/null | head -1)
-MM10=$ENVS/cnvx_cnvkit/share/ensembl-gene-info.mm10.e98.tsv
+MM10=$ENVS/cnvx_cnvkit/share/ensembl-gene-info.mm.grcm39.tsv
 mkdir -p "$OUT" "$LOGS"
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 echo "pilot $(date -Iseconds) on $(hostname); tools $TOOLS; units $UNITS"

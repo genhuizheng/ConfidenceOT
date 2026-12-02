@@ -6,7 +6,8 @@
 CNVkit's documented RNA route (doc/rna.rst): every cell is one "sample", a two-column file of Ensembl gene id and UMI
 count (-f counts); import-rna normalises the cohort and writes one gene-level log2-ratio .cnr per sample.
   gene resource  human: CNVkit's bundled data/ensembl-gene-info.hg38.tsv; mouse: the same table built with
-                 cnv_gene_info.py -g mm10 from an Ensembl 98 (GENCODE vM23) BioMart export (build_envs2.slurm).
+                 cnv_gene_info.py -g mm39 from the current Ensembl mouse BioMart export (GRCm39: the GRCm38 BioMart
+                 archives are offline as of 2026-12-01; gene ids are stable and positions only order the genes here).
                  Symbols -> Ensembl ids through that table's gene names; symbols with no id or more than one id are left
                  out (counts recorded).
   normal         KP: the unit's reference cells as --normal (documented: three or more recommended); Quinn: none
@@ -56,7 +57,7 @@ def main():
     is_ref = cells["is_reference"].str.lower().eq("true").to_numpy()
     print("cnvkit", inp, "cells", counts.shape[1], "reference", int(is_ref.sum()), "genes", counts.shape[0], flush=True)
 
-    res = pd.read_csv(resource, sep="\t", dtype=str)
+    res = pd.read_csv(resource, sep="\t", dtype=str, comment="#")    # cnv_gene_info.py writes a "#" header line
     name_col = next(c for c in res.columns if c.lower() in ("gene_name", "gene name", "name", "symbol"))
     id_col = next(c for c in res.columns if c.lower() in ("gene_id", "gene stable id", "ensembl_gene_id"))
     pairs = res[[name_col, id_col]].dropna().drop_duplicates()

@@ -74,7 +74,7 @@ if (tool == "infercna") {
   ez <- suppressMessages(AnnotationDbi::mapIds(get(orgdb), keys = genes$gene, keytype = "SYMBOL", column = "ENTREZID",
                                                multiVals = "first"))
   ok <- !is.na(ez) & !duplicated(ez) & !(ez %in% ez[duplicated(ez)])
-  e <- cpm[ok, , drop = FALSE]; rownames(e) <- unname(ez[ok])
+  e <- as.matrix(cpm[ok, , drop = FALSE]); rownames(e) <- unname(ez[ok])   # 1.16.0 inferCNV asserts a base matrix
   nullmat <- if (length(ref)) match(ref, colnames(e)) else NULL
   call <- c(call, list(orgdb = orgdb, symbols = nrow(genes), mapped_unique_entrez = sum(ok),
                        unmapped = sum(is.na(ez)), repeated_entrez = sum(!is.na(ez)) - sum(ok),

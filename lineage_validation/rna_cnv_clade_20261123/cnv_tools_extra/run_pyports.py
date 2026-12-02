@@ -12,8 +12,8 @@ Settings follow the R runs of cnv_tools/02_run_cnv_tool.R:
               results do not depend on it, seed 1234: the default)). Profile: res.cna_mat (220 kb bins x cells) without
               its (chrom, chrompos, abspos) index. Cells that fail its filters are absent.
   pyinfercnv  pyinfercnv.infercnv(AnnData with layers["counts"] and var chromosome / start / end = this unit's own gene
-              positions, InferCNVConfig(cutoff = 0.1 [the documented 10x setting, as the R run], analysis_mode =
-              "samples", HMM off: the defaults otherwise), reference_key / reference_cat = the unit's reference group
+              positions, InferCNVConfig(cutoff = 0.1 [the documented 10x setting, as the R run], analysis_mode the
+              default (0.2.1 accepts only "subclusters"; it acts in the HMM phase only), HMM off: the defaults), reference_key / reference_cat = the unit's reference group
               (KP) or None (Quinn: every cell is the baseline, as R ref_group_names = NULL)). Profile: result.cnv_matrix
               (cells x genes; chrX / chrY / chrM excluded by the package default, as R).
 Written: OUT_DIR/{cnv.f32, cells.tsv (cell, barcode), genes.tsv (feature), coverage.json, provenance.json, SUCCESS};
@@ -76,9 +76,9 @@ def main():
         a = ad.AnnData(X=counts.T.tocsr().astype(np.float64), obs=pd.DataFrame({"group": cells["group"].to_numpy()},
                                                                                index=cells["cell"].to_numpy()), var=var)
         a.layers["counts"] = a.X.copy()
-        cfg = InferCNVConfig(cutoff=0.1, analysis_mode="samples", num_threads=threads)
+        cfg = InferCNVConfig(cutoff=0.1, num_threads=threads)   # analysis_mode: the default (0.2.1 rejects "samples"; it only acts in the HMM phase, off here)
         groups = sorted(set(cells["group"].to_numpy()[is_ref]))
-        call = {"cutoff": 0.1, "analysis_mode": "samples", "HMM": bool(getattr(cfg, "HMM", False)),
+        call = {"cutoff": 0.1, "analysis_mode": cfg.analysis_mode, "HMM": bool(getattr(cfg, "HMM", False)),
                 "reference": groups or None, "chr_exclude": list(cfg.chr_exclude)}
         res = infercnv(a, config=cfg, reference_key="group" if groups else None, reference_cat=groups or None,
                        inplace=False)
