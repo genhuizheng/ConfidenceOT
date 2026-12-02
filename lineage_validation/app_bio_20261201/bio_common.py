@@ -8,6 +8,7 @@ rebuilt coordinates, through ot_depth_benchmark_20261117/otdb_common.py (fixed s
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -16,14 +17,17 @@ import pandas as pd
 import scipy.sparse as sp
 
 HERE = Path(__file__).resolve().parent
-REPO = HERE.parents[1]
-DATA = REPO / "results/app_bio_20261201"
-OUT = REPO / "results/app_bio_20261201/analysis"
+# Paths are overridable so the same code runs on TACC (DATA = the TACC project root, whose layout the local copies mirror).
+REPO = Path(os.environ.get("CONFIDENCEOT_REPO", HERE.parents[1]))
+DATA = Path(os.environ.get("APP_BIO_DATA", REPO / "results/app_bio_20261201"))
+OUT = Path(os.environ.get("APP_BIO_OUT", DATA / "analysis"))
+FM_ROOT = Path(os.environ.get("APP_BIO_FM", DATA / "four_methods"))
 TACC_ROOT = "/scratch/10119/ghzheng/OT_project/"
 CFG_DIR = "ranknm256-midrank__none/ranknm256-midrank__none__scale__cos__pca50"
 SEED_BASE = 20261112
-GMT_HS = REPO / "results/reference/msigdb_human/h.all.v2025.1.Hs.symbols.gmt"
-GMT_MM = REPO / "results/reference/msigdb_mouse/mh.all.2025.1.Mm.symbols.gmt"
+_GMT = Path(os.environ.get("APP_BIO_GMT", REPO / "results/reference"))
+GMT_HS = _GMT / "msigdb_human/h.all.v2025.1.Hs.symbols.gmt"
+GMT_MM = _GMT / "msigdb_mouse/mh.all.2025.1.Mm.symbols.gmt"
 for p in (REPO / "realdata_benchmark", REPO / "realdata_benchmark" / "splatter_local", REPO / "src", REPO / "cancer_metastasis",
           REPO / "ot_depth_benchmark_20261117", REPO):
     if str(p) not in sys.path:
@@ -132,8 +136,12 @@ def wilcoxon_rank(Xlog, var_names, grp: np.ndarray, min_cells=10):
     return t.drop_duplicates("gene").set_index("gene")
 
 
-def prerank(stat: pd.Series, gmt: Path, seed=20261201, permutations=1000) -> pd.DataFrame:
-    import gseapy
+def prerank(stat: pd.Series, gmt: Path, seed=20261201, permutations=1000):
+    """Hallmark prerank; None when gseapy is not installed (TACC venv): the DE table is then ranked locally by 16_."""
+    try:
+        import gseapy
+    except ImportError:
+        return None
     rnk = stat.dropna().sort_values(ascending=False)
     rnk = rnk[~rnk.index.duplicated()]
     res = gseapy.prerank(rnk=rnk, gene_sets=str(gmt), permutation_num=permutations, seed=seed, min_size=15, max_size=500,
@@ -141,3 +149,30 @@ def prerank(stat: pd.Series, gmt: Path, seed=20261201, permutations=1000) -> pd.
     t = res.res2d.copy()
     t["NES"] = t["NES"].astype(float); t["FDR q-val"] = t["FDR q-val"].astype(float)
     return t[["Term", "NES", "FDR q-val", "Lead_genes"]].rename(columns={"FDR q-val": "fdr"})
+
+
+# ----------------------------------------------------------------------------------------------- four-method fits (10_)
+METHODS = ["BOT", "UOT", "ConfidenceOT-BOT", "ConfidenceOT-UOT"]
+
+
+def four_methods(job: str):
+    """(S, T, fits, info): S / T restricted to the fitted cells (same order as the couplings); fits[method] = dict(P, sg, tg)
+    with sg / tg = retained masks (all True for the gate-free methods). Rows / columns of rejected cells are zeroed."""
+    import anndata as ad
+    d = FM_ROOT / job
+    info = json.loads((d / "fit.json").read_text())
+    cells = pd.read_csv(d / "cells.tsv.gz", sep="\t", dtype={"cell": str})
+    S, T, _ = load_unit(info["dataset"], info["unit"])
+    S = S[cells[cells.side == "source"].cell.to_numpy()].copy(); T = T[cells[cells.side == "target"].cell.to_numpy()].copy()
+    z = np.load(d / "couplings.npz")
+    fits = {}
+    for m in ["BOT_exact"] + METHODS:
+        if f"{m}__coupling" not in z:
+            continue
+        P = z[f"{m}__coupling"].astype(np.float64)
+        sg = z[f"{m}__source_gate"] if f"{m}__source_gate" in z else np.ones(P.shape[0], bool)
+        tg = z[f"{m}__target_gate"] if f"{m}__target_gate" in z else np.ones(P.shape[1], bool)
+        P[~sg, :] = 0; P[:, ~tg] = 0
+        fits[m] = {"P": P, "sg": sg, "tg": tg}
+    prod = cells.set_index(["side", "cell"]).production_rejected
+    return S, T, fits, info, prod
