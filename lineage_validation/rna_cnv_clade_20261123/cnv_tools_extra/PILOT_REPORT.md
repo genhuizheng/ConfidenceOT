@@ -13,28 +13,34 @@ Candidate search: two rounds by ChatGPT Astra (Codex CLI), with a source for eve
 
 ## Result
 
-**Two tools pass, and both are Python ports. No independently implemented new tool passed both datasets.**
+**Three tools pass: genomicInstability (independent, reference-free) and two Python ports.**
 
 | Tool | Implementation | KP 3724 | KP 3457 | Quinn 10k | Verdict |
 |---|---|---|---|---|---|
+| genomicInstability 1.16.0, no reference | Bioconductor, aREA enrichment of loci blocks | pass | pass | pass | **SUCCESS** (rescue) |
 | pycopykat 0.2.0 | Python port of CopyKAT 1.2.5 | pass | pass | pass | **SUCCESS** |
 | pyinfercnv 0.2.1 | Python port of inferCNV 1.26.0 | pass | pass | pass | **SUCCESS** |
-| genomicInstability 1.16.0 | Bioconductor, aREA enrichment of loci blocks | fail | fail | pass | DISCARDED |
 | CNVkit import-rna 0.9.14 | Python, gene-level log2 ratios | degenerate | degenerate | pass | DISCARDED |
 | infercna (jlaffy 84fb430) | R, Neftel 2019 method | not installed | not installed | not installed | DISCARDED |
 
-Why the three were discarded:
-- **genomicInstability (KP).** The first attempt failed because 1.16.0 asserts a base matrix (corrected). The second
-  failed on `nullmat`: the release accepts a matrix or NULL, not the index vector the GitHub version documents.
-- **CNVkit (KP).** It runs, but the profiles carry no signal: 3457 is 0 for every cell and gene; 3724 has values
-  only in [0, 3], with 4,413 of 5,079 genes constant. The log shows NaN arithmetic. The likely cause is that the
-  median of 268 or 96 single-cell normals is 0 for most genes.
+How the verdicts were reached:
+- **genomicInstability.**
+  - First attempt: 1.16.0 asserts a base matrix (corrected).
+  - Second attempt: KP failed on `nullmat`. The release accepts a matrix or NULL, not the index vector the GitHub
+    version documents.
+  - Rescue (user 2026-12-01): the reference-free mode Quinn already uses (`CNVX_NOREF=1`, `nullmat` NULL). The KP
+    reference cells stay in the matrix as ordinary cells, and only observation cells are exported.
+  - Result: KP 3724 20,992 / 20,992 cells (126 s, 15 GB) and KP 3457 2,154 / 2,154, 885 loci blocks, no constant cells
+    or features. The full export covers 15 / 15 units.
+- **CNVkit.**
+  - With `--normal`, the KP profiles carry no signal. 3457 is 0 for every cell and gene. 3724 has values only in
+    [0, 3], with 4,413 of 5,079 genes constant, and the log shows NaN arithmetic.
+  - Rescue without `--normal` (cohort-median baseline, as Quinn): still degenerate. Values are only in [0, 3] and genes
+    are constant: 4,285 of 5,079 (3724) and 1,576 of 1,735 (3457). DISCARDED.
 - **infercna.** The second install failed: its `Remotes` dependency `jlaffy/scalop` needs igraph, clusterProfiler,
   scran, Homo.sapiens and more, and igraph does not compile.
 
-Not done, because each would need a second correction:
-- genomicInstability on KP with `nullmat` = the reference cells' expression matrix, or NULL;
-- CNVkit on KP without `--normal`, i.e. the cohort-median baseline that Quinn uses.
+The RNA+CNV results of these tools and of the five earlier tools are in `../REPORT.md` (CNV tools at beta 1).
 
 ## Pilot outputs
 
@@ -52,6 +58,10 @@ Coverage is observation cells exported / observation cells in the unit.
 | CNVkit | Quinn 10k | 8,218 / 8,218 | 5,136 genes | 12.5 min | 16.8 GB | 0 / 0 | ok, 0.30 |
 | CNVkit | KP 3724 | 20,992 / 20,992 | 5,079 | 32 min | 57.7 GB | 0 / 4,413 | values only 0 to 3 |
 | CNVkit | KP 3457 | 2,154 / 2,154 | 1,735 | 3 min | 6.3 GB | 2,154 / 1,735 | all 0 |
+| genomicInstability, no ref | KP 3724 | 20,992 / 20,992 | 885 | 2.1 min | 15.0 GB | 0 / 0 | ok |
+| genomicInstability, no ref | KP 3457 | 2,154 / 2,154 | 885 | 20 s | 3.5 GB | 0 / 0 | ok |
+| CNVkit, no ref | KP 3724 | 20,992 / 20,992 | 5,079 | 32 min | 57.6 GB | 0 / 4,285 | values only 0 to 3 |
+| CNVkit, no ref | KP 3457 | 2,154 / 2,154 | 1,735 | 2.8 min | 6.1 GB | 0 / 1,576 | values only 0 to 3 |
 
 Checks behind the table:
 - **Values.** Every exported value is finite.
@@ -73,7 +83,7 @@ Coverage notes:
   Reference group `ref_normal` (KP) or none: all cells form the baseline (Quinn). 0.2.1 rejects
   `analysis_mode = "samples"`, so the default `subclusters` is used; it only acts in the HMM phase.
 - **genomicInstability.** CPM input. Symbols mapped to Entrez ids (Quinn: 19,248 of 32,709 mapped). k 100,
-  skip 25, `nullmat` NULL (Quinn).
+  skip 25, `nullmat` NULL for every unit (`CNVX_NOREF=1`: KP reference cells are ordinary cells).
 - **CNVkit.**
   - One counts file per cell, `--min-sample-fraction 0.2` (documented for sparse cohorts), no `--correlations`.
   - Gene resource: hg38 is the table bundled at the v0.9.14 tag. Mouse is the current Ensembl BioMart (GRCm39),

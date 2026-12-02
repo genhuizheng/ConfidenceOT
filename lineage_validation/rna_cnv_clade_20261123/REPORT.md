@@ -73,8 +73,82 @@ Tables: `results/rna_cnv_clade_20261123/score_beta_20261130/` (gitignored).
   - The Quinn profiles have no reference: they are relative between A549 subclones.
 - **No beta was selected.** Choosing beta by the CRISPR result would tune on the test labels.
 
+## CNV tools at beta 1 (2026-12-01)
+
+Same fits as rna_cnv_b1, with the CNV block taken from each tool's export (`cnv_exports/<tool>`,
+`cnv_exports_extra/<tool>`; PCA 30, or fewer when a tool has fewer features). Full-coverage rule (user 2026-12-01): a
+unit in which any source or target cell has no profile fails and is reported, never filtered.
+
+| Tool | Kind | Job | Rows | CNV PCs |
+|---|---|---|---|---|
+| infercnvpy | existing arm (rna_cnv_b1) | 1176056 | 226/226 | 30 |
+| inferCNV 1.26 (R) | independent | 1187293 | 226/226 | 30 |
+| pyinfercnv 0.2.1 | port of inferCNV | 1187313 | 226/226 | 30 |
+| CopyKAT 1.2.5 (R) | independent | 1187295 | 154/226 | 30 |
+| pycopykat 0.2.0 | port of CopyKAT | 1187341 | 154/226 | 30 |
+| CONICSmat (R) | independent | 1187297 | 226/226 | 19 (218 rows), 22 (8): features are chromosome-arm regions |
+| genomicInstability 1.16 (R), no reference | independent | 1187311 | 226/226 | 30 |
+| SCEVAN | independent | not yet: Quinn 5k export (job 1186955) still running | | |
+
+- **CopyKAT and pycopykat fail the same 36 units** (72 rows): 1-5 source or target cells per unit have no profile
+  (`02_run_pair.cnv_coordinates` KeyError). This includes all 4 Quinn units, KP 3457, 3513 and 3724 (every pair), and
+  some pairs of 3451 and 3508.
+- **The Quinn lineage units are subsets of the exported Quinn cells.** inferCNV drops 4,787 of 8,218 cells in the Quinn
+  10k export, but all 2,517 cells of the Quinn 10k unit (381 source, 2,136 target) have a profile, so the fit runs.
+
+Scoring: `10_score_arms.py` (job 1187749), 49 bundle units, reference rna. Tables:
+`results/rna_cnv_clade_20261123/score_tools_20261201/` (gitignored).
+
+**Same-clade mass, l5best, mean over a mouse's units** (blank = the unit failed coverage):
+
+| Stratum | Mouse | RNA | infercnvpy | inferCNV | pyinfercnv | CopyKAT | pycopykat | CONICSmat | genomicInstability |
+|---|---|---|---|---|---|---|---|---|---|
+| KP pair | 3724 | 0.844 | 0.497 | 0.521 | 0.508 | | | 0.472 | 0.516 |
+| KP pair | 3457 | 0.301 | 0.278 | 0.278 | 0.278 | | | 0.275 | 0.278 |
+| KP pair | 3451 | 0.485 | 0.478 | 0.477 | 0.476 | 0.457 | 0.456 | 0.475 | 0.480 |
+| KP pair | other 7 mice | within ±0.02 of RNA for every tool | | | | | | | |
+| KP pooled | 3454, 3515 | within ±0.03 of RNA for every tool | | | | | | | |
+| KP pooled | 3724 | 0.954 | 0.890 | 0.900 | 0.901 | | | 0.761 | 0.889 |
+| KP pooled | 3457 | 0.423 | 0.396 | 0.396 | 0.396 | | | 0.391 | 0.398 |
+| Quinn | 100k | 0.546 | 0.636 | 0.656 | 0.659 | | | 0.664 | 0.615 |
+| Quinn | 10k | 0.301 | 0.356 | 0.337 | 0.314 | | | 0.260 | 0.314 |
+| Quinn | 30k | 0.890 | 0.898 | 0.904 | 0.905 | | | 0.932 | 0.896 |
+| Quinn | 5k | 0.185 | 0.185 | 0.190 | 0.190 | | | 0.191 | 0.233 |
+
+**Source retained fraction, l5best:**
+
+| Mouse | RNA | infercnvpy | inferCNV | pyinfercnv | CopyKAT | CONICSmat | genomicInstability |
+|---|---|---|---|---|---|---|---|
+| KP 3724 pairs | 0.349 | 0.922 | 0.887 | 0.913 | | 0.957 | 0.903 |
+| KP 3457 pairs | 0.714 | 0.976 | 0.992 | 0.991 | | 0.994 | 0.973 |
+| KP 3508 pairs | 0.792 | 0.957 | 0.956 | 0.958 | 0.890 | 0.863 | 0.844 |
+| KP 3515 pairs | 0.802 | 0.940 | 0.947 | 0.948 | 0.933 | 0.985 | 0.819 |
+| Quinn 5k | 0.914 | 0.965 | 0.985 | 0.980 | | 0.994 | 0.461 |
+
+- **Gate agreement with RNA:** median share of cells with the same M4-E gate is 0.91-0.93 (source) and 0.97-0.99
+  (target) for l5best, for every tool. For logcpm_pca it is 0.94-0.97 and 0.98-0.99.
+- **logcpm_pca** agrees in direction (tables in the folder).
+- **Medians over mice are not comparable for CopyKAT.** It covers a different set of mice (no 3457, 3513, 3724, Quinn),
+  so its stratum median (0.106) reflects which mice remain, not the tool. Per mouse it equals the other tools within 0.03.
+
+## Reading (descriptive)
+
+- **Every tool reproduces the infercnvpy pattern; the CNV method changes the size of the effect, not its direction.**
+  - KP: adding CNV makes the gate keep almost every source cell, and same-clade mass falls in 3724 (0.844 to
+    0.47-0.52) and 3457. Elsewhere KP is unchanged.
+  - Quinn 100k: same-clade mass rises with every tool (0.546 to 0.615-0.664).
+- **No tool strengthens KP.** genomicInstability without a reference and CONICSmat behave like the reference-based tools,
+  so the KP drop is not specific to infercnvpy's normal-cell reference.
+- **Quinn 10k and 5k are tool-dependent.**
+  - 10k rises most with infercnvpy (0.356) and least with CONICSmat (0.260, below RNA).
+  - 5k is unchanged except for genomicInstability (0.233). That tool's gate also rejects half of the 5k source (0.461
+    retained), so the gain comes from the gate, not the pairing.
+- **The ports match their originals.** pyinfercnv tracks inferCNV within 0.02 everywhere except Quinn 10k (0.314 vs
+  0.337). pycopykat equals CopyKAT within 0.001. The ports are not independent confirmation.
+- **No tool is selected.** Choosing a CNV method by the CRISPR result would tune on the test labels, as for beta.
+
 ## Not done yet
 
-- The other CNV tools (inferCNV, CopyKAT, SCEVAN, CONICSmat): the pilot on KP 3466 and Quinn 30k passed for inferCNV
-  and CONICSmat; the CopyKAT and SCEVAN fixes are in 916ad3b.
+- SCEVAN RNA+CNV: waits for the Quinn 5k export (job 1186955). If 5k fails, SCEVAN is discarded for Quinn 5k only and
+  the other 14 units are fitted.
 - M4-R is not scored.
