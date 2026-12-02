@@ -15,7 +15,8 @@ COT = "ConfidenceOT-UOT"
 
 
 def layout(sh, app, design_lines, genes, feats, score, vol, sets, contr, progs, K, L, programme_panel=None):
-    fw.design(sh, app, (0.00, 9.25, 2.20, 11.65), design_lines)
+    import fw_design
+    getattr(fw_design, app.name)(sh, app, (0.00, 9.25, 2.20, 11.65))   # schematic panel a (design_lines kept for the record)
     fw.umap_views(sh, app, (2.25, 9.25, 7.20, 11.65))
     fw.links_panel(sh, app, (0.00, 6.80, 2.40, 9.15))
     fw.composition(sh, app, (2.45, 6.80, 4.30, 9.15))

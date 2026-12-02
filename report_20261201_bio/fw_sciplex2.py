@@ -52,9 +52,8 @@ def main():
     app.scol = {"G1": "#9DBBD6", "S": "#C9A54B", "G2M": fs.REJECT}
     app.ccol = {"0": fs.SRC, "5": "#E0B98A", "10": fs.TGT, "50": "#6B3D12"}
     sh = fs.Sheet(7.20, 11.65, "main_figure")
-    fw.design(sh, app, (0.00, 9.25, 2.20, 11.65), [("A549 lung adenocarcinoma, 24 h (sci-Plex2)", None), ("vehicle: 1,002 cells, 6 wells", fs.SRC),
-              ("Nutlin-3a 5 / 10 / 50 µM: 829 / 1,096 / 410 cells,", fs.TGT), ("6 wells each", fs.TGT), ("OT unit = vehicle -> one dose", None),
-              ("dose is concentration, not time", None), ("control drug: Dex (panel k)", None)])
+    import fw_design
+    fw_design.sciplex2(sh, app, (0.00, 9.25, 2.20, 11.65))
     fw.umap_views(sh, app, (2.25, 9.25, 7.20, 11.65))
     fw.links_panel(sh, app, (0.00, 6.80, 2.40, 9.15))
     fw.composition(sh, app, (2.45, 6.80, 4.30, 9.15), title="Phase composition by dose")
