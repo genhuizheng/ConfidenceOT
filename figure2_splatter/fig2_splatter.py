@@ -209,8 +209,10 @@ def disjoint_panel(sh, dis, letter, y0, title):
             ax.bar(x, r.wrong_mass_mean, w * 0.92, color=fc, edgecolor=ec, lw=0.6, hatch=hatch, zorder=2)
             if pd.notna(r.wrong_mass_sd) and r.wrong_mass_sd > 0:
                 ax.errorbar(x, r.wrong_mass_mean, yerr=r.wrong_mass_sd, color=fs.INK, lw=0.45, capsize=0.8, zorder=3)
-            if r.wrong_mass_mean < 0.005:   # a zero bar is invisible: write the value
-                ax.text(x, 0.02, "0", ha="center", va="bottom", fontsize=fs.FS_ANNOT - 0.4, color=fs.INK)
+            if r.wrong_mass_mean < 0.005:   # a near-zero bar is invisible: write the value (exact 0 vs below 0.001)
+                lab = "0" if r.wrong_mass_mean == 0 else ("<0.001" if r.wrong_mass_mean < 0.001 else f"{r.wrong_mass_mean:.3f}")
+                ax.text(x, 0.02, lab, ha="center", va="bottom", fontsize=fs.FS_ANNOT - 0.4, color=fs.INK,
+                        rotation=0 if lab == "0" else 90)
         if lv == "L0_matched":   # external methods were run on L1-L5 only
             xs = 0 + (np.arange(len(INTERNAL), nm) - (nm - 1) / 2) * w
             ax.text(xs.mean(), 0.06, "not run", ha="center", va="bottom", fontsize=fs.FS_ANNOT - 0.4, color=fs.INK, rotation=90)

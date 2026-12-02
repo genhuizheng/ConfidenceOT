@@ -38,9 +38,14 @@ is undefined here, which is why this case is not in b-d.
 - Balanced plans (exact BOT, BOT, WOT, moscot balanced / temporal, CINEMA-OT) must transport the whole mass: 1.00 by
   construction.
 - UOT 0.63-0.64 and moscot unbalanced 0.18-0.22: less mass, all of it wrong.
-- ConfidenceOT-UOT and ConfidenceOT-BOT: 0 at every level (written as 0 above the axis). One side is wholly rejected, so
-  the retained x retained block is empty. This is the one-sided reject-all; the other side keeps cells (raw target-side
-  recall 0.25-0.52 at C1, g).
+- ConfidenceOT-UOT and ConfidenceOT-BOT (values written above the axis; `METRICS_n5000.tsv` asserted_mass, all of it
+  between different populations):
+  - L0-L2: below 0.001 but not zero (mean 0.00014-0.00023, largest 0.00054). A few source cells (0.1-0.2%) stay retained
+    and meet retained target cells.
+  - L3-L5: exactly 0. Every source cell is rejected, but no target cell is (target rejected fraction 0.000). The empty
+    retained x retained block comes from the source side alone: the one-sided reject-all.
+  - Target-side rejected fraction: 0.99 at L0, 0.32 at L1 (one of three simulations 0.95, two near 0), 0.95 at L2 and 0
+    at L3-L5. This is why raw target-side recall is low although the effective-readout F1 in g is near 1.
 - CINEMA-OT tutorial: the package Sinkhorn returned NaN on 10 of 15 units. Bars are means of the remaining fits (L1 1,
   L2 2, L3 1, L4 1 of 3); at L5 every fit failed ("failed").
 - `source_data/e_disjoint_matched_mass.tsv` (with the number of fits per bar).
