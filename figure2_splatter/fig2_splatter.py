@@ -121,18 +121,18 @@ def method_key(sh):
     ax.text(0.0, 1.36, "Same cost, controlled (C1 representation, ε = 0.1)", fontsize=fs.FS_ANNOT, color=fs.INK, va="top")
     ax.text(2.02, 1.36, "Native pipelines (authors' preprocessing)", fontsize=fs.FS_ANNOT, color=fs.INK, va="top")
     for i, mth in enumerate(INTERNAL):
-        y = 1.12 - i * 0.19
+        y = 1.15 - i * 0.18
         bar_swatch(ax, 0.02, y, mth)
         ax.text(0.27, y, mth + {"Exact BOT": " (ε = 0)", UOTV: " (main)"}.get(mth, ""), fontsize=fs.FS_LEGEND - 0.3,
                 va="center", color=fs.INK)
     for i, mth in enumerate(EXTERNAL):
-        y = 1.12 - i * 0.19
+        y = 1.15 - i * 0.18
         bar_swatch(ax, 2.04, y, mth)
         ax.text(2.29, y, mth, fontsize=fs.FS_LEGEND - 0.3, va="center", color=fs.INK)
-    ax.add_patch(Rectangle((0.02, 0.10), 0.18, 0.1, fc=COL["moscot balanced"], ec=fs.INK, lw=0.4, hatch="xxxx"))
-    ax.text(0.27, 0.15, "fits above the balanced ceiling (marginals not met)", fontsize=fs.FS_LEGEND - 0.3, va="center", color=fs.INK)
-    ax.plot([2.04, 2.22], [0.15, 0.15], **fs.REF_KW)
-    ax.text(2.29, 0.15, "independent coupling (0.2)", fontsize=fs.FS_LEGEND - 0.3, va="center", color=fs.INK)
+    ax.add_patch(Rectangle((0.02, 0.02), 0.18, 0.1, fc=COL["moscot balanced"], ec=fs.INK, lw=0.4, hatch="xxxx"))
+    ax.text(0.27, 0.07, "fits above the balanced ceiling (marginals not met)", fontsize=fs.FS_LEGEND - 0.3, va="center", color=fs.INK)
+    ax.plot([0.02, 0.20], [0.25, 0.25], **fs.REF_KW)
+    ax.text(0.27, 0.25, "independent coupling (0.2)", fontsize=fs.FS_LEGEND - 0.3, va="center", color=fs.INK)
 
 
 def bar_swatch(ax, x, y, mth, w=0.18, h=0.1):
@@ -179,8 +179,8 @@ def panel_e(sh, cur, gate, gfr, n2):
     x0, y0, x1, y1 = 0.0, 0.0, 4.40, 2.28
     sh.panel("e", x0, y0, x1, y1, "Cell-level matching: precision vs coverage")
     # e1 / e2: N = 5,000 accuracy-coverage of the two ConfidenceOT versions (curves to their gate) + gate-free references
-    specs = (("Case2_source_unmatched", "population_lost", "Population lost (source cells)", 0.36),
-             ("Case2_target_unmatched", "population_emerged", "Population emerged (target cells)", 1.82))
+    specs = (("Case2_source_unmatched", "population_lost", "Lost population (source)", 0.36),
+             ("Case2_target_unmatched", "population_emerged", "Emerged population (target)", 1.82))
     grid = np.round(np.linspace(0.01, 1.0, 100), 3)
     for case, case_otdb, title, xa in specs:
         ax = sh.ax(xa, 0.36, 1.04, 1.36); fs.tidy(ax)
@@ -204,7 +204,7 @@ def panel_e(sh, cur, gate, gfr, n2):
         ax.set_yticks([0.6, 0.7, 0.8, 0.9, 1.0]); ax.set_xlabel("Coverage (cells kept)")
         if xa < 1:
             ax.set_ylabel("Correct-group share of matched mass")
-        ax.set_title(title, pad=2, fontsize=fs.FS_ANNOT + 0.2)
+        ax.set_title(title, pad=7, fontsize=fs.FS_ANNOT + 0.2)
     # e3: N = 200 cell-level population correspondence (precision vs recall), every internal solver with couplings
     ax = sh.ax(3.46, 0.36, 0.88, 1.36); fs.tidy(ax)
     meths = [("Exact BOT", "o"), ("BOT (entropic)", "o"), ("UOT (entropic)", "o"), ("Partial OT (m 0.8)", "s"), (UOTV, "D")]
@@ -221,11 +221,11 @@ def panel_e(sh, cur, gate, gfr, n2):
     pd.DataFrame(rows).to_csv(SRC_DATA / "e_correspondence_n200_summary.tsv", sep="\t", index=False)
     ax.set_xlim(0.7, 1.0); ax.set_ylim(0.7, 1.0); ax.set_xticks([0.7, 0.8, 0.9, 1.0]); ax.set_yticks([0.7, 0.8, 0.9, 1.0])
     ax.set_xlabel("Precision"); ax.set_ylabel("Recall", labelpad=1)
-    ax.set_title("N = 200 (L0, L1)", pad=2, fontsize=fs.FS_ANNOT + 0.2)
-    h = [Line2D([], [], color=fs.INK, marker="o", ls="none", ms=3.0, label="lost (filled)"),
-         Line2D([], [], color=fs.INK, marker="o", ls="none", ms=3.0, mfc="white", label="emerged (open)"),
-         Line2D([], [], color=pcol["Partial OT (m 0.8)"], marker="s", ls="none", ms=3.0, label="Partial OT (m 0.8)")]
-    ax.legend(handles=h, loc="lower left", frameon=False, fontsize=fs.FS_LEGEND - 0.8, handletextpad=0.2, borderaxespad=0.1)
+    ax.set_title("N = 200 (L0, L1)", pad=7, fontsize=fs.FS_ANNOT + 0.2)
+    h = [Line2D([], [], color=pcol[m_], marker=mk, ls="none", ms=2.8, label=m_) for m_, mk in meths] +         [Line2D([], [], color=fs.INK, marker="o", ls="none", ms=2.8, label="filled: lost"),
+         Line2D([], [], color=fs.INK, marker="o", ls="none", ms=2.8, mfc="white", label="open: emerged")]
+    ax.legend(handles=h, loc="lower left", frameon=False, fontsize=5.0, handletextpad=0.1, borderaxespad=0.05,
+              labelspacing=0.2, handlelength=1.0)
 
 
 def panel_f(sh, f1, g):
