@@ -1,0 +1,30 @@
+### 1. Srivatsan et al. — A549 sci-Plex2 pilot
+
+**Cycling cells.** A pilot result showing dose-dependent loss of cycling cells for each of Dex, Nutlin-3a, BMS-345541, or SAHA was **not found**. The explicit finding that many drugs reduced the fraction of cells expressing proliferation markers came from the 188-compound **sci-Plex3** screen. Supplementary Figs. S11–S12 show the RNA-marker analysis, and S13 compares drug responses in proliferation-marker-high and -low cells. This measures the fraction in an RNA-defined state. [Srivatsan et al.](https://pmc.ncbi.nlm.nih.gov/articles/PMC7289078/)
+
+**Nutlin and recovery were pilot results.** Fig. 2E plots the percentage of cells with at least one read for each p53 target, *CDKN1A*, *TP53I3*, *BBC3*, and *PMAIP1*, at each Nutlin dose. The dose responses and detectable fractions differed by target. Independent evidence for discrete Nutlin-responder and nonresponder populations was **not found**. Fig. 2F separately shows dose–recovery curves for **all four drugs**, using relative numbers of recovered nuclei. The authors report agreement with conventional viability measurements in Supplementary Fig. S2G–I. Recovery is a population-level readout and cannot identify which cycling cells arrested or died. [Srivatsan et al., Fig. 2 and supplement](https://pmc.ncbi.nlm.nih.gov/articles/PMC7289078/)
+
+### 2. Kang et al. — IFN-β-stimulated PBMCs
+
+**Original RNA evidence.** Fig. 3b compares cell-type-specific expression across eight lupus donors. Cluster I comprises **767 genes** induced selectively in myeloid cells, enriched for chemokine signaling and lupus-associated pathways. Cluster III comprises **401 genes** induced across leukocytes, enriched for antiviral responses. These are **gene clusters**. Named examples verified as members of the 767-gene cluster, or a responder/nonresponder subdivision within CD14⁺ monocytes, FCGR3A⁺ monocytes, or dendritic cells, were **not found** in the original report. [Kang et al., Fig. 3](https://pmc.ncbi.nlm.nih.gov/articles/PMC5784859/)
+
+**Donors and follow-up.** Cell-type composition explained part of the between-donor variation, but expression also varied within cell types. For classical CD14⁺CD16⁻ monocytes, mean-expression correlations exceeded 99% between same-donor synthetic replicates versus about 97% between donors. A later RNA reanalysis identified an **IFN-high CD14⁺ subset already in controls**. After stimulation, almost all CD14⁺ monocytes scored IFN-high, and baseline IFN-high cells clustered with stimulated cells. That observation matters when interpreting transport from a baseline subset to a stimulated state. [Kang et al., Fig. 3c–f](https://pmc.ncbi.nlm.nih.gov/articles/PMC5784859/) · [Festem reanalysis, Fig. 4E–F and Supplementary Fig. S8C–F](https://pmc.ncbi.nlm.nih.gov/articles/PMC11294843/)
+
+### 3. Hu et al. — zebrafish heart cryoinjury
+
+The peaks below are **relative abundances among sampled time points**. None of the four states peaked at 30 days post-injury (dpi). [Hu et al., Fig. 3a, Supplementary Fig. 4c and Supplementary Data 4](https://www.nature.com/articles/s41588-022-01129-5)
+
+| Fibroblast state | Peak | Evidence for origin |
+|---|---:|---|
+| *col11a1a* | 3 dpi | LINNAEUS scar trees support shared epicardial ancestry. *tcf21*-Cre tracing corroborated that lineage using *col12a1a* expression, a marker shared by both collagen states. [Fig. 4](https://www.nature.com/articles/s41588-022-01129-5) |
+| *col12a1a* | 7 dpi | Same scar-tree and Cre evidence. An immediate precursor among constitutive fibroblasts, possibly via *col11a1a*, was inferred from RNA trajectories. The original tracing did not resolve that intermediate step. [Fig. 4 and Supplementary Fig. 20](https://www.nature.com/articles/s41588-022-01129-5) |
+| *nppc* | 7 dpi | Endocardial ancestry had independent support from scar trees and endothelial *fli1*-Cre tracing, with lineage label and endogenous *nppc* colocalizing at 7 dpi. [Fig. 5d–e](https://pmc.ncbi.nlm.nih.gov/articles/PMC7613248/) |
+| Proliferating | 3 dpi | Assigned to the wider epicardial lineage by the lineage analysis. A proliferating-state-specific Cre demonstration or a uniquely established immediate precursor was **not found**. [Figs. 3–5](https://www.nature.com/articles/s41588-022-01129-5) |
+
+**Perturbations.** In the associated analgesia study, morphine improved behavioral welfare at six hours without detectable impairment of regeneration. IWR-1 delayed cardiomyocyte dedifferentiation and strongly reduced perivascular cells and endocardial-derived *nppc*, *spock3*, and valve fibroblasts. Other transient fibroblast populations remained broadly similar overall. In situ hybridization corroborated the perivascular and *nppc* changes. [Morphine study, GEO](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE158919) · [Hu et al., Fig. 6c–e and Supplementary Fig. 26](https://www.nature.com/articles/s41588-022-01129-5)
+
+### 4. Weinreb et al. — LARRY in vitro haematopoiesis
+
+**Early predictors.** Fig. 5 used barcoded relatives at days 4–6 to label day-2 progenitors by neutrophil versus monocyte fate bias. *Gata2* and *Mef2c* were among the ten most fate-correlated genes in early CD34⁺ progenitors. Fig. 4 made a different comparison **within monocyte-producing clones**. Day-2 *Elane/Mpo/Gfi1* expression marked progenitors of neutrophil-like monocytes, while *Flt3/Bcl11a/Cd74* marked progenitors of DC-like monocytes. [Weinreb et al., Figs. 4c–d and 5a–e](https://pmc.ncbi.nlm.nih.gov/articles/PMC7608074/)
+
+**Accuracy.** For the early CD34⁺ neutrophil–monocyte split, the original metric was **Pearson \(r<0.26\)** for each expression-only trajectory method versus **\(r=0.50\)** for the held-out clonal benchmark. An original AUROC for that comparison was **not found**. In the separate multiclass dominant-fate task, the best in vitro accuracy was **60% from day-2 state** and **76% using a later sister**. [Weinreb et al., Figs. 3 and 5d, Supplementary Fig. S8](https://pmc.ncbi.nlm.nih.gov/articles/PMC7608074/)

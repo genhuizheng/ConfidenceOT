@@ -1,0 +1,11 @@
+# Targeted literature check for four single-cell data sets (answer concisely, English)
+
+Search the live web and put a source URL next to every claim (PMC / journal / bioRxiv / GEO pages; quote supplementary figure numbers where relevant). If something cannot be found, write "not found". Keep the whole answer under ~900 words; partial is better than none.
+
+Context: we re-analyse published scRNA-seq data with optimal transport between two conditions / time points and want to compare our observations with what the original papers established, distinguishing (a) RNA-based observations from (b) independent experimental evidence (lineage tracing, clonal barcodes, perturbation, flow, cell counts).
+
+Questions (one short section each):
+1. Srivatsan et al., Science 2020 (sci-Plex), A549 sciPlex2 pilot (Dex, Nutlin-3a, BMS-345541, SAHA; 7 doses, 24 h): what did the paper report about (i) loss of proliferating / cycling cells with dose for each of the four drugs, (ii) p53 target induction by Nutlin and its heterogeneity, (iii) viability / cell recovery per dose? Which of these were shown in the sciPlex2 pilot vs only in sciPlex3?
+2. Kang et al., Nat Biotechnol 2018 (GSE96583, PBMC IFN-beta 6 h): what did the paper report about heterogeneity of the IFN-beta response within monocytes (CD14+, FCGR3A+) and dendritic cells, e.g. responder subsets, myeloid-specific genes (name example genes of the 767-gene myeloid cluster if given), and inter-donor variability? Any follow-up studies on these data reporting distinct response states?
+3. Hu et al., Nat Genet 2022 (zebrafish heart cryoinjury, LINNAEUS / scar lineage tracing): which cellular origins did the paper establish (and by which method: scar trees vs Cre-lox / genetic lineage tracing) for col12a1a, col11a1a, nppc and proliferating fibroblasts? At which time points (3 / 7 / 30 dpi) does each state peak? What did morphine treatment and IWR-1 (Wnt inhibition) change?
+4. Weinreb et al., Science 2020 (LARRY, in vitro haematopoiesis): which genes or programmes did the paper report as early (day 2) predictors of neutrophil vs monocyte fate, and how accurate was fate prediction from day-2 state (e.g. AUROC / accuracy) compared with the clonal ceiling?
