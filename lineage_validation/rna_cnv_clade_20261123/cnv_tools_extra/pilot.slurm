@@ -31,7 +31,8 @@ echo "pilot $(date -Iseconds) on $(hostname); tools $TOOLS; units $UNITS"
 one() {  # tool unit
     local t=$1 u=$2 ds=${2%/*} sp=mouse
     [[ $ds == Quinn2021 ]] && sp=human
-    local o=$OUT/$t/$u log=$LOGS/${t}_${ds}_${2#*/}
+    local o=$OUT/$t/$u log=$LOGS/${t}_${ds}_${2#*/} noref=0
+    [[ $t == *_noref ]] && { noref=1; t=${t%_noref}; }   # second try on KP (user 2026-12-01): no reference given
     mkdir -p "$(dirname "$o")"
     case $t in
         infercna) cmd=("$ENVS/cnvx_infercna/bin/Rscript" "$HERE/run_extra_tool.R" infercna "$BASE/cnv_inputs/$u" "$o" "$sp") ;;
@@ -40,7 +41,7 @@ one() {  # tool unit
                 cmd=(env PATH="$ENVS/cnvx_cnvkit/bin:$PATH" "$ENVS/cnvx_cnvkit/bin/python" "$HERE/run_cnvkit.py" "$BASE/cnv_inputs/$u" "$o" "$sp" "$res") ;;
         pycopykat|pyinfercnv) cmd=("$ENVS/cnvx_pyports/bin/python" "$HERE/run_pyports.py" "$t" "$BASE/cnv_inputs/$u" "$o" "$sp" 16) ;;
     esac
-    /usr/bin/time -v -o "$log.time" "${cmd[@]}" > "$log.log" 2>&1 && echo "DONE $t $u" || echo "FAILED $t $u"
+    CNVX_NOREF=$noref /usr/bin/time -v -o "$log.time" "${cmd[@]}" > "$log.log" 2>&1 && echo "DONE $t $u" || echo "FAILED $t $u"
 }
 for t in $TOOLS; do
     ( for u in $UNITS; do one "$t" "$u"; done ) &

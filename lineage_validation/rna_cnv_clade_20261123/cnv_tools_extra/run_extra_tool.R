@@ -41,6 +41,9 @@ cells$is_reference <- as.logical(as.character(cells$is_reference))
 dimnames(counts) <- list(genes$gene, cells$cell)
 ref <- cells$cell[cells$is_reference]
 obs <- cells$cell[!cells$is_reference]
+# CNVX_NOREF=1 (user 2026-12-01, the second try on KP): no reference given to the tool, as on Quinn; the reference
+# cells stay in the matrix as ordinary cells and only observation cells are exported
+noref <- Sys.getenv("CNVX_NOREF") == "1"
 lib <- colSums(counts)
 cat(tool, input, "cells", ncol(counts), "reference", length(ref), "genes", nrow(counts), "zero-count cells", sum(lib == 0), "\n")
 cpm <- counts %*% Diagonal(x = 1e6 / lib)                           # NaN columns for a zero-count cell (none expected)
@@ -59,7 +62,7 @@ if (tool == "infercna") {
   addGenome(genome = g, name = "unit")
   if (exists("useGenome")) try(useGenome("unit"), silent = TRUE)
   m <- as.matrix(cpm[g$symbol, , drop = FALSE])
-  refs <- if (length(ref)) list(normal = ref) else NULL
+  refs <- if (length(ref) && !noref) list(normal = ref) else NULL
   call <- c(call, list(window = 100, range = "c(-3, 3)", noise = 0.1, center.method = "median", isLog = FALSE,
                        refCells = if (length(ref)) "one group: the unit's reference cells" else "NULL",
                        genome = "addGenome from the unit's gene positions; arm = chromosome", genes_in_genome = nrow(g),
@@ -75,10 +78,10 @@ if (tool == "infercna") {
                                                multiVals = "first"))
   ok <- !is.na(ez) & !duplicated(ez) & !(ez %in% ez[duplicated(ez)])
   e <- as.matrix(cpm[ok, , drop = FALSE]); rownames(e) <- unname(ez[ok])   # 1.16.0 inferCNV asserts a base matrix
-  nullmat <- if (length(ref)) match(ref, colnames(e)) else NULL
+  nullmat <- if (length(ref) && !noref) match(ref, colnames(e)) else NULL
   call <- c(call, list(orgdb = orgdb, symbols = nrow(genes), mapped_unique_entrez = sum(ok),
                        unmapped = sum(is.na(ez)), repeated_entrez = sum(!is.na(ez)) - sum(ok),
-                       nullmat = if (length(ref)) "indices of the unit's reference cells" else "NULL",
+                       nullmat = if (length(ref) && !noref) "indices of the unit's reference cells" else "NULL", reference_mode = if (noref) "none (CNVX_NOREF)" else "unit reference",
                        k = 100, skip = 25, min_geneset = 10, version = as.character(packageVersion("genomicInstability"))))
   fit <- genomicInstability::inferCNV(expmat = e, nullmat = nullmat, species = species, k = 100, skip = 25,
                                       min_geneset = 10, verbose = TRUE)

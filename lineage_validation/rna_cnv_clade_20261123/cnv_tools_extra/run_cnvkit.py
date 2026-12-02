@@ -80,12 +80,17 @@ def main():
             fh.write("\n")
     obs_files = [f"{names[j]}.txt" for j in range(len(names)) if not is_ref[j]]
     ref_files = [f"{names[j]}.txt" for j in range(len(names)) if is_ref[j]]
+    # CNVX_NOREF=1 (user 2026-12-01, the second try on KP): no --normal, as on Quinn (log2 ratios against the cohort
+    # median); the reference cells enter as ordinary samples and only observation cells are exported
+    noref = os.environ.get("CNVX_NOREF") == "1"
+    if noref:
+        obs_files, ref_files = obs_files + ref_files, []
     cmd = ["cnvkit.py", "import-rna", "-f", "counts", *obs_files, "--gene-resource", str(resource),
            "--min-sample-fraction", "0.2", "--output-dir", str((work / "out").resolve())]
     if ref_files:
         cmd += ["--normal", *ref_files]
     call = {"command": " ".join(cmd[:2] + ["<cells>"] + cmd[2 + len(obs_files):(cmd.index("--normal") if ref_files else len(cmd))])
-            + (" --normal <reference cells>" if ref_files else ""), "gene_resource": str(resource), **mapping}
+            + (" --normal <reference cells>" if ref_files else ""), "gene_resource": str(resource), "reference_mode": "none (CNVX_NOREF)" if noref else "unit reference", **mapping}
     print(call["command"], flush=True)
     r = subprocess.run(cmd, cwd=work / "cells", capture_output=True, text=True)
     (work / "import_rna.log").write_text(r.stdout + "\n" + r.stderr)
