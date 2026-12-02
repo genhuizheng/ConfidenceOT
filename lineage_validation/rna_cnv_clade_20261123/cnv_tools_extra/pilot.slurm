@@ -20,7 +20,7 @@ ENVS=/work/10119/ghzheng/vista/envs
 VENV=${V3_VENV:-/scratch/10119/ghzheng/OT_project/envs/otdb_otbench}
 OUT=$BASE/cnv_exports_extra
 LOGS=$BASE/logs/cnv_tools_extra
-TOOLS=${CNVX_TOOLS:-"infercna genomicinstability cnvkit"}
+TOOLS=${CNVX_TOOLS:-"infercna genomicinstability cnvkit pycopykat pyinfercnv"}
 UNITS=${CNVX_UNITS:-"KPTracer/3724 KPTracer/3457 Quinn2021/10k"}
 HG38=$(find "$ENVS/cnvx_cnvkit" -name "ensembl-gene-info.hg38.tsv" 2> /dev/null | head -1)
 MM10=$ENVS/cnvx_cnvkit/share/ensembl-gene-info.mm10.e98.tsv
@@ -38,6 +38,7 @@ one() {  # tool unit
         genomicinstability) cmd=("$ENVS/cnvx_genomicinstability/bin/Rscript" "$HERE/run_extra_tool.R" genomicinstability "$BASE/cnv_inputs/$u" "$o" "$sp") ;;
         cnvkit) res=$MM10; [[ $sp == human ]] && res=$HG38
                 cmd=(env PATH="$ENVS/cnvx_cnvkit/bin:$PATH" "$ENVS/cnvx_cnvkit/bin/python" "$HERE/run_cnvkit.py" "$BASE/cnv_inputs/$u" "$o" "$sp" "$res") ;;
+        pycopykat|pyinfercnv) cmd=("$ENVS/cnvx_pyports/bin/python" "$HERE/run_pyports.py" "$t" "$BASE/cnv_inputs/$u" "$o" "$sp" 16) ;;
     esac
     /usr/bin/time -v -o "$log.time" "${cmd[@]}" > "$log.log" 2>&1 && echo "DONE $t $u" || echo "FAILED $t $u"
 }
