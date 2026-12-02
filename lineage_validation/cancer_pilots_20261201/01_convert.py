@@ -26,7 +26,8 @@ def read_dense_csv(path, chunks=2000):
     """genes x cells CSV (first column gene) -> (cells x genes csr int32, genes, cells)."""
     with gzip.open(path, "rt") as f:
         header = f.readline().rstrip("\n").split(",")
-    cells = [h.strip('"') for h in header[1:]] if header[0] in ("", '""') else [h.strip('"') for h in header[1:]]
+    # R write.csv puts an empty first field before the cell names; some deposits omit it (then every field is a cell)
+    cells = [h.strip('"') for h in (header[1:] if header[0] in ("", '""') else header)]
     blocks, genes = [], []
     for df in pd.read_csv(path, index_col=0, chunksize=chunks):
         genes += [str(g) for g in df.index]
@@ -34,8 +35,7 @@ def read_dense_csv(path, chunks=2000):
         assert np.allclose(v, np.round(v)), "non-integer counts"
         blocks.append(sp.csr_matrix(v.astype(np.int32)))
     X = sp.vstack(blocks).T.tocsr()
-    if len(cells) != X.shape[0]:
-        cells = cells[-X.shape[0]:]
+    assert len(cells) == X.shape[0], (len(cells), X.shape)
     return X, genes, cells
 
 

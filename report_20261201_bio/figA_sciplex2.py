@@ -22,8 +22,8 @@ def xpos(d):
 
 
 def panel_a(sh, des):
-    sh.panel("a", 0.00, 6.05, 2.35, 8.40, "Design (schematic)")
-    ax = sh.ax(0.05, 6.10, 2.25, 1.95); ax.set_xlim(0, 2.25); ax.set_ylim(0, 1.95); fs.blank(ax); sch_frame(ax)
+    sh.panel("a", 0.00, 7.65, 2.35, 10.00, "Design (schematic)")
+    ax = sh.ax(0.05, 7.70, 2.25, 1.95); ax.set_xlim(0, 2.25); ax.set_ylim(0, 1.95); fs.blank(ax); sch_frame(ax)
     gl.label(ax, 1.12, 1.78, "A549 lung adenocarcinoma, 24 h, hashed wells", size=fs.FS_ANNOT)
     gl.cell_cluster(ax, 0.42, 1.25, fs.SRC, n=6, r=0.06, spread=0.14, seed=2)
     gl.cell_cluster(ax, 1.70, 1.25, fs.TGT, n=6, r=0.06, spread=0.14, seed=5)
@@ -40,8 +40,8 @@ def panel_a(sh, des):
 
 
 def panel_b(sh, wells):
-    sh.panel("b", 2.40, 6.05, 4.75, 8.40, "Cycling (S / G2M) share per well")
-    ax = sh.ax(2.85, 6.45, 1.75, 1.55); fs.tidy(ax)
+    sh.panel("b", 2.40, 7.65, 4.75, 10.00, "Cycling (S / G2M) share per well")
+    ax = sh.ax(2.85, 8.05, 1.75, 1.55); fs.tidy(ax)
     rows = []
     for drug, col, dx in (("Nutlin", NUT, 0.0), ("Dex", DEX, 0.06)):
         w = wells[(wells.drug == drug)]
@@ -66,8 +66,8 @@ def panel_b(sh, wells):
 
 
 def panel_c(sh, des):
-    sh.panel("c", 4.80, 6.05, 7.20, 8.40, "Vehicle cells without a treated counterpart")
-    ax = sh.ax(5.25, 6.45, 1.80, 1.55); fs.tidy(ax)
+    sh.panel("c", 4.80, 7.65, 7.20, 10.00, "Vehicle cells without a treated counterpart")
+    ax = sh.ax(5.25, 8.05, 1.80, 1.55); fs.tidy(ax)
     n = des[des.drug == "Nutlin"].sort_values("dose")
     x = xpos(n.dose)
     ax.plot(x, n.source_rejected_cycling, color=fs.REJECT, lw=1.0, marker="o", ms=3)
@@ -83,8 +83,8 @@ def panel_c(sh, des):
 
 
 def panel_d(sh, mk):
-    sh.panel("d", 0.00, 3.05, 3.10, 5.95, "Marker genes, Nutlin-3a 5 and 10 µM (CoT-UOT gate)")
-    ax = sh.ax(0.62, 3.75, 2.30, 1.90)
+    sh.panel("d", 0.00, 4.95, 3.10, 7.55, "Marker genes, Nutlin-3a 5 / 10 µM (CoT-UOT gate)")
+    ax = sh.ax(0.62, 5.55, 1.80, 1.62)
     cols = []
     for dose in (5.0, 10.0):
         for side, grp in (("vehicle", "retained"), ("vehicle", "rejected"), ("treated", "retained"), ("treated", "rejected")):
@@ -109,14 +109,14 @@ def panel_d(sh, mk):
         ax.spines[s].set_visible(False)
     # size key
     for k, v in enumerate((0.25, 0.5, 1.0)):
-        ax.scatter(len(cols) + 0.9, 11.2 - k * 0.9, s=2 + 34 * v, color="white", edgecolors=fs.INK, lw=0.3, clip_on=False)
-        ax.text(len(cols) + 1.35, 11.2 - k * 0.9, f"{int(v * 100)}%", va="center", fontsize=fs.FS_SMALL)
-    ax.text(len(cols) + 0.6, 9.6, "detected", fontsize=fs.FS_SMALL)
+        ax.scatter(len(cols) + 0.55, 10.4 + k * 0.85, s=2 + 34 * v, color="white", edgecolors=fs.INK, lw=0.3, clip_on=False)
+        ax.text(len(cols) + 0.95, 10.4 + k * 0.85, f"{int(v * 100)}%", va="center", fontsize=fs.FS_SMALL)
+    ax.text(len(cols) + 0.2, 9.6, "detected", va="center", ha="left", fontsize=fs.FS_SMALL)
     return m
 
 
 def panel_e(sh, gs):
-    sh.panel("e", 3.15, 3.05, 7.20, 5.95, "Hallmark GSEA, all 50 sets (CoT-UOT gate; dot: FDR < 0.05)")
+    sh.panel("e", 3.15, 2.45, 7.20, 7.55, "Hallmark GSEA, rejected vs retained, all 50 sets (dot: FDR < 0.05)")
     g = gs[gs.drug == "Nutlin"].copy()
     g["col"] = g.side.map({"source": "veh.", "target": "treat."}) + " " + g.dose.map(lambda d: f"{d:g}") + " µM" + g.expression.map({"original": "", "thinned": " thin"})
     order = []
@@ -131,7 +131,7 @@ def panel_e(sh, gs):
     key = M.reindex(columns=[c for c in order if c.startswith("veh. 5 µM") and "thin" not in c]).iloc[:, 0] if any(c == "veh. 5 µM" for c in order) else M.mean(1)
     rows = M.mean(1).sort_values(ascending=False).index
     M, F = M.loc[rows], F.loc[rows]
-    ax = sh.ax(4.55, 3.25, 2.20, 2.40); cax = sh.ax(6.85, 4.70, 0.06, 0.70)
+    ax = sh.ax(4.55, 3.40, 2.20, 3.85); cax = sh.ax(6.85, 6.40, 0.06, 0.80)
     nes_heatmap(sh, ax, M, F, cax=cax)
     for i, t in enumerate(M.index):
         if t in KEY_SETS:
@@ -141,10 +141,10 @@ def panel_e(sh, gs):
 
 
 def panel_f(sh, tr, des):
-    sh.panel("f", 0.00, 0.00, 3.10, 2.95, "Where the mass of cycling vehicle cells goes")
+    sh.panel("f", 0.00, 2.45, 3.10, 4.85, "Cycling vehicle cells: mass to non-cycling (filled) / cycling (open)")
     rows = []
     for k, dose in enumerate((5.0, 10.0)):
-        ax = sh.ax(0.62 + k * 1.30, 0.55, 1.05, 1.95); fs.tidy(ax)
+        ax = sh.ax(0.62 + k * 1.30, 2.95, 1.00, 1.45); fs.tidy(ax)
         t = tr[(tr.drug == "Nutlin") & (tr.dose == dose)].set_index("method").reindex(METHODS)
         y = np.arange(len(METHODS))
         ax.barh(y, t.cyc_to_noncyc, 0.62, color=[MCOL[m] for m in METHODS])
@@ -156,17 +156,14 @@ def panel_f(sh, tr, des):
         ax.set_yticks(y); ax.set_yticklabels([MSHORT[m] for m in METHODS] if k == 0 else []); ax.invert_yaxis()
         ax.set_xlim(0, 1); ax.set_xticks([0, 0.5, 1]); ax.set_title(f"{dose:g} µM", fontsize=fs.FS_ANNOT)
         ax.set_xlabel("share of their transported mass")
-        if k == 1:
-            ax.text(1.02, -0.95, "retained", fontsize=fs.FS_SMALL, ha="left")
+        ax.text(1.02, -0.85, "retained", fontsize=fs.FS_SMALL, ha="left")
         rows.append(t.reset_index().assign(dose=dose, treated_noncycling_share=treated_noncyc))
-    sh.text(0.62, 0.12, "filled: to non-cycling treated cells; open: to cycling; dashed: non-cycling share of the treated population",
-            fontsize=fs.FS_SMALL, color=fs.INK)
     return pd.concat(rows)
 
 
 def panel_g(sh, tr):
-    sh.panel("g", 3.15, 0.00, 5.15, 2.95, "p53-high treated cells: incoming mass")
-    ax = sh.ax(3.65, 0.55, 1.35, 1.95); fs.tidy(ax)
+    sh.panel("g", 0.00, 0.00, 3.10, 2.35, "p53-high treated cells: share of incoming mass")
+    ax = sh.ax(0.62, 0.45, 1.70, 1.45); fs.tidy(ax)
     rows = []
     for k, dose in enumerate((5.0, 10.0)):
         t = tr[(tr.drug == "Nutlin") & (tr.dose == dose)].set_index("method").reindex(METHODS)
@@ -178,13 +175,16 @@ def panel_g(sh, tr):
         ax.text(x.mean(), -0.13, f"{dose:g} µM", ha="center", va="top", fontsize=fs.FS_ANNOT, transform=ax.get_xaxis_transform())
         rows.append(t.reset_index().assign(dose=dose))
     ax.set_xticks([]); ax.set_ylim(0, 1); ax.set_yticks([0, 0.5, 1])
-    ax.set_ylabel("share from cycling vehicle cells")
+    ax.set_ylabel("from cycling vehicle cells")
+    from common import method_legend
+    method_legend(ax, 1.05, 0.95, dy=0.13)
+    ax.text(1.05, 0.33, "on bar: p53-high\ncells retained", transform=ax.transAxes, fontsize=fs.FS_SMALL, va="top")
     return pd.concat(rows)
 
 
 def panel_h(sh, gs, depth):
-    sh.panel("h", 5.20, 0.00, 7.20, 2.95, "Depth control")
-    ax = sh.ax(5.65, 0.55, 1.40, 1.40); fs.tidy(ax)
+    sh.panel("h", 3.15, 0.00, 7.20, 2.35, "Depth control: GSEA after thinning; depth AUROC of rejection")
+    ax = sh.ax(3.75, 0.45, 1.45, 1.45); fs.tidy(ax)
     g = gs[(gs.drug == "Nutlin")].pivot_table(index=["Term", "side", "dose"], columns="expression", values="NES").dropna().reset_index()
     ax.scatter(g.original, g.thinned, s=3, color=fs.NEUTRAL, lw=0)
     k = g[g.Term.isin(KEY_SETS[:3])]
@@ -194,7 +194,7 @@ def panel_h(sh, gs, depth):
     r = np.corrcoef(g.original, g.thinned)[0, 1]
     ax.text(0.03, 0.97, f"r = {r:.2f}\nE2F / G2M / p53", transform=ax.transAxes, va="top", fontsize=fs.FS_SMALL, color=fs.INK)
     dd = depth[(depth.drug == "Nutlin")]
-    a2 = sh.ax(5.65, 2.25, 1.40, 0.38); fs.tidy(a2)
+    a2 = sh.ax(5.70, 0.60, 1.40, 0.55); fs.tidy(a2)
     for side, col, dy in (("source", fs.SRC, 0.12), ("target", fs.TGT, -0.12)):
         s = dd[dd.side == side]
         a2.scatter(s.depth_auroc_rejected_deeper, np.full(len(s), dy), s=7, color=col, lw=0)
@@ -207,7 +207,7 @@ def panel_h(sh, gs, depth):
 def main():
     fs.apply()
     des, wells, mk, gs, tr, depth = (tsv(D / f"{k}.tsv") for k in ("design", "wells", "markers", "gsea_hallmark", "transport", "depth"))
-    sh = fs.Sheet(7.20, 8.45, NAME)
+    sh = fs.Sheet(7.20, 10.05, NAME)
     panel_a(sh, des); b = panel_b(sh, wells); panel_c(sh, des); d = panel_d(sh, mk); e = panel_e(sh, gs)
     f = panel_f(sh, tr, des); g = panel_g(sh, tr); h1, h2 = panel_h(sh, gs, depth)
     sh.save(fs_out())

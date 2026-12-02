@@ -135,3 +135,5 @@ real_data_virtualcell/out/
 # Figure 2 redesign: rendered figures, source data and downloaded inputs (generated)
 figure2_splatter/out/
 figure2_splatter/data/
+/report_20261201_bio/out/
+/report_20261201_bio/__pycache__/

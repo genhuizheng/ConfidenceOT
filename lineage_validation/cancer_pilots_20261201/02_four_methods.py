@@ -40,6 +40,17 @@ def jobs():
     for r in ("R1", "R2"):
         for t in ("T10.P", "T320.P", "T10.A", "T320.A"):
             J[f"ku_C_{t}_{r}"] = ("kuramochi_acute_adapted.h5ad", ("sample", f"C.{r}"), ("sample", f"{t}.{r}"))
+    # França 2024 escalation series: consecutive stages (serial ancestry), plus PC9 naive -> acute P1.2 vs naive -> adapted T1.2
+    ku = ["C", "T1", "T2.5", "T5", "T10", "T20", "T40", "T80", "T160", "T320"]
+    a3 = ["C", "T003", "T006", "T0125", "T0250", "T05", "T1", "T2", "T4"]
+    p9 = ["C", "T0008", "T0016", "T0032", "T0075", "T0150", "T0300", "T0600", "T1.2"]
+    for tag, f, st in (("fk", "franca_kuramochi_escalation.h5ad", ku), ("fa", "franca_a375.h5ad", a3), ("fp", "franca_pc9.h5ad", p9)):
+        for a, b in zip(st[:-1], st[1:]):
+            J[f"{tag}_{a}_{b}"] = (f, ("stage", a), ("stage", b))
+    J["fp_C_P1.2"] = ("franca_pc9.h5ad", ("stage", "C"), ("stage", "P1.2"))
+    J["fp_C_T1.2"] = ("franca_pc9.h5ad", ("stage", "C"), ("stage", "T1.2"))
+    J["fk_C_T10"] = ("franca_kuramochi_escalation.h5ad", ("stage", "C"), ("stage", "T10"))
+    J["fk_C_T320"] = ("franca_kuramochi_escalation.h5ad", ("stage", "C"), ("stage", "T320"))
     for pat, days in (("CLL6", (0, 30, 120, 280)), ("CLL5", (0, 30, 150)), ("CLL8", (0, 30, 120)), ("CLL1", (0, 120))):
         for a, b in zip(days[:-1], days[1:]):
             J[f"cll_{pat}_d{a}_d{b}"] = ("cll_ibrutinib_annotated.h5ad", ("cll_sample", f"{pat}_d{a}"), ("cll_sample", f"{pat}_d{b}"))

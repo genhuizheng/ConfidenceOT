@@ -47,7 +47,7 @@ def main():
     hall = bc.read_gmt(GMT)
     out = ROOT / "analysis"; out.mkdir(parents=True, exist_ok=True)
     cache = {}
-    summ, states, prog, clone, gate = [], [], [], [], []
+    summ, states, prog, clone, gate, authors, flows = [], [], [], [], [], [], []
     for d in sorted((ROOT / "four_methods").glob("*/fit.json")):
         info = json.loads(d.read_text()); job = info["job"]; fdir = d.parent
         if info["file"] not in cache:
@@ -92,6 +92,23 @@ def main():
                 if rej.sum() >= 20 and (~rej).sum() >= 20:
                     de = bc.wilcoxon_rank(L, A_.var_names, rej)
                     de.to_csv(out / f"de_{job}_{side}.tsv.gz", sep="\t")
+        # authors' labels (França: continuum state S1-S5 / Seurat clusters of G1 cells; CLL: our light-chain state). RNA-derived,
+        # used to name states, not as validation.
+        lab = next((c for c in ("author_state_g1", "author_cluster_g1", "cell_state") if c in S.obs), None)
+        if lab is not None:
+            ls_, lt_ = S.obs[lab].astype(str).to_numpy(), T.obs[lab].astype(str).to_numpy()
+            for m, (P, sg, tg) in fits.items():
+                for side, labs, g in (("source", ls_, sg), ("target", lt_, tg)):
+                    for v in np.unique(labs):
+                        mm = labs == v
+                        authors.append({"job": job, "method": m, "side": side, "label_column": lab, "label": v, "cells": int(mm.sum()),
+                                        "retained": float(g[mm].mean())})
+                for a in np.unique(ls_):
+                    o = P[ls_ == a].sum()
+                    for b in np.unique(lt_):
+                        flows.append({"job": job, "method": m, "source_label": a, "target_label": b,
+                                      "share_of_source_label_mass": float(P[np.ix_(ls_ == a, lt_ == b)].sum() / o) if o > 0 else np.nan,
+                                      "target_label_cell_share": float((lt_ == b).mean())})
         # lineage validation (watermelon)
         if job.startswith("wm_"):
             cl_s = S.obs.lineage_barcode.astype(str).to_numpy(); cl_t = T.obs.lineage_barcode.astype(str).to_numpy()
@@ -124,7 +141,7 @@ def main():
                         gate.append({"job": job, "method": m, "gate": gname, "cells": int(mm.sum()), "retained": float(tg[mm].mean()),
                                      "incoming_mass_share": float(P[:, mm].sum() / P.sum()), "cell_share": float(mm.mean())})
         print("done", job, flush=True)
-    for name, t in (("summary", summ), ("phase", states), ("programmes", prog), ("clones", clone), ("d14_gates", gate)):
+    for name, t in (("summary", summ), ("phase", states), ("programmes", prog), ("clones", clone), ("d14_gates", gate), ("author_labels", authors), ("label_flows", flows)):
         pd.DataFrame(t).to_csv(out / f"{name}.tsv", sep="\t", index=False)
     print("wrote", out)
 

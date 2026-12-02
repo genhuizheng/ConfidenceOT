@@ -115,7 +115,8 @@ def main():
         print("done", job, flush=True)
     for name, t in (("design", design), ("wells", wells), ("markers", mark), ("transport", trans), ("depth", depth)):
         pd.DataFrame(t).to_csv(out / f"{name}.tsv", sep="\t", index=False)
-    pd.concat(gsea).to_csv(out / "gsea_hallmark.tsv", sep="\t", index=False)
+    if gsea:
+        pd.concat(gsea).to_csv(out / "gsea_hallmark.tsv", sep="\t", index=False)
     print("wrote", out)
 
 
