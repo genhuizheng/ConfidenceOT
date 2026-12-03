@@ -352,3 +352,57 @@ NOT_DONE = [
     "Cell-level DEG is exploratory; only Kang has a donor-paired pseudobulk test.",
     "No application has cell-level ground truth of origin; LARRY and Watermelon barcodes show that exact relatives are not recovered.",
 ]
+
+# ---------------------------------------------------------------- method figures (added 2026-12-02)
+# Figure 1 (report_20261118/out/Figure1) and Figure 2 (figure2_splatter/out/Figure2). Numbers from their captions and
+# source_data (figure2_splatter/out/source_data/*.tsv, report_20261118/out/Figure1/caption.md).
+FIG1 = {
+    "title": "Figure 1 | ConfidenceOT: why and how",
+    "question": "Two samples rarely contain the same populations. What does a method do with cells that have no counterpart?",
+    "findings": [
+        "Balanced OT forces every cell into a match; UOT moves less mass but does not say which cells are unmatched.",
+        "ConfidenceOT keeps the UOT backbone and adds a keep / reject decision per cell (M4-E), calibrated on a within-sample split null.",
+        "Splatter example (L2, Group 5 lost): 1,018 of 1,019 lost-group cells rejected, 0 of 3,981 shared source cells; 97.6% of retained mass within the own group.",
+    ],
+    "validation": "Panel d is a real N = 5,000 fit of the main configuration (TACC v3 grid), not a schematic.",
+    "limits": "a-c are schematics. In d, 171 of 3,967 target cells are rejected although all have a counterpart.",
+    "panels": {
+        "a": ("Why rejection?", "Shared, source-only and target-only populations (schematic).",
+              "Cells of a population present on one side only have no counterpart; any match for them is false."),
+        "b": ("Standard OT vs ConfidenceOT", "Balanced OT, unbalanced OT and ConfidenceOT on one toy problem (schematic).",
+              "The new part is the per-cell decision, not a new transport model."),
+        "c": ("Workflow", "The code path of every result: counts -> rank encoding (top 256) -> 2,000 genes, scaled, PCA 50 -> local correction -> cosine cost -> UOT + gate.",
+              "The rejection cost keeps 99% of cells of a within-sample split null, so the threshold comes from the data, not from labels."),
+        "d": ("Representative result", "Splatter L2, Group 5 removed from the target; 5,000 source vs 3,967 target cells. Display embedding: t-SNE of PCA 30 (not the OT input).",
+              "1,018 / 1,019 Group 5 cells rejected, no shared source cell rejected; retained coupling 0.97-0.98 on the diagonal."),
+    },
+}
+
+FIG2 = {
+    "title": "Figure 2 | Splatter benchmark: matching and rejection",
+    "question": "With known population truth, do OT methods match the right populations, and do they leave unmatched cells out?",
+    "findings": [
+        "Balanced plans (exact BOT, BOT, moscot balanced / temporal) are capped near 0.80 when one population is unmatched; ConfidenceOT 0.93-0.97 at every level.",
+        "With no population shared, balanced plans match all mass (all of it wrong), UOT 0.63, moscot unbalanced 0.18-0.22, ConfidenceOT below 0.001.",
+        "ConfidenceOT rejection F1 0.95-1.00 for a lost population at L1-L4; the emerged-population target F1 falls to 0.37-0.44 at L5.",
+        "Failure mode: with the whole target thinned to 10%, both versions reject 0.94-1.00 of shared source cells.",
+    ],
+    "validation": "5,000 cells per side, 3 simulations per level; same cost (C1, ε 0.1) for the controlled methods; native pipelines with their authors' preprocessing.",
+    "limits": "Splatter only (simulated depth). Native methods differ in preprocessing and solver. moscot unbalanced reaches high shares by moving 0.25-0.57 of the mass.",
+    "panels": {
+        "a": ("Benchmark design", "Cases 1-3 (all shared, one population lost or emerged, none shared) x levels L0-L5 (depth, dropout, batch, perturbation, proportions); 11 methods.",
+              "Five same-cost controlled methods on the main representation; six native pipelines on L1-L5 only."),
+        "b": ("All populations shared", "Correct-group share of the matched mass, every method and level.",
+              "L1-L4: 0.92-1.00 for all but CINEMA-OT (tutorial 0.78 at L4, default 0.27-0.29). L5: balanced plans 0.71-0.74 (unequal proportions), ConfidenceOT 0.93-0.94."),
+        "c": ("Population lost from the target", "Same metric; source cells of Group 5 have no counterpart.",
+              "Exact BOT, BOT, moscot balanced / temporal 0.65-0.80; ConfidenceOT-UOT 0.95-0.97; moscot unbalanced 0.90-0.97; WOT 0.80-0.91."),
+        "d": ("Population emerged in the target", "Same metric; target cells of Group 5 have no counterpart.",
+              "Exact BOT, BOT, moscot balanced / temporal 0.73-0.80; ConfidenceOT-UOT 0.93-0.97; moscot unbalanced 0.91-0.98."),
+        "e": ("No population shared", "Matched mass; every match joins different populations, 0 is ideal.",
+              "Balanced plans 1.00; UOT 0.63-0.64; moscot unbalanced 0.18-0.22; ConfidenceOT < 0.001 at L0-L2, 0 at L3-L5 (every source cell rejected, no target cell)."),
+        "f": ("Cell-level matching", "Accuracy-coverage of ConfidenceOT (N = 5,000) and cell-level correspondence of gate-free solvers (N = 200, L0-L1).",
+              "At the gate ConfidenceOT-UOT keeps 0.79 of cells at 0.96 correct-group share vs 0.74-0.81 for gate-free solvers. At N = 200 partial OT has the highest correspondence F1 (0.91 vs 0.89-0.90)."),
+        "g": ("ConfidenceOT rejection and depth", "Rejection F1, false rejection, disjoint F1 and the 10x-shallower target, both versions.",
+              "Lost F1 0.95-1.00 (L1-L4); false rejection < 0.04 until L4, 0.06-0.27 at L5; a 10x shallower target makes both versions reject 0.94-1.00 of shared source cells."),
+    },
+}

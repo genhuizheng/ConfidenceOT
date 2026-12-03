@@ -2,7 +2,8 @@
 
 Per application: one overview slide (main figure + question, findings, validation, limits), one slide per figure row
 (the panel crops side by side, under each panel what it shows and its result, numbers from source_data), and the
-supplementary QC figure. Slide text: bio_deck_content.py. Branding (logo, bars) is copied from the 2026-11-18 deck.
+supplementary QC figure. Before the applications (added 2026-12-02): Figure 1 (framework, out/Figure1) and Figure 2
+(Splatter benchmark, figure2_splatter/out/Figure2), overview + panel slides each. Slide text: bio_deck_content.py. Branding (logo, bars) is copied from the 2026-11-18 deck.
 
     python -I build_bio_deck.py --template out/ConfidenceOT_20261118_v4.pptx --out out/ConfidenceOT_bio_applications_20261202.pptx
 """
@@ -143,6 +144,96 @@ def closing(D: Deck):
     txt(s, 0.8, 1.1, 11.8, 5.6, bullets(C.NOT_DONE, 17))
 
 
+# ---------------------------------------------------------------- method figures 1 and 2 (added 2026-12-02)
+FIG1_DIR = HERE / "out" / "Figure1"
+FIG2_DIR = HERE.parent / "figure2_splatter" / "out" / "Figure2"
+ASSETS = HERE / "out" / "deck_assets"
+
+
+def method_overview(D: Deck, F: dict, png: Path, img_w: float, notes: str):
+    s = D.slide(F["title"], notes=notes)
+    _, _, pw, _ = D.picture(s, png, (0.3, 0.76, img_w, 6.62))
+    x = 0.3 + img_w + 0.3
+    body = [P("Question", bold=True, color=ORANGE, size=14), sp(2, P(F["question"], size=14)),
+            sp(10, P("Findings", bold=True, color=ORANGE, size=14))]
+    for t in F["findings"]:
+        body.append(sp(4, [("-  ", {"size": 13.5, "color": ORANGE, "bold": True}), (t, {"size": 13.5})]))
+    body += [sp(10, [("Validation  ", {"bold": True, "color": GRN, "size": 12.5}), (F["validation"], {"size": 12.5})]),
+             sp(6, [("Limits  ", {"bold": True, "color": ACC, "size": 12.5}), (F["limits"], {"size": 12.5})])]
+    txt(s, x, 0.85, SW - x - 0.3, 6.4, body)
+
+
+def panel_text(k, p, fs):
+    return [[(f"{k}  ", {"bold": True, "color": ORANGE, "size": fs + 2}), (p[0], {"bold": True, "size": fs + 1})],
+            sp(3, [("Shown  ", {"bold": True, "color": SRC, "size": fs}), (p[1], {"size": fs})]),
+            sp(4, [("Result  ", {"bold": True, "color": GRN, "size": fs}), (p[2], {"size": fs})])]
+
+
+def method_row(D: Deck, F: dict, label: str, items, notes=None):
+    """Panels side by side, each with its text underneath (as row_slide). items: [(letter, png)]."""
+    title = f"{label} | " + ", ".join(f"{k} {F['panels'][k][0]}" for k, _ in items)
+    s = D.slide(title, notes=notes)
+    sizes = []
+    for _, png in items:
+        with Image.open(png) as im:
+            dpi = im.info.get("dpi", (600, 600))[0]
+            sizes.append((im.size[0] / dpi, im.size[1] / dpi))
+    gap, maxw, maxh = 0.28, 12.75, 4.0
+    sc = min((maxw - gap * (len(items) - 1)) / sum(w for w, _ in sizes), maxh / max(h for _, h in sizes))
+    tot = sum(w for w, _ in sizes) * sc + gap * (len(items) - 1)
+    x, y = (SW - tot) / 2, 0.8
+    hmax = max(h for _, h in sizes) * sc
+    for (k, png), (w, h) in zip(items, sizes):
+        s.shapes.add_picture(str(png), Inches(x), Inches(y), Inches(w * sc), Inches(h * sc))
+        ty = y + hmax + 0.14
+        txt(s, x, ty, w * sc, SH - ty - 0.12, panel_text(k, F["panels"][k], 12))
+        x += w * sc + gap
+
+
+def method_wide(D: Deck, F: dict, label: str, items, notes=None):
+    """Wide panels stacked, each with its text to the right. items: [(letter, png)]."""
+    title = f"{label} | " + ", ".join(f"{k} {F['panels'][k][0]}" for k, _ in items)
+    s = D.slide(title, notes=notes)
+    iw, x_txt = 9.0, 9.55
+    y = 0.85
+    for k, png in items:
+        with Image.open(png) as im:
+            r = im.size[1] / im.size[0]
+        h = iw * r
+        s.shapes.add_picture(str(png), Inches(0.3), Inches(y), Inches(iw), Inches(h))
+        txt(s, x_txt, y + 0.05, SW - x_txt - 0.3, max(h, 1.6), panel_text(k, F["panels"][k], 12))
+        y += max(h, 1.75) + 0.3
+
+
+def fig2_design_crop() -> Path:
+    """Top band of Figure 2 (panel a + method key), cut from the composite at panel b's top edge."""
+    meta = json.loads((FIG2_DIR / "Figure2_panels.json").read_text())
+    H = meta["size_in"][1]; top_b = meta["panels"]["b"][3]
+    ASSETS.mkdir(parents=True, exist_ok=True)
+    out = ASSETS / "Figure2_design_and_key.png"
+    with Image.open(FIG2_DIR / "Figure2.png") as im:
+        px = im.size[1] / H
+        im.crop((0, 0, im.size[0], int((H - top_b - 0.04) * px))).save(out)
+    return out
+
+
+def method_figures(D: Deck):
+    F1, F2 = C.FIG1, C.FIG2
+    cap1 = (FIG1_DIR / "caption.md").read_text(encoding="utf-8")
+    cap2 = (FIG2_DIR.parent.parent / "CAPTION.md").read_text(encoding="utf-8")
+    method_overview(D, F1, FIG1_DIR / "Figure1.png", 7.6, cap1)
+    method_row(D, F1, "Figure 1", [(k, FIG1_DIR / f"Figure1_panel_{k}.png") for k in "ab"])
+    method_wide(D, F1, "Figure 1", [(k, FIG1_DIR / f"Figure1_panel_{k}.png") for k in "cd"])
+    method_overview(D, F2, FIG2_DIR / "Figure2.png", 5.3, cap2)
+    s = D.slide(f"Figure 2 | a {F2['panels']['a'][0]}", notes=None)
+    _, py, _, ph = D.picture(s, fig2_design_crop(), (0.3, 0.8, 12.75, 4.3))
+    ty = py + ph + 0.2
+    txt(s, 0.5, ty, 12.3, SH - ty - 0.15, panel_text("a", F2["panels"]["a"], 13))
+    method_wide(D, F2, "Figure 2", [(k, FIG2_DIR / f"Figure2_panel_{k}.png") for k in "bc"])
+    method_wide(D, F2, "Figure 2", [(k, FIG2_DIR / f"Figure2_panel_{k}.png") for k in "de"])
+    method_row(D, F2, "Figure 2", [(k, FIG2_DIR / f"Figure2_panel_{k}.png") for k in "fg"])
+
+
 # ---------------------------------------------------------------- per application
 def caption_lines(app_dir: Path):
     t = (app_dir / "captions.md").read_text(encoding="utf-8")
@@ -215,6 +306,7 @@ def main():
     a = ap.parse_args()
     D = Deck(a.template)
     opening(D)
+    method_figures(D)
     for app in C.APPS:
         d = FW / app["key"]
         overview(D, app, d)

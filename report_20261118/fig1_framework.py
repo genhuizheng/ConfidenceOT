@@ -153,17 +153,20 @@ def panel_d(sh):
     cells = pd.read_csv(EX / "cells.tsv", sep="\t")
     gm = pd.read_csv(EX / "group_mass.tsv", sep="\t")
     meta = json.loads((EX / "meta.json").read_text())
-    emb = EX / "umap_local.tsv"
-    if not emb.exists():  # display embedding computed here from the 30 PCs written on TACC
-        import umap
+    # Display embedding (2026-12-02): t-SNE instead of UMAP. The Splatter groups are so well separated that UMAP packs
+    # each into a dot with empty space between; t-SNE fills the panel and shows the source / target sub-clouds per group.
+    emb = EX / "tsne_local.tsv"
+    if not emb.exists():  # computed here from the 30 PCs written on TACC
+        from sklearn.manifold import TSNE
         Z = cells[[f"pc{k + 1}" for k in range(30)]].to_numpy()
-        E = umap.UMAP(n_neighbors=30, min_dist=0.3, random_state=0).fit_transform(Z)
-        pd.DataFrame({"side": cells.side, "observation_id": cells.observation_id, "umap1": E[:, 0], "umap2": E[:, 1]}).to_csv(
+        E = TSNE(perplexity=50, init="pca", random_state=0).fit_transform(Z)
+        pd.DataFrame({"side": cells.side, "observation_id": cells.observation_id, "emb1": E[:, 0], "emb2": E[:, 1]}).to_csv(
             emb, sep="\t", index=False)
     e = pd.read_csv(emb, sep="\t")
     assert (e.observation_id.astype(str).to_numpy() == cells.observation_id.astype(str).to_numpy()).all()
-    cells["umap1"], cells["umap2"] = e.umap1.to_numpy(), e.umap2.to_numpy()
-    meta["embedding"] = "UMAP (umap-learn 0.5.6, 30 neighbours, min_dist 0.3, seed 0) of PCA 30"
+    cells["umap1"], cells["umap2"] = e.emb1.to_numpy(), e.emb2.to_numpy()
+    import sklearn
+    meta["embedding"] = f"t-SNE (scikit-learn {sklearn.__version__}, perplexity 50, PCA initialisation, seed 0) of PCA 30"
     cells["rejected"] = cells.rejected.astype(str).str.lower().isin(["true", "1"])
     cells["should_reject"] = cells.should_reject.astype(str).str.lower().isin(["true", "1"])
     groups = sorted(cells.group.unique())
@@ -176,12 +179,12 @@ def panel_d(sh):
         ax = sh.ax(0.25 + j * 1.45, 0.42, 1.30, 1.30); ax.set_xticks([]); ax.set_yticks([])
         for s_ in ("top", "right", "left", "bottom"):
             ax.spines[s_].set_visible(False)
-        ax.scatter(cells.umap1, cells.umap2, s=0.6, color=fs.GUIDE, lw=0, rasterized=True)
+        ax.scatter(cells.umap1, cells.umap2, s=1.2, color=fs.GUIDE, lw=0, rasterized=True)
         t = c[c.side == side]
-        ax.scatter(t.umap1, t.umap2, s=0.9, c=[gcol[g] for g in t.group], lw=0, rasterized=True)
+        ax.scatter(t.umap1, t.umap2, s=1.6, c=[gcol[g] for g in t.group], lw=0, rasterized=True)
         ax.set_title(f"{title} (n = {len(t):,})", fontsize=fs.FS_ANNOT, color=fs.SRC if side == "source" else fs.TGT, pad=2)
         if j == 0:
-            ax.set_xlabel("UMAP 1 (display only)", fontsize=fs.FS_SMALL); ax.set_ylabel("UMAP 2", fontsize=fs.FS_SMALL)
+            ax.set_xlabel("t-SNE 1 (display only)", fontsize=fs.FS_SMALL); ax.set_ylabel("t-SNE 2", fontsize=fs.FS_SMALL)
     lg = sh.ax(0.25, 0.08, 2.75, 0.16); fs.blank(lg); lg.set_xlim(0, 1); lg.set_ylim(0, 1)
     for i, g in enumerate(groups):
         lg.scatter(0.02 + i * 0.19, 0.5, s=10, color=gcol[g]); lg.text(0.045 + i * 0.19, 0.5, g.replace("Group", "Group "), fontsize=fs.FS_SMALL, va="center")
@@ -194,10 +197,10 @@ def panel_d(sh):
                     ["kept, has counterpart", "rejected, no counterpart", "rejected, has counterpart"], "kept, no counterpart")
     ccol = {"kept, has counterpart": fs.NEUTRAL, "rejected, no counterpart": fs.REJECT,
             "rejected, has counterpart": fs.FALSE_REJ, "kept, no counterpart": fs.FALSE_RET}
-    ax.scatter(cells.umap1, cells.umap2, s=0.6, color=fs.GUIDE, lw=0, rasterized=True)
+    ax.scatter(cells.umap1, cells.umap2, s=1.2, color=fs.GUIDE, lw=0, rasterized=True)
     for k in ccol:
         m = cat == k
-        ax.scatter(t.umap1[m], t.umap2[m], s=0.9 if k.startswith("kept, has") else 1.6, color=ccol[k], lw=0, rasterized=True,
+        ax.scatter(t.umap1[m], t.umap2[m], s=1.6 if k.startswith("kept, has") else 2.4, color=ccol[k], lw=0, rasterized=True,
                    zorder=3 if k.startswith("kept, has") else 4)
     ax.set_title("Source decision vs truth", fontsize=fs.FS_ANNOT, pad=2)
     vc = pd.Series(cat).value_counts()
@@ -229,9 +232,7 @@ def panel_d(sh):
     for s_ in ax.spines.values():
         s_.set_linewidth(0.4)
     cax = sh.ax(6.60, 0.56, 0.06, 1.12); cb = sh.fig.colorbar(im, cax=cax); cb.outline.set_linewidth(0.4); cb.set_ticks([0, 0.5, 1])
-    tg = cells[cells.side == "target"]
-    sh.text(4.75, 0.06, f"Target: {int(tg.rejected.sum()):,} of {len(tg):,} rejected, all with a counterpart (false)",
-            fontsize=fs.FS_SMALL, color=fs.SUBTLE, va="bottom")
+    # the target-side rejection count is in the caption (no small grey notes in the figure)
     return cells, gm, meta, vc
 
 
