@@ -1,16 +1,16 @@
 """Panels of the joint clade UMAP (01_clade_umap.py output), one PDF + PNG per panel.
 
-    python lineage_validation/clade_umap_20261203/02_plot_clade_umap.py --data UMAP_ROOT --out FIGURE_DIR [--coords ot pre]
+    python lineage_validation/clade_umap_20261203/02_plot_clade_umap.py --data UMAP_ROOT --out FIGURE_DIR
 
-Per unit x configuration x coordinate version (ot: after the OT's correction; pre: before it), four panels on the same
-coordinates:
+Per mouse x configuration, five panels on the same coordinates:
     side        primary vs metastasis
+    site        the tumour / tissue sample
     clade       every cell by CRISPR clade (cells without a clade underneath, light)
     primary     primary cells by clade; metastasis cells as a light background
     metastasis  metastasis cells by clade; primary cells as a light background
-Clade colours are fixed per unit (the same clade has the same colour in every panel and configuration), ordered by total
+Clade colours are fixed per mouse (the same clade has the same colour in every panel and configuration), ordered by total
 size; past 20 clades the rest are drawn together as "other clades". Legend entries give primary / metastasis counts.
-Writes FIGURE_DIR/<unit>__<config>__<coords>__<panel>.{pdf,png} and index.tsv. Refuses to overwrite.
+Writes FIGURE_DIR/<mouse>__<config>__<panel>.{pdf,png} and index.tsv. Refuses to overwrite.
 """
 
 from __future__ import annotations
@@ -32,9 +32,9 @@ SIDE = {"primary": "#3b6fb6", "metastasis": "#c8553d"}
 BACK, NOCLADE, OTHER = "#e6e6e6", "#d0d0d0", "#7a7a7a"
 
 
-def short(unit: str) -> str:
-    p = unit.split("__")
-    return f"KP {p[1].split('_')[1]} {p[2].split('_', 1)[1]}" if "KPTracer" in unit else f"Quinn {p[1].split('_')[1]}"
+def short(mouse: str) -> str:
+    d, m = mouse.split("_", 1)
+    return f"KP-Tracer {m}" if d == "KPTracer" else f"Quinn {m}"
 
 
 def palette(t: pd.DataFrame) -> dict:
@@ -88,7 +88,6 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--data", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--coords", nargs="+", default=["ot", "pre"], choices=["ot", "pre"])
     a = ap.parse_args()
     if (a.out / "index.tsv").exists():
         raise SystemExit(f"{a.out}/index.tsv exists; not overwritten")
@@ -105,37 +104,46 @@ def main() -> None:
             run = json.loads((ud / cname / "run.json").read_text())
             colour = np.array([pal.get(c, NOCLADE) for c in t.clade], dtype=object)
             has = (t.clade != "").to_numpy(); prim = (t.side == "primary").to_numpy()
-            for coords in a.coords:
-                x, y = t[f"umap_{coords}_1"].astype(float).to_numpy(), t[f"umap_{coords}_2"].astype(float).to_numpy()
-                head = f"{short(ud.name)}, {cname}, {'OT coordinates' if coords == 'ot' else 'before correction'}"
-                info = {"unit": ud.name, "config": cname, "coords": coords, "metric": run["metric"]}
-                rng = np.random.default_rng(0); order = rng.permutation(len(t))
-                stem = f"{ud.name}__{cname}__{coords}"
+            x, y = t["umap_1"].astype(float).to_numpy(), t["umap_2"].astype(float).to_numpy()
+            head = f"{short(ud.name)}, {cname} (RNA, {run['n_pcs']} PCs of {run['n_hvg']} genes)"
+            info = {"mouse": ud.name, "config": cname, "metric": run["metric"]}
+            rng = np.random.default_rng(0); order = rng.permutation(len(t))
+            stem = f"{ud.name}__{cname}"
 
-                fig, ax = plt.subplots(figsize=(3.2, 3.0))
-                scatter(ax, x[order], y[order], [SIDE[s] for s in t.side.to_numpy()[order]], len(t))
-                frame(ax, f"{head}\nprimary {prim.sum()}, metastasis {(~prim).sum()}")
-                ax.legend(handles=[Line2D([], [], marker="o", ls="", color=c, ms=4, label=k) for k, c in SIDE.items()],
-                          loc="upper left", bbox_to_anchor=(1.01, 1.0), fontsize=6, frameon=False)
-                save(fig, a.out, f"{stem}__side", index, **info, panel="side")
+            fig, ax = plt.subplots(figsize=(3.2, 3.0))
+            scatter(ax, x[order], y[order], [SIDE[s] for s in t.side.to_numpy()[order]], len(t))
+            frame(ax, f"{head}\nprimary {prim.sum()}, metastasis {(~prim).sum()}")
+            ax.legend(handles=[Line2D([], [], marker="o", ls="", color=c, ms=4, label=k) for k, c in SIDE.items()],
+                      loc="upper left", bbox_to_anchor=(1.01, 1.0), fontsize=6, frameon=False)
+            save(fig, a.out, f"{stem}__side", index, **info, panel="side")
 
+            sites = t.groupby("site").side.agg(["first", "size"]).sort_values(["first", "size"], ascending=[False, False])
+            sc = {k: c for k, c in zip(sites.index, list(plt.get_cmap("Dark2").colors) + list(plt.get_cmap("Set1").colors))}
+            fig, ax = plt.subplots(figsize=(3.2, 3.0))
+            scatter(ax, x[order], y[order], [sc.get(s, OTHER) for s in t.site.to_numpy()[order]], len(t))
+            frame(ax, f"{head}\nby site")
+            ax.legend(handles=[Line2D([], [], marker="o", ls="", color=sc.get(k, OTHER), ms=4,
+                                      label=f"{k} ({r['first']}, {r['size']})") for k, r in sites.iterrows()],
+                      loc="upper left", bbox_to_anchor=(1.01, 1.0), fontsize=6, frameon=False)
+            save(fig, a.out, f"{stem}__site", index, **info, panel="site")
+
+            fig, ax = plt.subplots(figsize=(3.2, 3.0))
+            scatter(ax, x[~has], y[~has], NOCLADE, len(t))
+            o = order[has[order]]
+            scatter(ax, x[o], y[o], list(colour[o]), len(t))
+            frame(ax, f"{head}\nall cells by clade")
+            clade_legend(ax, pal, n)
+            save(fig, a.out, f"{stem}__clade", index, **info, panel="clade")
+
+            for side, mask in (("primary", prim), ("metastasis", ~prim)):
                 fig, ax = plt.subplots(figsize=(3.2, 3.0))
-                scatter(ax, x[~has], y[~has], NOCLADE, len(t))
-                o = order[has[order]]
+                scatter(ax, x[~mask], y[~mask], BACK, len(t))
+                scatter(ax, x[mask & ~has], y[mask & ~has], NOCLADE, len(t))
+                o = order[(mask & has)[order]]
                 scatter(ax, x[o], y[o], list(colour[o]), len(t))
-                frame(ax, f"{head}\nall cells by clade")
+                frame(ax, f"{head}\n{side} cells by clade (other side light)")
                 clade_legend(ax, pal, n)
-                save(fig, a.out, f"{stem}__clade", index, **info, panel="clade")
-
-                for side, mask in (("primary", prim), ("metastasis", ~prim)):
-                    fig, ax = plt.subplots(figsize=(3.2, 3.0))
-                    scatter(ax, x[~mask], y[~mask], BACK, len(t))
-                    scatter(ax, x[mask & ~has], y[mask & ~has], NOCLADE, len(t))
-                    o = order[(mask & has)[order]]
-                    scatter(ax, x[o], y[o], list(colour[o]), len(t))
-                    frame(ax, f"{head}\n{side} cells by clade (other side light)")
-                    clade_legend(ax, pal, n)
-                    save(fig, a.out, f"{stem}__{side}", index, **info, panel=side)
+                save(fig, a.out, f"{stem}__{side}", index, **info, panel=side)
         print(ud.name, flush=True)
     pd.DataFrame(index).to_csv(a.out / "index.tsv", sep="\t", index=False)
     print(f"{len(index)} panels -> {a.out}")

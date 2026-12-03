@@ -1,22 +1,26 @@
-"""Joint RNA UMAP of the CRISPR lineage units: primary and metastasis cells in one embedding, coloured by CRISPR clade
-(user 2026-12-03: "做umap，看看clade之间的RNA相似性，primary和metastasis混在一起"). Runs on TACC, where the counts are.
+"""Joint RNA UMAP per mouse: every primary and metastasis cell of the mouse in one embedding, coloured by CRISPR clade
+(user 2026-12-03: "混在一起每个小鼠做umap"; RNA only). Runs on TACC, where the counts are.
 
     python lineage_validation/clade_umap_20261203/01_clade_umap.py --units UNITS.tsv --bundles CRISPR_BUNDLES \
-        --clades CELLS_TSV_GZ --out OUT [--unit-ids U ...] [--level L23]
+        --clades CELLS_TSV_GZ --out OUT [--mice M ...]
 
-Units: the UNITS.tsv rows of --level (default L23: the 5 KP-Tracer pooled family cases and the 4 Quinn mice), loaded by
-the v3 worker's own Inputs (realdata_benchmark/v3_grid/worker.py), so the cells, counts and PCA seed are the OT runs'.
-Configurations: 10_score_arms.py's CONFIGS (l5best ranknm256-midrank|none|scale|cos|pca50, logcpm_pca
-logcpm|none|noscale|sqeuc|pca30). The coordinates are those v3_common.representations yields for the configuration, two
-versions of each:
-    ot   after within_side_split+mnncovlocal, the coordinates the OT cost is built from
-    pre  the same PCA rows before that correction (captured at the call of run_local_benchmark.correct, not recomputed)
-UMAP (umap-learn defaults: n_neighbors 15, min_dist 0.1; random_state 0) on source and target rows together, metric cosine
-for the cos configurations and euclidean for sqeuc. Clades exactly as 10_score_arms.clade_of (KP A2 family/clade, Quinn
-LineageGroup; minor / unassigned = no clade). Nothing is fitted, gated or scored.
+Cells: the union of the cells of every UNITS.tsv unit of the mouse (KP-Tracer: the L1 pairs and L23 family cases; Quinn:
+the L23 LL -> all-tissue case), each loaded by the v3 worker's own Inputs (realdata_benchmark/v3_grid/worker.py), so
+exactly the cells and raw counts the OT runs read; a cell that appears in several units is kept once (its counts are
+checked identical). No cell is removed. Side: primary = a unit's source, metastasis = a unit's target. Site: the
+tumour / tissue sample (L1: the unit's source / target sample; L23: obs site).
 
-Writes OUT/<unit>/<config>/umap.tsv.gz (observation_id, side, site, clade, umap_ot_1/2, umap_pre_1/2) and run.json
-(correction diagnostics, cell counts, clade sizes, id agreement with the bundle). Refuses to overwrite a finished unit.
+Representation, RNA only, no OT correction (there is no pair here): 10_score_arms.py's CONFIGS, built with the grid's own
+pieces (factorial_common.encode_sides -> rb_common.pca_coordinates: the N_HVG = 2,000 top-variance encoded genes over all
+the mouse's cells, gene scaling if the configuration has it, PCA with seed 20260831 -> unit rows for cos):
+    l5best      ranknm256-midrank, scale, cos, 50 PCs
+    logcpm_pca  logCPM, noscale, sqeuc, 30 PCs
+UMAP (umap-learn defaults: n_neighbors 15, min_dist 0.1; random_state 0), metric cosine for cos and euclidean for sqeuc.
+Clades as 10_score_arms.clade_of: KP A2 family/clade (CELLS_TSV_GZ), Quinn LineageGroup (the mouse's bundles); minor /
+unassigned = no clade. Nothing is fitted, gated or scored.
+
+Writes OUT/<mouse>/<config>/umap.tsv.gz (observation_id, side, site, clade, umap_1, umap_2) and run.json (units used,
+cell and gene counts, clade sizes). Refuses to overwrite a finished mouse x configuration.
 """
 
 from __future__ import annotations
@@ -41,6 +45,8 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(REPO / "realdata_benchmark" / "v3_grid"), str(REPO / "realdata_benchmark"), str(REPO / "src"),
                 str(REPO / "cancer_metastasis"), str(REPO)]
 
+SEED = 20260831
+
 
 def load_module(name: str, path: Path):
     spec = importlib.util.spec_from_file_location(name, path)
@@ -51,32 +57,52 @@ def load_module(name: str, path: Path):
 S10 = load_module("score_arms_10", REPO / "lineage_validation" / "rna_cnv_clade_20261123" / "10_score_arms.py")
 W = load_module("v3_worker", REPO / "realdata_benchmark" / "v3_grid" / "worker.py")
 v3 = W.v3
-lb = v3.lb
+fc = v3.fc
 
 
-def coordinates(spec: dict, S, T, seed: int, want: str):
-    """(X, Y, X_pre, Y_pre, cos, diag) of configuration `want` (v3 config id with '|'). The correction is wrapped only
-    to keep a copy of its inputs; its output is used unchanged."""
-    seen = {}
-    orig = lb.correct
+def mouse_cells(units: pd.DataFrame, units_path: Path):
+    """(primary AnnData, metastasis AnnData, units used): every unit's cells once, counts checked identical."""
+    import anndata as ad
+    import scipy.sparse as sp
+    inputs, store, used = W.Inputs(), {"source": None, "target": None}, []
+    for _, u in units.iterrows():
+        v = inputs.get(pd.Series({"unit_id": u.unit_id, "dataset": "kp", "units": str(units_path)}))
+        used.append(u.unit_id)
+        for side, A in (("source", v["S"]), ("target", v["T"])):
+            A = ad.AnnData(X=sp.csr_matrix(A.X), obs=A.obs.copy(), var=pd.DataFrame(index=A.var_names.astype(str)))
+            if "site" not in A.obs or u.level == "L1":
+                A.obs["site"] = str(u.source if side == "source" else u.target)
+            A.obs = A.obs[["site"]].astype(str)
+            old = store[side]
+            if old is None:
+                store[side] = A; continue
+            ov = A.obs_names.isin(old.obs_names)
+            if ov.any():
+                genes = A.var_names.intersection(old.var_names)
+                a_, o_ = A[ov][:, genes].X, old[A.obs_names[ov]][:, genes].X
+                if (sp.csr_matrix(a_) != sp.csr_matrix(o_)).nnz:
+                    raise SystemExit(f"{u.unit_id} {side}: counts of a repeated cell differ between units")
+            if (~ov).any():
+                store[side] = ad.concat([old, A[~ov]], join="inner", index_unique=None)
+    both = store["source"].obs_names.intersection(store["target"].obs_names)
+    if len(both):
+        raise SystemExit(f"{len(both)} cells are a source in one unit and a target in another")
+    return store["source"], store["target"], used
 
-    def keep(a, b, *k, **kw):
-        seen["pre"] = (np.array(a, copy=True), np.array(b, copy=True))
-        return orig(a, b, *k, **kw)
 
-    lb.correct = keep
-    try:
-        for cid, X, Y, cos, diag in v3.representations(spec, S, T, seed):
-            if cid == want:
-                return X, Y, seen["pre"][0], seen["pre"][1], cos, diag
-    finally:
-        lb.correct = orig
-    raise SystemExit(f"{want} not among the representations of its key")
-
-
-def umap2(Z: np.ndarray, metric: str) -> np.ndarray:
-    import umap
-    return umap.UMAP(n_neighbors=15, min_dist=0.1, metric=metric, random_state=0).fit_transform(np.asarray(Z, np.float32))
+def lineage_map(bundles: Path, unit_ids) -> dict:
+    """Quinn LineageGroup per cell from the mouse's bundles (10_score_arms.clade_of's source of Quinn clades)."""
+    lab = {}
+    for uid in unit_ids:
+        f = bundles / f"{uid}.pkl"
+        if not f.exists():
+            continue
+        b = pickle.load(open(f, "rb"))
+        for side in ("source", "target"):
+            for i, l in zip(np.asarray(b[f"{side}_ids"]).astype(str), np.asarray(b[f"{side}_lineage"]).astype(str)):
+                if lab.setdefault(i, l) != l:
+                    raise SystemExit(f"{i}: lineage differs between bundles")
+    return lab
 
 
 def main() -> None:
@@ -85,49 +111,62 @@ def main() -> None:
     ap.add_argument("--bundles", type=Path, required=True)
     ap.add_argument("--clades", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--level", default="L23")
-    ap.add_argument("--unit-ids", nargs="*", default=None)
+    ap.add_argument("--mice", nargs="*", default=None, help="dataset_mouse, e.g. KPTracer_3724 Quinn2021_10k")
     a = ap.parse_args()
+    import scipy.sparse as sp
+    import rb_common as rb
+    from confidenceot.preprocessing import unit_rows
 
     units = pd.read_csv(a.units, sep="\t", dtype={"mouse": str})
-    units = units[units.level == a.level]
-    if a.unit_ids:
-        units = units[units.unit_id.isin(a.unit_ids)]
+    units["mouse_id"] = units.dataset + "_" + units.mouse
     c = pd.read_csv(a.clades, sep="\t", usecols=["cell", "family", "clade"], dtype=str)
     ok = ~c.clade.fillna("").isin(S10.NO_CLADE)
     kp_map = dict(zip(c.cell[ok], c.family[ok] + "/" + c.clade[ok]))
     keys = {v3.key_name(s): s for s in v3.grid_keys()}
-    inputs = W.Inputs()
-    for _, u in units.iterrows():
-        b = pickle.load(open(a.bundles / f"{u.unit_id}.pkl", "rb"))
-        v = inputs.get(pd.Series({"unit_id": u.unit_id, "dataset": "kp", "units": str(a.units)}))
-        S, T = v["S"], v["T"]
+    for mouse, mu in units.groupby("mouse_id", sort=True):
+        if a.mice and mouse not in a.mice:
+            continue
+        todo = [k for k in S10.CONFIGS if not (a.out / mouse / k / "umap.tsv.gz").exists()]
+        if not todo:
+            print(f"{mouse}: exists, not overwritten", flush=True); continue
+        t0 = time.perf_counter()
+        S, T, used = mouse_cells(mu, a.units)
         sid, tid = np.asarray(S.obs_names.astype(str)), np.asarray(T.obs_names.astype(str))
-        cs, ct = S10.clade_of(b, kp_map, sid, "source"), S10.clade_of(b, kp_map, tid, "target")
-        for cname, (key, cfg) in S10.CONFIGS.items():
-            d = a.out / u.unit_id / cname
-            if (d / "umap.tsv.gz").exists():
-                print(f"{u.unit_id} {cname}: exists, not overwritten", flush=True); continue
-            t0 = time.perf_counter()
-            X, Y, Xp, Yp, cos, diag = coordinates(keys[key.replace("__", "|")], S, T, v["seed"], cfg.replace("__", "|"))
-            metric = "cosine" if cos else "euclidean"
-            E, Ep = umap2(np.r_[X, Y], metric), umap2(np.r_[Xp, Yp], metric)
-            site = np.r_[S.obs["site"].astype(str).to_numpy(), T.obs["site"].astype(str).to_numpy()]
+        if mu.dataset.iloc[0] == "KPTracer":
+            clade = np.array([kp_map.get(i, "") for i in np.r_[sid, tid]], dtype=object)
+        else:
+            lab = lineage_map(a.bundles, mu.unit_id)
+            clade = np.array([lab.get(i, "") for i in np.r_[sid, tid]], dtype=object)
+            clade[np.isin(clade, list(S10.NO_CLADE))] = ""
+        load_s = round(time.perf_counter() - t0, 1)
+        for cname in todo:
+            key, cfg = S10.CONFIGS[cname]
+            parts = cfg.split("__")                      # key, ds, scale, cost, pcaN
+            scale, cost, n_pcs = parts[2] == "scale", parts[3], int(parts[4].removeprefix("pca"))
+            t1 = time.perf_counter()
+            se, te, _, _ = fc.encode_sides(keys[key.replace("__", "|")], S, T)
+            joint = sp.vstack([sp.csr_matrix(se.X), sp.csr_matrix(te.X)], format="csr")
+            P, sel = rb.pca_coordinates(joint, fc.N_HVG, n_pcs, scale, False, SEED)
+            C = unit_rows(P) if cost == "cos" else P
+            import umap
+            metric = "cosine" if cost == "cos" else "euclidean"
+            E = umap.UMAP(n_neighbors=15, min_dist=0.1, metric=metric, random_state=0).fit_transform(np.asarray(C, np.float32))
             t = pd.DataFrame({"observation_id": np.r_[sid, tid], "side": ["primary"] * len(sid) + ["metastasis"] * len(tid),
-                              "site": site, "clade": np.r_[cs, ct],
-                              "umap_ot_1": E[:, 0], "umap_ot_2": E[:, 1], "umap_pre_1": Ep[:, 0], "umap_pre_2": Ep[:, 1]})
-            d.mkdir(parents=True, exist_ok=True)
+                              "site": np.r_[S.obs["site"].to_numpy(), T.obs["site"].to_numpy()], "clade": clade,
+                              "umap_1": E[:, 0], "umap_2": E[:, 1]})
+            d = a.out / mouse / cname; d.mkdir(parents=True, exist_ok=True)
             t.to_csv(d / "umap.tsv.gz", sep="\t", index=False, compression="gzip")
             sizes = t[t.clade != ""].groupby(["clade", "side"]).size().unstack(fill_value=0)
-            rec = {"unit": u.unit_id, "config": cname, "config_id": cfg, "metric": metric, "seed_pca": v["seed"],
-                   "umap": {"n_neighbors": 15, "min_dist": 0.1, "random_state": 0}, "n_source": len(sid), "n_target": len(tid),
-                   "source_ids_in_bundle": int(np.isin(sid, np.asarray(b["source_ids"]).astype(str)).sum()),
-                   "target_ids_in_bundle": int(np.isin(tid, np.asarray(b["target_ids"]).astype(str)).sum()),
-                   "no_clade": {"primary": int((cs == "").sum()), "metastasis": int((ct == "").sum())},
+            rec = {"mouse": mouse, "config": cname, "config_id": cfg, "metric": metric, "seed_pca": SEED,
+                   "n_hvg": int(len(sel)), "n_genes": int(joint.shape[1]), "n_pcs": int(P.shape[1]),
+                   "umap": {"n_neighbors": 15, "min_dist": 0.1, "random_state": 0}, "units": used,
+                   "n_primary": len(sid), "n_metastasis": len(tid),
+                   "sites": t.groupby(["side", "site"]).size().rename("n").reset_index().to_dict("records"),
+                   "no_clade": {"primary": int((clade[:len(sid)] == "").sum()), "metastasis": int((clade[len(sid):] == "").sum())},
                    "clade_sizes": {k: {s: int(n) for s, n in r.items()} for k, r in sizes.iterrows()},
-                   "correction": diag, "seconds": round(time.perf_counter() - t0, 1)}
+                   "seconds_load": load_s, "seconds": round(time.perf_counter() - t1, 1)}
             (d / "run.json").write_text(json.dumps(rec, indent=1, default=float))
-            print(f"{u.unit_id} {cname}: {len(t)} cells, {len(sizes)} clades, {rec['seconds']} s", flush=True)
+            print(f"{mouse} {cname}: {len(t)} cells ({len(used)} units), {len(sizes)} clades, {rec['seconds']} s", flush=True)
 
 
 if __name__ == "__main__":
