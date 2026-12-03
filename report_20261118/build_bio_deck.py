@@ -370,6 +370,8 @@ def crispr_figures(D: Deck, order):
                                  for i, (a, b) in enumerate(K["key"])])
     folder = {"KP pair": "KP_pair_", "KP pooled": "KP_pooled_", "Quinn": "Quinn_"}
     for ds, lv, lab, m, g in order:
+        if lv != "L23":   # figures: pooled level only (KP pooled + Quinn); the table has every unit (user 2026-12-02)
+            continue
         for _, r in g.sort_values("unit").iterrows():
             png = FLOW / f"{folder[lab]}{m}" / f"{r.unit}.png"
             assert png.exists(), png
@@ -405,7 +407,7 @@ def crispr_section(D: Deck):
         rows.append(tuple(r))
     notes = K["setup"] + "\n\n" + "\n".join(f"{a}: {b}" for a, b in K["defs"]) + "\n\n" + "\n".join(K["read"]) + "\n\n" + K["coverage"]
     s = D.slide(K["title"], notes=notes)
-    table(s, rows, [1.0, 1.15, 0.55] + [1.08] * 7 + [1.45], 0.3, 0.78, 5.1, fs=10)
+    table(s, rows, [1.0, 1.15, 0.55] + [1.08] * 7 + [1.45], 0.3, 0.85, min(5.1, 0.45 * len(rows)), fs=10)
     txt(s, 0.3, 5.98, 12.75, 1.15,
         [[("Same-clade overlap  ", {"bold": True, "color": SRC, "size": 10.5}), (K["defs"][0][1], {"size": 10.5}),
           ("  " + K["defs"][2][1][0].upper() + K["defs"][2][1][1:], {"size": 10.5})],

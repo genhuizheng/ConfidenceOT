@@ -415,21 +415,21 @@ FIG2 = {
 CRISPR = {
     "title": "CRISPR lineage | Same-clade overlap on the retained cells (RNA and RNA + CNV)",
     "title_read": "CRISPR lineage | Same-clade overlap: reading",
-    "title_key": "CRISPR lineage | How to read the clade-flow figures (RNA ConfidenceOT-UOT, one per unit)",
+    "title_key": "CRISPR lineage | Clade-flow figures, pooled level (RNA ConfidenceOT-UOT): how to read",
     "setup": ("Fits: v3 grid, l5best (ranknm256-midrank, scale, cos, PCA 50), M4-E gate, frozen calibration v3, acceptance 0.99. "
-              "KP-Tracer (Yang 2022): source = primary tumour, target = one metastasis (pair) or all metastases of the family (pooled); "
+              "KP-Tracer (Yang 2022): source = primary tumour, target = one metastasis (pair) or all metastases of the tumour family (pooled); "
               "clades = UPGMA on the CRISPR edit distance within a tumour family, cut 0.5, clusters < 20 cells pooled as minor. "
-              "Quinn 2021: source / target = the paired samples, clades = the authors' LineageGroups."),
+              "Quinn 2021: source = the lung (LL) sample, target = all metastases, pooled; clades = the authors' LineageGroups."),
     "defs": [
         ("Same-clade overlap", "on retained source x retained target cells (mass normalised to 1): the mass to targets with a clade that comes from same-clade sources, divided by the mass to targets with a clade. Minor and unassigned cells count as no clade."),
         ("Clade-labelled mass", "share of the retained mass that goes to targets with a clade (the denominator above)."),
-        ("Values", "mean over a mouse's units (KP pair: one unit per metastasis); Quinn: one unit each."),
+        ("Values", "mean over a mouse's units (KP pair: one unit per metastasis; KP pooled 3457: two tumour families, T1 and T4); Quinn: one unit each."),
     ],
     "cnv_arm": "cost c_rna / median + c_cnv / median (beta 1), CNV profile of each tool, PCA 30 (CONICSmat 19-22 chromosome-arm features). No tool and no beta is selected: choosing by the CRISPR result would tune on the test labels.",
     "read": [
-        "RNA: overlap is high in KP 3724 (pair 0.844, pooled 0.954), Quinn 30k (0.890) and KP 3465 (0.661); it is near 0 in KP 3466 and 3508 (0.03).",
-        "RNA + CNV: every CNV tool moves the overlap in the same direction; the tool changes the size of the effect, not its direction.",
-        "KP 3724 falls with every tool (pair 0.844 -> 0.47-0.52, pooled 0.954 -> 0.76-0.90), 3457 falls slightly (0.301 -> 0.28); the other KP mice move by at most 0.03.",
+        "RNA: overlap is high in KP 3724 (pair 0.844, pooled 0.954), Quinn 30k (0.890) and KP 3465 (pair 0.661); it is near 0 in KP 3466 and 3508 (pair 0.03).",
+        "RNA + CNV: KP 3724 and 3457 fall and Quinn 100k rises with every tool; elsewhere the change is small or depends on the tool.",
+        "KP 3724 falls with every tool (pair 0.844 -> 0.47-0.52, pooled 0.954 -> 0.76-0.90) and 3457 slightly (pair 0.301 -> 0.28, pooled 0.423 -> 0.39-0.40); the other KP mice move by at most 0.03.",
         "Quinn 100k rises with every tool (0.546 -> 0.615-0.664); Quinn 10k (0.260-0.356 vs 0.301), 5k (0.185-0.233 vs 0.185) and 30k (0.896-0.932 vs 0.890) depend on the tool.",
         "CopyKAT and pycopykat run on 30 of the 49 units (19 fail coverage, including every 3457, 3513, 3724 and Quinn unit), so compare them per mouse only.",
     ],
