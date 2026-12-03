@@ -2,10 +2,11 @@
 
     python lineage_validation/clade_umap_20261203/02_plot_clade_umap.py --data UMAP_ROOT --out FIGURE_DIR
 
-Per mouse x configuration, five panels on the same coordinates:
+Per mouse x configuration (l5best, logcpm_pca), six panels on the same coordinates:
     side        primary vs metastasis
     site        the tumour / tissue sample
     clade       every cell by CRISPR clade (cells without a clade underneath, light)
+    clade_side  clade as colour and primary (circle) / metastasis (triangle) as shape, in one panel
     primary     primary cells by clade; metastasis cells as a light background
     metastasis  metastasis cells by clade; primary cells as a light background
 Clade colours are fixed per mouse (the same clade has the same colour in every panel and configuration), ordered by total
@@ -61,7 +62,7 @@ def frame(ax, title: str):
     ax.set_title(title, fontsize=8)
 
 
-def clade_legend(ax, pal: dict, n: pd.DataFrame):
+def clade_legend(ax, pal: dict, n: pd.DataFrame, extra=()):
     hs, seen_other = [], False
     for c, col in pal.items():
         if col == OTHER:
@@ -73,6 +74,7 @@ def clade_legend(ax, pal: dict, n: pd.DataFrame):
         hs.append(Line2D([], [], marker="o", ls="", color=OTHER, ms=4,
                          label=f"other clades x{len(rest)}  ({int(n.loc[rest, 'primary'].sum())} / {int(n.loc[rest, 'metastasis'].sum())})"))
     hs.append(Line2D([], [], marker="o", ls="", color=NOCLADE, ms=4, label="no clade"))
+    hs += list(extra)
     ax.legend(handles=hs, loc="upper left", bbox_to_anchor=(1.01, 1.0), fontsize=6, frameon=False,
               title="clade (primary / metastasis)", title_fontsize=6)
 
@@ -134,6 +136,19 @@ def main() -> None:
             frame(ax, f"{head}\nall cells by clade")
             clade_legend(ax, pal, n)
             save(fig, a.out, f"{stem}__clade", index, **info, panel="clade")
+
+            fig, ax = plt.subplots(figsize=(3.2, 3.0))
+            s0 = max(0.6, min(8.0, 6000.0 / max(len(t), 1)))
+            ax.scatter(x[~has & prim], y[~has & prim], c=NOCLADE, s=s0, marker="o", lw=0, rasterized=True)
+            ax.scatter(x[~has & ~prim], y[~has & ~prim], c=NOCLADE, s=s0 * 1.6, marker="^", lw=0, rasterized=True)
+            for mask, mk, k in ((prim, "o", 1.0), (~prim, "^", 1.6)):
+                o = order[(mask & has)[order]]
+                ax.scatter(x[o], y[o], c=list(colour[o]), s=s0 * k, marker=mk, lw=0, rasterized=True)
+            frame(ax, f"{head}\nclade (colour) and primary / metastasis (shape)")
+            clade_legend(ax, pal, n, extra=[Line2D([], [], ls="", label=" "),
+                                            Line2D([], [], marker="o", ls="", color="#222222", ms=4, label="primary"),
+                                            Line2D([], [], marker="^", ls="", color="#222222", ms=4, label="metastasis")])
+            save(fig, a.out, f"{stem}__clade_side", index, **info, panel="clade_side")
 
             for side, mask in (("primary", prim), ("metastasis", ~prim)):
                 fig, ax = plt.subplots(figsize=(3.2, 3.0))
