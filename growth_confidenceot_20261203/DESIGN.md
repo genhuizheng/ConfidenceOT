@@ -1,7 +1,7 @@
 # Growth-aware ConfidenceOT: four approaches (2026-12-03)
 
 User 2026-12-03: put a growth rate into ConfidenceOT, four approaches; do not change `src/`, use a new file.
-Code: `growth_confidenceot.py` in this folder. It is a wrapper around the public API (`ConfidenceOT.fit(...,
+Code: `growth_confidenceot.py` in this folder (approaches); `growth_worker.py` (TACC runner). It is a wrapper around the public API (`ConfidenceOT.fit(...,
 source_weights=...)`, `_cpu_uot.refit_post_selection_uot`), and nothing in `src/` is edited.
 
 ## Why
@@ -27,11 +27,14 @@ source_weights=...)`, `_cpu_uot.refit_post_selection_uot`), and nothing in `src/
 - **Scores.** `signature_score` computes, per cell, the mean z-scored log expression of a proliferation set and of an apoptosis set.
   - Source and target are scored together, so both sides share one scale.
   - A set with fewer than 5 genes present is an error.
-- **Rates.** `RateCurve` maps each score to a rate (beta, delta) with a logistic curve.
-  - The curve has no defaults. Its parameters, and the gene sets (WOT's own lists, or hallmark G2M / E2F / APOPTOSIS), are fixed before any result is seen. This is still open.
-- **dt** is the real time between the samples, in the units of the rate curves.
-  - Units without a dt are not growth units: the KP primary -> metastasis and Quinn LL -> metastases units are contemporaneous snapshots, and sciPlex is a dose series.
-  - They are reported as not run, never fitted with g = 1.
+  - This follows WOT's `mean_z_score` (`wot/gene_set_scores.py`): z over the cells passed in, zero-sd genes set to 0, clip at ±5, mean over the set.
+  - Gene sets (user 2026-12-03): WOT's own lists, `Cell.cycle` and `Apoptosis` from the WOT tutorial's `data/gene_sets.gmx`.
+  - Symbols are matched case-insensitively, because WOT's lists are mouse symbols and the Quinn data are human.
+  - Expression: log1p(counts per 10,000) of the unit's raw counts. This is our choice; the WOT tutorial scored its own normalised matrix.
+- **Rates.** `RateCurve` is WOT's `gen_logistic`, `rate_min + (rate_max - rate_min) / (1 + exp(-(4/width)(s - center)))`.
+  - The defaults are WOT's (user 2026-12-03), from Notebook-2: birth max 1.7, min 0.3, center 0.25, width 0.5; death max 1.7, min 0.3, center 0.1, width 0.2.
+  - WOT set these for its reprogramming data, where cells double every 9 to 60 hours.
+- **dt.** The CRISPR lineage units are snapshots with no real time, so they use the dt = 1 convention (user 2026-12-03): `g = exp(beta - delta)`, in the curves' own unit.
 - **Normalisation.** The solver renormalises weights to sum 1, so only relative growth between source cells enters.
 
 ## The four approaches
@@ -39,7 +42,7 @@ source_weights=...)`, `_cpu_uot.refit_post_selection_uot`), and nothing in `src/
 | | Where growth enters | Gate | Coupling | Calibration |
 |---|---|---|---|---|
 | **A prior** | source marginal, fixed from signatures | sees g | sees g | frozen v3 unchanged (within-side nulls have dt = 0, so g = 1) |
-| **B learned** | A, then `g_hat_i = g_i * row_mass_i / a~_i` on retained cells, shrunk to the prior: `g = g0^(1-w) g_hat^w`; fixed rounds (3) and w (0.5) | sees g | sees g | as A |
+| **B learned** | WOT's growth iterations (`growth_iters = 3`): fit, then `g_hat_i = g_i * row_mass_i / a~_i` on retained cells (rejected cells keep g0), refit; 2 updates and 3 fits, w = 1 | sees g | sees g | as A |
 | **C post-gate** | only in the refit of KL-UOT on the retained endpoints | the production gate, unchanged | sees g | as production |
 | **D geometry to mass** | proliferation / apoptosis scores regressed out of the joint embedding (`regress_out`, no cell removed); cost rebuilt; then A | sees g, on the new cost | sees g | **re-run**: the cost changes, so the frozen protocol is applied to the new cost |
 
@@ -79,12 +82,28 @@ What each approach tests:
 2. **Time-course applications with a real dt:** Schiebinger (WOT's own data), Watermelon, França, zebrafish, LTL331, LARRY.
    - Each uses its existing readouts.
    - Expected change: fewer cycling cells rejected.
-3. **CRISPR lineage units:** not applicable (no dt). Reported as not run.
+3. **CRISPR lineage units** (user 2026-12-03, dt = 1). KP-Tracer + Quinn, 113 units, keys l5best (`ranknm256-midrank|none|scale|cos|pca50`) and logcpm_pca (`logcpm|none|noscale|sqeuc|pca30`).
+   - Readout: the existing same-clade overlap (`10_score_arms.py`) and the clade-flow figures (`20_cot_clade_flow.py`), with each arm root as an `--arm`.
+   - Runner: `growth_worker.py`, `growth_workers.slurm`, `submit_growth.sh`.
 
 A-D and the baseline are all reported. No version is chosen by a result.
 
+## TACC runner (`growth_worker.py`)
+
+- It imports `realdata_benchmark/v3_grid/worker.py` and runs its `main()`, with `run_row` replaced. Worklist, claims, slots and markers are unchanged.
+- It loads `cancer_metastasis/02_run_pair.py` privately and replaces the name `ConfidenceOT` in that module only. The calibration (`confidenceot.calibration`) is untouched, so every arm uses the production rejection cost.
+- **Mode abc**, root `baseline/`.
+  - The production fit is unchanged; compare it with the 2026-11-23 rna rows as a sanity check.
+  - On the same M4-E cost, A, B and C are fitted and written to `A/`, `B/` and `C/` in the `rows/<unit>/<key>/<config>/` layout that the scorers read.
+  - C's gate equals the production gate; this was checked locally.
+- **Mode d**, root `D/`.
+  - Scores are regressed out of the corrected joint coordinates. The within-side null recalibrates the new cost.
+  - Every fit takes g.
+- The cell order of 02_run_pair is checked against the unit's order. If it differs, the arm is discarded and the row fails.
+- Per row, `growth_cells.csv.gz` holds every cell's scores, rates and g. `growth.json` holds the matched gene counts.
+- Local mechanics test, one Splatter N = 200 row with placeholder gene sets: both modes ran.
+
 ## Open decisions (user)
 
-- Gene sets and rate curves (birth / death bounds, centre, width).
-- dt per application.
+- dt per time-course application.
 - Whether to run the Splatter L5 oracle check first.

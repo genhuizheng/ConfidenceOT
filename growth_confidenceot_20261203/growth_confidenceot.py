@@ -36,11 +36,8 @@ from confidenceot._cpu_uot import refit_post_selection_uot
 # ---------------------------------------------------------------- growth rate
 @dataclass(frozen=True)
 class RateCurve:
-    """Logistic map from a signature score to a rate: rate_min + (rate_max - rate_min) * sigmoid((s - center) / width).
-
-    No defaults on purpose: take the values from the wot package (its birth / death curves) or state your own
-    before looking at any result.
-    """
+    """WOT's generalised logistic (Notebook-2, gen_logistic): rate_min + (rate_max - rate_min) / (1 + exp(-k (s - center))),
+    k = 4 / width."""
     rate_min: float
     rate_max: float
     center: float
@@ -49,25 +46,33 @@ class RateCurve:
     def __call__(self, score: np.ndarray) -> np.ndarray:
         if not (self.rate_max >= self.rate_min >= 0 and self.width > 0):
             raise ValueError("need rate_max >= rate_min >= 0 and width > 0")
-        z = (np.asarray(score, float) - self.center) / self.width
-        return self.rate_min + (self.rate_max - self.rate_min) / (1.0 + np.exp(-z))
+        k = 4.0 / self.width
+        return self.rate_min + (self.rate_max - self.rate_min) / (1.0 + np.exp(-k * (np.asarray(score, float) - self.center)))
 
 
-def signature_score(log_expr: np.ndarray, genes: Sequence[str], gene_set: Sequence[str]) -> np.ndarray:
-    """Mean z-scored log expression over the gene set (cells x genes in, one score per cell out).
+# WOT defaults, read 2026-12-03 from broadinstitute/wot master, notebooks/Notebook-2-compute-transport-maps.ipynb
+# (beta(): max 1.7, min 0.3, center 0.25, width 0.5; delta(): max 1.7, min 0.3, center 0.1, width 0.2). The notebook
+# says they were set for its reprogramming data (doubling every 9 to 60 hours); used unchanged here (user 2026-12-03).
+WOT_BIRTH = RateCurve(rate_min=0.3, rate_max=1.7, center=0.25, width=0.5)
+WOT_DEATH = RateCurve(rate_min=0.3, rate_max=1.7, center=0.1, width=0.2)
 
-    z-scores are computed over the cells passed in; pass source and target together so both sides share one scale.
-    Genes of the set that are absent are ignored; fewer than 5 present is an error (reported, not patched).
-    """
+
+def signature_score(log_expr: np.ndarray, genes: Sequence[str], gene_set: Sequence[str], max_z: float = 5.0,
+                    min_genes: int = 5) -> np.ndarray:
+    """WOT's mean_z_score (wot/gene_set_scores.py): z-score each gene of the set over the cells passed in, set a zero
+    standard deviation's z to 0, clip at +-max_z, average over the set's genes. Pass source and target together so
+    both sides share one scale. Gene symbols are matched case-insensitively (WOT's lists are mouse symbols; the Quinn
+    data are human). Fewer than min_genes present is an error, reported, not patched."""
     X = np.asarray(log_expr, float)
-    idx = [i for i, g in enumerate(genes) if g in set(gene_set)]
-    if len(idx) < 5:
+    want = {str(g).upper() for g in gene_set}
+    idx = [i for i, g in enumerate(genes) if str(g).upper() in want]
+    if len(idx) < min_genes:
         raise ValueError(f"only {len(idx)} genes of the set are present")
     sub = X[:, idx]
-    sd = sub.std(axis=0)
-    keep = sd > 0
-    z = (sub[:, keep] - sub[:, keep].mean(axis=0)) / sd[keep]
-    return z.mean(axis=1)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        z = (sub - sub.mean(axis=0)) / sub.std(axis=0)
+    z[~np.isfinite(z)] = 0.0
+    return np.clip(z, -max_z, max_z).mean(axis=1)
 
 
 def growth_weights(prolif_score: np.ndarray, apop_score: np.ndarray, dt: float,
@@ -104,11 +109,12 @@ def fit_A(model: ConfidenceOT, cost: np.ndarray, g: np.ndarray) -> GrowthFit:
 
 
 # ---------------------------------------------------------------- B: learned growth (WOT-style refinement)
-def fit_B(model: ConfidenceOT, cost: np.ndarray, g0: np.ndarray, rounds: int = 3, shrink: float = 0.5) -> GrowthFit:
-    """Start from the signature prior g0; after each fit set, for retained source cells,
-        g_hat_i = g_i * row_mass_i / a~_i      (the growth the coupling itself implies)
-        g_new   = g0 ** (1 - shrink) * g_hat ** shrink
-    rejected source cells keep g0. rounds and shrink are fixed in advance (DESIGN.md), never chosen by a result.
+def fit_B(model: ConfidenceOT, cost: np.ndarray, g0: np.ndarray, rounds: int = 2, shrink: float = 1.0) -> GrowthFit:
+    """WOT's growth iterations (OTModel growth_iters = 3: g0 -> fit -> g1 -> fit -> g2 -> final fit). After each fit,
+    for retained source cells,
+        g_hat_i = g_i * row_mass_i / a~_i      (the growth the coupling itself implies, WOT's g1)
+        g_new   = g0 ** (1 - shrink) * g_hat ** shrink     (shrink 1 = WOT: the inferred growth is the next input)
+    rejected source cells keep g0 (WOT has no gate). rounds and shrink are fixed in advance, never chosen by a result.
     """
     if rounds < 1 or not 0 < shrink <= 1:
         raise ValueError("rounds >= 1 and 0 < shrink <= 1")
