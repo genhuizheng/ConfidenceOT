@@ -234,13 +234,22 @@ def draw(u, b, kp, order, Z, M, gs, gt, st_s, st_t, keep, rec, arm, cells):
     ax = fig.add_axes([0.0, *yy(0.25, 0.75)[:1], 1.0, yy(0.25, 0.75)[1]]); ax.set_xlim(0, 10); ax.set_ylim(0, 1); ax.axis("off")
     XS0, XS1, XT0, XT1 = 2.25, 2.5, 7.5, 7.75
     gap = 0.012; top = 0.80; Htot = 0.74 - gap * (k - 1)
-    tot = sum(m.sum() for m in M.values()); scale = Htot / tot
+    tot = sum(m.sum() for m in M.values())
     U = M["same"] + M["diff"] + M["none"]
-    hs = U.sum(1) * scale; ht = U.sum(0) * scale
-    ys = top - np.r_[0, np.cumsum(hs[:-1] + gap)]; yt = top - np.r_[0, np.cumsum(ht[:-1] + gap)]
+    # Each side fills its column with retained mass (solid) + rejected cells (dashed, no mass). A rejected cell is drawn
+    # as tall as an average retained cell of its side, so the dashed share of a column = the side's rejected share.
+    cnt = {sd: cells[cells.side == sd].set_index("clade").reindex(order).fillna(0) for sd in ("source", "target")}
+    rr = {sd: cnt[sd].rejected.to_numpy(float) / max(int(keep[sd].sum()), 1) for sd in cnt}
+    sc_s, sc_t = Htot / (1 + rr["source"].sum()), Htot / (1 + rr["target"].sum())
+    hs = U.sum(1) / tot * sc_s; ht = U.sum(0) / tot * sc_t
+    ds = rr["source"] * sc_s; dt = rr["target"] * sc_t
+    ys = top - np.r_[0, np.cumsum((hs + ds)[:-1] + gap)]; yt = top - np.r_[0, np.cumsum((ht + dt)[:-1] + gap)]
 
-    def col_bar(x0, x1, ytops, hh, labs, states):
+    def col_bar(x0, x1, ytops, hh, labs, states, dd):
         for i, c in enumerate(order):
+            if dd[i] > 0:
+                ax.add_patch(Rectangle((x0, ytops[i] - hh[i] - dd[i]), x1 - x0, dd[i], facecolor="white",
+                                       edgecolor=st.INK, lw=0.5, linestyle=(0, (2.2, 1.6))))
             if hh[i] <= 0:
                 continue
             m = labs == c; y = ytops[i]
@@ -250,18 +259,18 @@ def draw(u, b, kp, order, Z, M, gs, gt, st_s, st_t, keep, rec, arm, cells):
                 ax.add_patch(Rectangle((x0, y - fr * hh[i]), x1 - x0, fr * hh[i], facecolor=col, edgecolor="none"))
                 y -= fr * hh[i]
             ax.add_patch(Rectangle((x0, ytops[i] - hh[i]), x1 - x0, hh[i], facecolor="none", edgecolor=st.INK, lw=0.5))
-    col_bar(XS0, XS1, ys, hs, gs, st_s); col_bar(XT0, XT1, yt, ht, gt, st_t)
+    col_bar(XS0, XS1, ys, hs, gs, st_s, ds); col_bar(XT0, XT1, yt, ht, gt, st_t, dt)
     kinds = (("same", C_SAME, 0.85), ("diff", C_DIFF, 0.80), ("none", C_NONE, 0.65))
     src_port, tgt_port = {}, {}; y = ys.copy()
     for i in range(k):
         for j in range(k):
             for kn, _, _ in kinds:
-                h = M[kn][i, j] * scale; src_port[(i, j, kn)] = (y[i] - h, y[i]); y[i] -= h
+                h = M[kn][i, j] / tot * sc_s; src_port[(i, j, kn)] = (y[i] - h, y[i]); y[i] -= h
     y = yt.copy()
     for j in range(k):
         for i in range(k):
             for kn, _, _ in kinds:
-                h = M[kn][i, j] * scale; tgt_port[(i, j, kn)] = (y[j] - h, y[j]); y[j] -= h
+                h = M[kn][i, j] / tot * sc_t; tgt_port[(i, j, kn)] = (y[j] - h, y[j]); y[j] -= h
     undrawn = 0.0
     for kn, colr, al in kinds:
         for i in range(k):
@@ -276,18 +285,21 @@ def draw(u, b, kp, order, Z, M, gs, gt, st_s, st_t, keep, rec, arm, cells):
     rec["ribbon_mass_not_drawn"] = undrawn / tot
     nice = lambda c: c.split("|")[-1]  # noqa: E731
     TIP = 1.25; LG = 0.03
-    src = [i for i in range(k) if hs[i] > 0]; tgt = [i for i in range(k) if ht[i] > 0]
-    ly_s = dict(zip(src, F92.spread([ys[i] - hs[i] / 2 for i in src], LG, 0.03, top)))
-    ly_t = dict(zip(tgt, F92.spread([yt[i] - ht[i] / 2 for i in tgt], LG, 0.03, top)))
+    src = [i for i in range(k) if hs[i] + ds[i] > 0]; tgt = [i for i in range(k) if ht[i] + dt[i] > 0]
+    ly_s = dict(zip(src, F92.spread([ys[i] - (hs[i] + ds[i]) / 2 for i in src], LG, 0.03, top)))
+    ly_t = dict(zip(tgt, F92.spread([yt[i] - (ht[i] + dt[i]) / 2 for i in tgt], LG, 0.03, top)))
+    def lab(c, side):
+        r_ = cnt[side].loc[c]
+        return f"{nice(c)} ({int(r_.retained)}" + (f" / {int(r_.rejected)}" if r_.rejected else "") + ")"
     xl = TIP + 0.05 if Z is not None else 1.0
     for i in src:
-        c = order[i]; yc = ys[i] - hs[i] / 2; yl = ly_s[i]
-        ax.text(xl, yl, f"{nice(c)} ({int((gs == c).sum())})", ha="left", va="center",
+        c = order[i]; yc = ys[i] - (hs[i] + ds[i]) / 2; yl = ly_s[i]
+        ax.text(xl, yl, lab(c, "source"), ha="left", va="center",
                 fontsize=st.FS_TICK if c not in SPECIAL else st.FS_MIN, color=st.INK)
-        ax.plot([XS0 - 0.32, XS0 - 0.06, XS0], [yl, yl, yc], color="#9AA0A6", lw=0.4)
+        ax.plot([XS0 - 0.14, XS0 - 0.05, XS0], [yl, yl, yc], color="#9AA0A6", lw=0.4)
     for i in tgt:
-        c = order[i]; yc = yt[i] - ht[i] / 2; yl = ly_t[i]
-        ax.text(XT1 + 0.12, yl, f"{nice(c)} ({int((gt == c).sum())})", ha="left", va="center",
+        c = order[i]; yc = yt[i] - (ht[i] + dt[i]) / 2; yl = ly_t[i]
+        ax.text(XT1 + 0.12, yl, lab(c, "target"), ha="left", va="center",
                 fontsize=st.FS_TICK if c not in SPECIAL else st.FS_MIN, color=st.INK)
         if abs(yl - yc) > 1e-6:
             ax.plot([XT1, XT1 + 0.04, XT1 + 0.1], [yc, yl, yl], color="#9AA0A6", lw=0.4)
@@ -310,11 +322,13 @@ def draw(u, b, kp, order, Z, M, gs, gt, st_s, st_t, keep, rec, arm, cells):
         ax.add_patch(Rectangle((xc - 0.75, 0.925), 1.5 * r, 0.022, facecolor=C_RET, edgecolor=st.INK, lw=0.3))
         ax.add_patch(Rectangle((xc - 0.75 + 1.5 * r, 0.925), 1.5 * (1 - r), 0.022, facecolor="white", edgecolor=st.INK, lw=0.3))
         ax.text(xc, 0.912, f"M4-E retained {r:.0%} of {n} cells", ha="center", va="top", fontsize=st.FS_MIN, color=st.INK)
-    x = 3.15
+    x = 1.15
     for nm, colr in (("Same clade", C_SAME), ("Different clade", C_DIFF), ("Target without clade (not scored)", C_NONE)):
         ax.add_patch(Rectangle((x, 0.857), 0.2, 0.024, facecolor=colr, edgecolor="none", alpha=0.85))
         ax.text(x + 0.26, 0.869, nm, fontsize=st.FS_TICK, va="center", color=st.INK)
         x += 0.45 + 0.072 * len(nm)
+    ax.add_patch(Rectangle((x, 0.857), 0.2, 0.024, facecolor="white", edgecolor=st.INK, lw=0.5, linestyle=(0, (2.2, 1.6))))
+    ax.text(x + 0.26, 0.869, "Rejected cells (no mass)", fontsize=st.FS_TICK, va="center", color=st.INK)
     if kp:
         present = [s_ for s_ in F92.STATE_COL if s_ in set(st_s) | set(st_t)]
         lx = fig.add_axes([0.0, *yy(0.155, 0.07)[:1], 1.0, yy(0.155, 0.07)[1]]); lx.axis("off"); lx.set_xlim(0, 10); lx.set_ylim(0, 2)
@@ -375,12 +389,16 @@ calibration v3, acceptance 0.99). The RNA arm is the 2026-11-04 fit, whose gates
 the beta 1 runs (c_rna / median + c_cnv / median, CNV PCA 30).
 
 - **Header.** The arm. For each side, the share of the unit's cells that M4-E retains (dark) or rejects (white).
-- **Columns.** Retained source cells (left) and retained target cells (right), stacked by CRISPR clade.
+- **Columns.** Source cells (left) and target cells (right), stacked by CRISPR clade.
+  - Solid segment: the clade's retained cells, height = their share of the retained coupling mass.
+  - Dashed segment directly below it: the clade's rejected cells (no mass). On each side a rejected cell is drawn as
+    tall as an average retained cell (retained mass / retained cells), so the dashed share of a column equals the
+    side's rejected share; a clade that is rejected entirely is a dashed box only.
   - KP clades are the A2 clades of the original annotation (UPGMA on 1 - s within a tumour family, cut 0.5). They are
     ordered by the family's clade tree (average linkage on the mean 1 - s between clades; a summary of the edits, not
     the authors' Cassiopeia tree).
   - Quinn clades are the authors' LineageGroups, ordered by target cell count. They have no tree.
-  - The numbers in brackets are retained cells.
+  - The numbers in brackets are retained cells / rejected cells.
   - Clade groups and order are fixed per unit from all of its cells, so every arm draws the same columns.
 - **Special groups.**
   - "minor": the cells of KP clusters with < 20 cells, pooled. They count as no clade.

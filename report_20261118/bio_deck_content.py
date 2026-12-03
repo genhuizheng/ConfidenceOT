@@ -435,12 +435,12 @@ CRISPR = {
     ],
     "key": [
         ("Header", "for each side, the share of the unit's cells that the M4-E gate retains (dark) or rejects (white)."),
-        ("Columns", "retained source cells (left) and retained target cells (right), stacked by CRISPR clade; numbers in brackets are retained cells. KP clades are ordered by the family's clade tree (average linkage on the mean edit distance between clades, not the authors' Cassiopeia tree); Quinn LineageGroups by target cell count."),
+        ("Columns", "source cells (left) and target cells (right), stacked by CRISPR clade. Solid segment: the clade's retained cells (height = their share of the retained coupling mass). Dashed segment below it: the clade's rejected cells (no mass), each drawn as tall as an average retained cell of that side, so the dashed share of a column is the side's rejected share. Numbers in brackets: retained / rejected cells. KP clades are ordered by the family's clade tree (average linkage on the mean edit distance between clades, not the authors' Cassiopeia tree); Quinn LineageGroups by target cell count."),
         ("Special groups", "minor = KP clusters < 20 cells, pooled (no clade); unassigned = no clade; Other = named clades < 2% of the unit's cells on both sides, merged for display only (numbers are computed per cell before merging)."),
         ("Bar fill", "the authors' RNA state of the cells (KP); Quinn has no state annotation, so its bars are grey."),
         ("Ribbons", "M4-E coupling mass between a source and a target clade on the retained cells, normalised to 1 (clade-level mass, not cell-to-cell matches). Blue: same named clade. Orange: the target has a clade, the source another one or none. Grey: the target has no clade (not scored). Ribbons below 0.2% of the mass are not drawn but stay in the bars."),
         ("Bottom bar", "of the mass that reaches targets with a clade, the same-clade and different-clade shares; the same-clade share is the table's value."),
-        ("Cell panel", "per clade and side, retained cells (dark) and rejected cells (white), with retained / rejected counts and the rejected share. Clades that are rejected entirely appear here but not in the flow."),
+        ("Cell panel", "per clade and side, retained cells (dark) and rejected cells (white), with retained / rejected counts and the rejected share."),
     ],
     "coverage": ("Blank: the unit failed the full-coverage rule (some source or target cells have no CNV profile; reported, never filtered). "
                  "CopyKAT and pycopykat fail 19 of the 49 units; (k/n) = mean over the k units that ran. SCEVAN is not done (Quinn 5k export still running)."),
