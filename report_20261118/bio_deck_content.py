@@ -406,3 +406,42 @@ FIG2 = {
               "Lost F1 0.95-1.00 (L1-L4); false rejection < 0.04 until L4, 0.06-0.27 at L5; a 10x shallower target makes both versions reject 0.94-1.00 of shared source cells."),
     },
 }
+
+# ---------------------------------------------------------------- CRISPR lineage tables (added 2026-12-02)
+# Numbers in the tables are computed at build time from
+#   results/rna_cnv_clade_20261123/cot_clade_flow_l5best/rna/units.tsv  (20_cot_clade_flow.py, RNA arm)
+#   results/rna_cnv_clade_20261123/score_tools_20261201/units.tsv       (10_score_arms.py, job 1187749)
+# Text below: lineage_validation/rna_cnv_clade_20261123/REPORT.md.
+CRISPR = {
+    "title": "CRISPR lineage | Same-clade overlap on the retained cells (RNA and RNA + CNV)",
+    "title_read": "CRISPR lineage | Same-clade overlap: reading",
+    "title_key": "CRISPR lineage | How to read the clade-flow figures (RNA ConfidenceOT-UOT, one per unit)",
+    "setup": ("Fits: v3 grid, l5best (ranknm256-midrank, scale, cos, PCA 50), M4-E gate, frozen calibration v3, acceptance 0.99. "
+              "KP-Tracer (Yang 2022): source = primary tumour, target = one metastasis (pair) or all metastases of the family (pooled); "
+              "clades = UPGMA on the CRISPR edit distance within a tumour family, cut 0.5, clusters < 20 cells pooled as minor. "
+              "Quinn 2021: source / target = the paired samples, clades = the authors' LineageGroups."),
+    "defs": [
+        ("Same-clade overlap", "on retained source x retained target cells (mass normalised to 1): the mass to targets with a clade that comes from same-clade sources, divided by the mass to targets with a clade. Minor and unassigned cells count as no clade."),
+        ("Clade-labelled mass", "share of the retained mass that goes to targets with a clade (the denominator above)."),
+        ("Values", "mean over a mouse's units (KP pair: one unit per metastasis); Quinn: one unit each."),
+    ],
+    "cnv_arm": "cost c_rna / median + c_cnv / median (beta 1), CNV profile of each tool, PCA 30 (CONICSmat 19-22 chromosome-arm features). No tool and no beta is selected: choosing by the CRISPR result would tune on the test labels.",
+    "read": [
+        "RNA: overlap is high in KP 3724 (pair 0.844, pooled 0.954), Quinn 30k (0.890) and KP 3465 (0.661); it is near 0 in KP 3466 and 3508 (0.03).",
+        "RNA + CNV: every CNV tool moves the overlap in the same direction; the tool changes the size of the effect, not its direction.",
+        "KP 3724 falls with every tool (pair 0.844 -> 0.47-0.52, pooled 0.954 -> 0.76-0.90), 3457 falls slightly (0.301 -> 0.28); the other KP mice move by at most 0.03.",
+        "Quinn 100k rises with every tool (0.546 -> 0.615-0.664); Quinn 10k (0.260-0.356 vs 0.301), 5k (0.185-0.233 vs 0.185) and 30k (0.896-0.932 vs 0.890) depend on the tool.",
+        "CopyKAT and pycopykat run on 30 of the 49 units (19 fail coverage, including every 3457, 3513, 3724 and Quinn unit), so compare them per mouse only.",
+    ],
+    "key": [
+        ("Header", "for each side, the share of the unit's cells that the M4-E gate retains (dark) or rejects (white)."),
+        ("Columns", "retained source cells (left) and retained target cells (right), stacked by CRISPR clade; numbers in brackets are retained cells. KP clades are ordered by the family's clade tree (average linkage on the mean edit distance between clades, not the authors' Cassiopeia tree); Quinn LineageGroups by target cell count."),
+        ("Special groups", "minor = KP clusters < 20 cells, pooled (no clade); unassigned = no clade; Other = named clades < 2% of the unit's cells on both sides, merged for display only (numbers are computed per cell before merging)."),
+        ("Bar fill", "the authors' RNA state of the cells (KP); Quinn has no state annotation, so its bars are grey."),
+        ("Ribbons", "M4-E coupling mass between a source and a target clade on the retained cells, normalised to 1 (clade-level mass, not cell-to-cell matches). Blue: same named clade. Orange: the target has a clade, the source another one or none. Grey: the target has no clade (not scored). Ribbons below 0.2% of the mass are not drawn but stay in the bars."),
+        ("Bottom bar", "of the mass that reaches targets with a clade, the same-clade and different-clade shares; the same-clade share is the table's value."),
+        ("Cell panel", "per clade and side, retained cells (dark) and rejected cells (white), with retained / rejected counts and the rejected share. Clades that are rejected entirely appear here but not in the flow."),
+    ],
+    "coverage": ("Blank: the unit failed the full-coverage rule (some source or target cells have no CNV profile; reported, never filtered). "
+                 "CopyKAT and pycopykat fail 19 of the 49 units; (k/n) = mean over the k units that ran. SCEVAN is not done (Quinn 5k export still running)."),
+}

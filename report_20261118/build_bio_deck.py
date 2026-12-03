@@ -3,7 +3,8 @@
 Per application: one overview slide (main figure + question, findings, validation, limits), one slide per figure row
 (the panel crops side by side, under each panel what it shows and its result, numbers from source_data), and the
 supplementary QC figure. Before the applications (added 2026-12-02): Figure 1 (framework, out/Figure1) and Figure 2
-(Splatter benchmark, figure2_splatter/out/Figure2), overview + panel slides each. Slide text: bio_deck_content.py. Branding (logo, bars) is copied from the 2026-11-18 deck.
+(Splatter benchmark, figure2_splatter/out/Figure2), overview + panel slides each. After the applications (added 2026-12-02): CRISPR lineage tables (RNA arm per mouse, RNA + CNV per tool), numbers
+read from results/rna_cnv_clade_20261123 at build time. Slide text: bio_deck_content.py. Branding (logo, bars) is copied from the 2026-11-18 deck.
 
     python -I build_bio_deck.py --template out/ConfidenceOT_20261118_v4.pptx --out out/ConfidenceOT_bio_applications_20261202.pptx
 """
@@ -299,6 +300,123 @@ def qc_slide(D: Deck, a: dict, d: Path):
                 ("per-cell confidence scores were not saved by the refits (gates only), so they are not shown.", {"size": 13})])])
 
 
+# ---------------------------------------------------------------- CRISPR lineage tables (added 2026-12-02)
+RES = HERE.parent / "results" / "rna_cnv_clade_20261123"
+STRATA = [("KPTracer", "L1", "KP pair"), ("KPTracer", "L23", "KP pooled"), ("Quinn2021", "L23", "Quinn")]
+TOOLS = [("rna", "RNA"), ("infercnvpy", "infercnvpy"), ("infercnv", "inferCNV"), ("pyinfercnv", "pyinfercnv"),
+         ("copykat", "CopyKAT"), ("pycopykat", "pycopykat"), ("conicsmat", "CONICSmat"),
+         ("genomicinstability_noref", "genomicInstability")]
+HEAD = RGBColor(0x5A, 0x60, 0x66); WHITE = RGBColor(0xFF, 0xFF, 0xFF)
+
+
+def table(s, rows, widths, x, y, h, fs=10.5, bold_cols=(0, 1), group_col=0):
+    tb = s.shapes.add_table(len(rows), len(widths), Inches(x), Inches(y), Inches(sum(widths)), Inches(h)).table
+    for j, w in enumerate(widths):
+        tb.columns[j].width = Inches(w)
+    band, prev = 0, None
+    for i, r in enumerate(rows):
+        if i and r[group_col] != prev:
+            band ^= 1; prev = r[group_col]
+        tb.rows[i].height = Inches(h / len(rows))
+        for j, v in enumerate(r):
+            c = tb.cell(i, j); c.text = ""
+            c.margin_left = c.margin_right = Inches(0.05); c.margin_top = c.margin_bottom = Inches(0.01)
+            c.vertical_anchor = MSO_ANCHOR.MIDDLE
+            p = c.text_frame.paragraphs[0]; p.alignment = PP_ALIGN.LEFT if j in bold_cols else PP_ALIGN.CENTER
+            p.font.size = Pt(fs)   # also sizes the end-of-paragraph mark, so empty cells do not grow the row
+            run = p.add_run(); run.text = v
+            f = run.font; f.name = FONT; f.size = Pt(fs); f.bold = (i == 0 or j in bold_cols)
+            f.color.rgb = WHITE if i == 0 else (ORANGE if j == 0 else INK)
+            c.fill.solid(); c.fill.fore_color.rgb = HEAD if i == 0 else (LIGHT if band else WHITE)
+    return tb
+
+
+def crispr_tables():
+    import pandas as pd
+    u = pd.read_csv(RES / "cot_clade_flow_l5best" / "rna" / "units.tsv", sep="\t")
+    t = pd.read_csv(RES / "score_tools_20261201" / "units.tsv", sep="\t")
+    t = t[t.config == "l5best"]
+    rna = t[t.arm == "rna"].set_index("unit").same_clade
+    chk = u.set_index("unit").same_clade.reindex(rna.index)
+    assert (chk - rna).abs().max() < 1e-4, "flow-figure RNA rows disagree with 10_score_arms"
+    order = []
+    for ds, lv, lab in STRATA:
+        g = u[(u.dataset == ds) & (u.level == lv)].groupby("mouse")
+        for m, gg in sorted(g, key=lambda kv: -kv[1].same_clade.mean()):
+            order.append((ds, lv, lab, str(m), gg))
+    return order, t
+
+
+def fmt(v):
+    return "" if v != v else f"{v:.3f}"
+
+
+FLOW = RES / "cot_clade_flow_l5best" / "rna"
+
+
+def unit_title(unit: str) -> str:
+    parts = unit.split("__")
+    if parts[0] == "L1":
+        return f"{parts[2]} -> {parts[3]}"
+    if "Quinn" in parts[1]:
+        return f"{parts[2]} -> {parts[3]}"
+    return f"{parts[2]} -> all metastases of the family"
+
+
+def crispr_figures(D: Deck, order):
+    K = C.CRISPR
+    s = D.slide(K["title_key"])
+    txt(s, 0.6, 0.9, 12.1, 6.3, [sp(0 if i == 0 else 7, [(f"{a}  ", {"bold": True, "color": SRC, "size": 14}), (b, {"size": 14})])
+                                 for i, (a, b) in enumerate(K["key"])])
+    folder = {"KP pair": "KP_pair_", "KP pooled": "KP_pooled_", "Quinn": "Quinn_"}
+    for ds, lv, lab, m, g in order:
+        for _, r in g.sort_values("unit").iterrows():
+            png = FLOW / f"{folder[lab]}{m}" / f"{r.unit}.png"
+            assert png.exists(), png
+            s = D.slide(f"CRISPR lineage | {lab} {m}: {unit_title(r.unit)}", notes=f"{r.unit}  {png}")
+            _, _, pw, _ = D.picture(s, png, (0.25, 0.75, 8.0, 6.3))
+            x = 0.25 + pw + 0.35
+            dc = r.diff_clade_named_source + r.diff_clade_source_without_clade
+            def kv(k, v):
+                return sp(5, [(f"{k}  ", {"bold": True, "color": SRC, "size": 14}), (v, {"size": 14})])
+            body = [P(f"{lab} {m}", bold=True, color=ORANGE, size=16), sp(2, P(unit_title(r.unit), size=13)),
+                    sp(14, P("Same-clade overlap", bold=True, color=ORANGE, size=14)),
+                    kv("This unit", f"{r.same_clade:.3f}")]
+            if len(g) > 1:
+                body.append(kv(f"Mean over the {len(g)} units of this mouse", f"{g.same_clade.mean():.3f}"))
+            body += [sp(16, P(K["defs"][0][1][0].upper() + K["defs"][0][1][1:], size=11.5))]
+            txt(s, x, 0.9, SW - x - 0.3, 6.3, body)
+
+
+def crispr_section(D: Deck):
+    K = C.CRISPR
+    order, t = crispr_tables()
+    ok = t[t.status == "ok"]
+    rows = [("Stratum", "Mouse / sample", "Units") + tuple(n for _, n in TOOLS)]
+    for ds, lv, lab, m, g in order:
+        r = [lab, m, str(len(g))]
+        units = set(g.unit)
+        for a, _ in TOOLS:
+            x = ok[(ok.arm == a) & ok.unit.isin(units)]
+            v = fmt(x.same_clade.mean()) if len(x) else ""
+            if len(x) and len(x) < len(units):
+                v += f" ({len(x)}/{len(units)})"
+            r.append(v)
+        rows.append(tuple(r))
+    notes = K["setup"] + "\n\n" + "\n".join(f"{a}: {b}" for a, b in K["defs"]) + "\n\n" + "\n".join(K["read"]) + "\n\n" + K["coverage"]
+    s = D.slide(K["title"], notes=notes)
+    table(s, rows, [1.0, 1.15, 0.55] + [1.08] * 7 + [1.45], 0.3, 0.78, 5.1, fs=10)
+    txt(s, 0.3, 5.98, 12.75, 1.15,
+        [[("Same-clade overlap  ", {"bold": True, "color": SRC, "size": 10.5}), (K["defs"][0][1], {"size": 10.5}),
+          ("  " + K["defs"][2][1][0].upper() + K["defs"][2][1][1:], {"size": 10.5})],
+         sp(2, [("RNA + CNV  ", {"bold": True, "color": SRC, "size": 10.5}), (K["cnv_arm"], {"size": 10.5})]),
+         sp(2, [("Coverage  ", {"bold": True, "color": ACC, "size": 10.5}), (K["coverage"], {"size": 10.5})])])
+    s = D.slide(K["title_read"], notes=K["setup"])
+    txt(s, 0.7, 1.0, 11.9, 4.6, bullets(K["read"], 16))
+    txt(s, 0.7, 5.7, 11.9, 1.3, [P(K["setup"], size=12)])
+    crispr_figures(D, order)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--template", type=Path, required=True)
@@ -315,6 +433,7 @@ def main():
         for r in rows:
             row_slide(D, app, d, r)
         qc_slide(D, app, d)
+    crispr_section(D)
     closing(D)
     a.out.parent.mkdir(parents=True, exist_ok=True)
     D.prs.save(str(a.out))
