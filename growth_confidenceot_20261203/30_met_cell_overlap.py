@@ -1,21 +1,21 @@
-"""Metastasis-cell clade overlap (user 2026-12-03: "就看clade overlap，现在改成metastasis的cell clade overlap"), read-only on
-finished v3-grid rows; the frozen protocol's correct-group weight (lineage_validation/VALIDATION_PROTOCOL.md §8.1) with
-the CRISPR clade as the group.
+"""Metastasis-cell clade match (user 2026-12-03: "就看clade overlap，现在改成metastasis的cell clade overlap"; definition
+user 2026-12-06: "metastasis retained的细胞，细胞跟原来clade的匹配，匹配的定义应该是transition概率最大的细胞"),
+read-only on finished v3-grid rows.
 
-    python growth_confidenceot_20261203/30_met_cell_overlap.py --arm baseline=ROOT --arm A=ROOT ... \
-        --bundles CRISPR_BUNDLES --clades CELLS_TSV_GZ --out OUT [--units U ...] [--stdout]
+    python growth_confidenceot_20261203/30_met_cell_overlap.py --arm baseline=ROOT --arm A=ROOT ...         --bundles CRISPR_BUNDLES --clades CELLS_TSV_GZ --out OUT [--units U ...] [--stdout]
 
 Units, configurations, clades, cell gates and couplings exactly as 10_score_arms.py (its load / clade_of / CONFIGS are
-imported, not copied): the 49 bundle units, l5best and logcpm_pca, M4-E.
+imported, not copied): the 49 bundle units, l5best and logcpm_pca, M4-E coupling.
 
-Per metastasis (target) cell j with a clade (J; minor / unassigned = no clade, not in J):
-    w_j = sum_{i retained, clade(i) = clade(j)} P_ij / sum_{i retained} P_ij
-the share of j's incoming coupling mass that comes from retained primary (source) cells of its own clade. A source cell
-without a clade counts as another clade (as in 10_). A retained j that receives no mass gets w_j = 0 and is counted.
-    met_cell_overlap      COND = mean of w_j over the retained cells of J (each metastasis cell weighs the same)
-    met_cell_overlap_e2e  E2E  = sum of w_j over the retained cells of J / |J| (a rejected metastasis cell scores 0)
-Reported with |J|, retained |J_R|, zero-mass cells, and the mass-weighted same_clade of 10_ for continuity.
-No chance baseline (user 2026-11-23). Writes OUT/met_cell_overlap.tsv; refuses to overwrite.
+J_R = retained metastasis (target) cells with a clade (minor / unassigned = no clade, not in J_R). For each j in J_R:
+    i*(j) = argmax over retained primary (source) cells i of P_ij   (the largest backward transition probability
+            P_ij / sum_i P_ij; the denominator is constant in i)
+    match_j = 1 if clade(i*(j)) = clade(j), else 0
+    met_cell_match = mean of match_j over J_R
+A primary cell without a clade never matches. A j that receives no mass from retained primaries has no i* and counts
+as 0 (n_met_zero_mass). Ties for the largest P_ij take the first cell (n_met_ties reported). Reported with |J|, |J_R|,
+both sides' retained fractions, and 10_'s mass-weighted same_clade for continuity. No chance baseline (user
+2026-11-23). Writes OUT/met_cell_overlap.tsv; refuses to overwrite.
 """
 
 from __future__ import annotations
@@ -39,7 +39,7 @@ _spec = importlib.util.spec_from_file_location("score_arms_10", REPO / "lineage_
 S10 = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(S10)
 
 
-def met_cell_overlap(g: pd.DataFrame, P: np.ndarray, sid, tid, cs_of: np.ndarray, ct_of: np.ndarray) -> dict:
+def met_cell_match(g: pd.DataFrame, P: np.ndarray, sid, tid, cs_of: np.ndarray, ct_of: np.ndarray) -> dict:
     gs = g[g.side == "source"].drop_duplicates("observation_id").set_index("observation_id")
     gt = g[g.side == "target"].drop_duplicates("observation_id").set_index("observation_id")
     s = gs.retained.reindex(sid).fillna(False).to_numpy(bool); t = gt.retained.reindex(tid).fillna(False).to_numpy(bool)
@@ -51,13 +51,14 @@ def met_cell_overlap(g: pd.DataFrame, P: np.ndarray, sid, tid, cs_of: np.ndarray
     JR = np.flatnonzero(J & t)
     if not len(JR) or not s.any():
         return rec | {"status": "no retained metastasis cell with a clade" if not len(JR) else "no retained source",
-                      "met_cell_overlap_e2e": 0.0}
+                      "met_cell_match": 0.0 if len(JR) else np.nan}
     Ps = P[s][:, JR]; cs = cs_of[s]; ct = ct_of[JR]
-    col = Ps.sum(axis=0)
-    same = np.array([Ps[cs == ct[k], k].sum() for k in range(len(JR))])
-    w = np.divide(same, col, out=np.zeros_like(same), where=col > 0)
-    return rec | {"status": "ok", "n_met_zero_mass": int((col <= 0).sum()),
-                  "met_cell_overlap": float(w.mean()), "met_cell_overlap_e2e": float(w.sum() / J.sum())}
+    col = Ps.max(axis=0)
+    top = Ps.argmax(axis=0)
+    ties = int((((Ps == col[None, :]).sum(axis=0) > 1) & (col > 0)).sum())
+    match = (col > 0) & (cs[top] == ct)
+    return rec | {"status": "ok", "n_met_zero_mass": int((col <= 0).sum()), "n_met_ties": ties,
+                  "met_cell_match": float(match.mean())}
 
 
 def main() -> None:
@@ -94,7 +95,7 @@ def main() -> None:
                 g, P, sid, tid = S10.load(d)
                 cs, ct = S10.clade_of(b, kp_map, sid, "source"), S10.clade_of(b, kp_map, tid, "target")
                 m = S10.same_clade(g, P, sid, tid, cs, ct)
-                rows.append(base | met_cell_overlap(g, P, sid, tid, cs, ct) | {"same_clade_mass": m.get("same_clade", np.nan)})
+                rows.append(base | met_cell_match(g, P, sid, tid, cs, ct) | {"same_clade_mass": m.get("same_clade", np.nan)})
         print(u, flush=True, file=sys.stderr)
     t = pd.DataFrame(rows)
     if a.stdout:
