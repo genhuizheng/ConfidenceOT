@@ -98,8 +98,15 @@ def unit_growth(S, T) -> tuple[pd.DataFrame, dict]:
     depth = np.asarray(X.sum(axis=1)).ravel()
     if np.any(depth <= 0):
         raise SystemExit(f"{int((depth <= 0).sum())} cells with zero counts")
-    up = np.char.upper(genes.astype(str))
-    rec, cols = {}, {}
+    # Gene-set matching is by symbol. Quinn's loaded sides carry Ensembl ids as var_names and the symbol in
+    # var['gene_symbol'] (2026-12-06: every Quinn row had failed with 0 genes matched); KP's var_names are symbols.
+    sym = genes
+    if "gene_symbol" in S.var.columns:
+        sym = np.asarray(S.var["gene_symbol"].astype(str)).astype(str)
+        if not np.array_equal(sym, np.asarray(T.var["gene_symbol"].astype(str)).astype(str)):
+            raise SystemExit("source and target gene symbols differ")
+    up = np.char.upper(sym.astype(str))
+    rec, cols = {"gene_key": "var.gene_symbol" if sym is not genes else "var_names"}, {}
     for name in (PROLIF, APOP):
         want = {g.upper() for g in SETS[name]}
         idx = np.flatnonzero(np.isin(up, list(want)))
