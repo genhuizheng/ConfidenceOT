@@ -2,7 +2,7 @@
 
     python lineage_validation/clade_umap_20261203/02_plot_clade_umap.py --data UMAP_ROOT --out FIGURE_DIR
 
-Per mouse x configuration (l5best, logcpm_pca), six panels on the same coordinates:
+Per mouse x representation (l5best, logcpm_pca; cnv, l5best_cnv, logcpm_pca_cnv when computed), six panels on the same coordinates:
     side        primary vs metastasis
     site        the tumour / tissue sample
     clade       every cell by CRISPR clade (cells without a clade underneath, light)
@@ -107,7 +107,12 @@ def main() -> None:
             colour = np.array([pal.get(c, NOCLADE) for c in t.clade], dtype=object)
             has = (t.clade != "").to_numpy(); prim = (t.side == "primary").to_numpy()
             x, y = t["umap_1"].astype(float).to_numpy(), t["umap_2"].astype(float).to_numpy()
-            head = f"{short(ud.name)}, {cname} (RNA, {run['n_pcs']} PCs of {run['n_hvg']} genes)"
+            if cname == "cnv":
+                head = f"{short(ud.name)}, CNV (infercnvpy, {run['n_pcs']} PCs)"
+            elif cname.endswith("_cnv"):
+                head = f"{short(ud.name)}, {cname.removesuffix('_cnv')} RNA + CNV (equal weight)"
+            else:
+                head = f"{short(ud.name)}, {cname} (RNA, {run['n_pcs']} PCs of {run['n_hvg']} genes)"
             info = {"mouse": ud.name, "config": cname, "metric": run["metric"]}
             rng = np.random.default_rng(0); order = rng.permutation(len(t))
             stem = f"{ud.name}__{cname}"
