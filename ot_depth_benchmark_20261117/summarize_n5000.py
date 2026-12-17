@@ -15,6 +15,7 @@ Writes n5000_tacc_20261130/tables/.
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import numpy as np
@@ -22,8 +23,15 @@ import pandas as pd
 
 HERE = Path(__file__).resolve().parent
 RES = HERE.parent / "results" / "ot_depth_benchmark_20261117"
-R = RES / "n5000_tacc_20261130"
+# results folder: the 2026-11-30 L0-L5 copy, or another (e.g. the L0-L6 folder) via OTDB_N5000_DIR
+R = Path(os.environ.get("OTDB_N5000_DIR", str(RES / "n5000_tacc_20261130")))
 TAB = R / "tables"
+# the benchmark levels, L0 -> L6, each adding one factor (user 2026-12-16; no ablation arms in any readout)
+LV_L0L5 = ["L0_matched", "L1_depth", "L2_depth_dropout", "L3_batch", "L4_batch_perturb", "L5_batch_perturb_imbalance"]
+LV_L6 = [f"L6_cells{f}_{s}" for s in ("source", "target") for f in ("0p75", "0p5", "0p25")]
+LV_ALL = LV_L0L5 + LV_L6
+LV_LABEL = dict(zip(LV_L0L5, ["L0", "L1", "L2", "L3", "L4", "L5"])) | {
+    v: f"L6 {v.split('_')[2][0].upper()}{v.split('_')[1][5:].replace('p', '.')}" for v in LV_L6}
 THIN = ("Group1", "Group2")
 S1_METRICS = ["correct_mass", "correct_mass_indep", "wrong_simdepth_mass", "depth_corr_count", "depth_corr_count_within",
               "depth_corr_feature", "depth_gap_ratio", "transported_share_unmatched_source", "transported_share_unmatched_target",

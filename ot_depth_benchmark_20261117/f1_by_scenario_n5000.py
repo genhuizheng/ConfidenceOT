@@ -37,9 +37,8 @@ R = sm.R; TAB = sm.TAB
 NAME = {"emd": "Exact BOT", "sinkhorn": "BOT (entropic)", "uot": "UOT (entropic)", "confidenceot_bot": "ConfidenceOT-BOT",
         "confidenceot": "ConfidenceOT-UOT"}
 GATED = ("confidenceot", "confidenceot_bot")
-LV = ["L0_matched", "L1_depth", "L2_depth_dropout", "L3_batch", "L4_batch_perturb", "L5_batch_perturb_imbalance"]
-LVS = {"L0_matched": "L0", "L1_depth": "L1", "L2_depth_dropout": "L2", "L3_batch": "L3", "L4_batch_perturb": "L4",
-       "L5_batch_perturb_imbalance": "L5"}
+LV = sm.LV_ALL      # L0-L6 (L6 rows exist only in the L0-L6 results folder)
+LVS = sm.LV_LABEL
 CASE = {"all_shared": "All shared", "population_lost": "Source unmatched", "population_emerged": "Target unmatched",
         "populations_disjoint": "Both sides unmatched"}
 
@@ -121,7 +120,7 @@ def main():
 
     # per-fit "comparable cases" summary: mean over every F1-defined readout (source / target unmatched, both disjoint
     # sides), L1-L5; plus the protocol's own primary (Case 2 F1, both directions)
-    f15 = f[f.level != "L0_matched"]
+    f15 = f[f.level.isin(sm.LV_L0L5[1:])]   # L1-L5, as named
     vals = []
     for (cost, meth), d in f15.groupby(["cost", "method"]):
         c2 = pd.concat([d[d.case == "population_lost"].f1_source, d[d.case == "population_emerged"].f1_target])

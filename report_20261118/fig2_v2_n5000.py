@@ -14,6 +14,8 @@ daa6760, 18e6cfe):
 """
 from __future__ import annotations
 
+import os
+
 import sys
 from pathlib import Path
 
@@ -187,6 +189,10 @@ def panel_a(sh):
             ("L2", ["+ dropout (both sides)"], 0.87), ("L3", ["+ batch effect"], 0.695),
             ("L4", ["+ Group 1 perturbed on the", "target (10% of genes)"], 0.50),
             ("L5", ["+ target proportions", "40 / 25 / 15 / 12 / 8%"], 0.255)]
+    l6 = os.environ.get("FIG2_LEVELS") == "L0L6"   # L6 = L5 + one side keeps 0.75 / 0.5 / 0.25 of its cells (2026-12-16)
+    if l6:
+        rows = [(l, t, yy) for (l, t, _), yy in zip(rows, (1.25, 1.10, 0.95, 0.80, 0.63, 0.43))] + \
+               [("L6", ["+ source or target keeps", "75 / 50 / 25% of its cells"], 0.215)]
     s = 0.062
     for l, txt, y in rows:
         g.label(ax, xl, y, l, ha="left", size=fs.FS_ANNOT)
@@ -205,6 +211,12 @@ def panel_a(sh):
             g.cell(ax, xi - 0.045, y, 0.026, fs.POP[0], nucleus=False)
             g.arrow(ax, xi - 0.012, y, xi + 0.022, y, color=fs.POP[0], lw=0.6, ms=4)
             g.cell(ax, xi + 0.055, y, 0.026, fs.POP[0], nucleus=False)
+        elif l == "L6":   # one side with fewer cells: dots, source full, target a quarter (one of the six L6 levels)
+            for k in range(4):
+                for r_ in range(2):
+                    ax.scatter(xi - 0.075 + 0.022 * k, y + 0.03 - 0.06 * r_, s=2.4, color=fs.SRC, lw=0)
+            ax.scatter(xi + 0.06, y + 0.0, s=2.4, color=fs.TGT, lw=0)
+            ax.scatter(xi + 0.04, y + 0.0, s=2.4, color=fs.TGT, lw=0)
         else:   # proportions to scale: source 0.2 each (top), target 0.40 / 0.25 / 0.15 / 0.12 / 0.08 (bottom)
             for row_y, props, col in ((y + 0.045, [0.2] * 5, fs.SRC), (y - 0.045, [0.40, 0.25, 0.15, 0.12, 0.08], fs.TGT)):
                 ax.plot([xi - 0.118, xi - 0.118], [row_y - 0.026, row_y + 0.026], color=col, lw=1.4, solid_capstyle="butt")
@@ -214,7 +226,8 @@ def panel_a(sh):
         lead = fs.FS_ANNOT * 1.32 / 72
         for j, line in enumerate(txt):
             g.label(ax, xt, y + (len(txt) - 1) * lead / 2 - j * lead, line, ha="left")
-    g.label(ax, 3.00, 0.065, "5,000 cells per side, 3 simulations per level", ha="right", color=fs.INK)
+    g.label(ax, 3.00, 0.065, "5,000 cells/side to L5; 3 simulations/level" if l6 else
+            "5,000 cells per side, 3 simulations per level", ha="right", color=fs.INK)
 
 
 def panel_b(sh, b, ref):

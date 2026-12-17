@@ -20,7 +20,7 @@ B. Population-ground-truth rejection F1 (f1_by_scenario_n5000.py; PLAN definitio
    decision have it (the two ConfidenceOT versions). Methods without one are "no rejection output", not F1 = 0.
 Flags (secondary): moscot's own converged flag; numerical failure (NaN / Inf from the author's solver, row missing);
 population-level marginal deviation of balanced couplings (max |group row or column mass - group share| / share, from the
-saved group x group transitions; per-cell marginals were not stored); solver substitution (none occurred).
+saved group x group transitions; per-cell marginals were not stored); CINEMA-OT fallback rows and those at its cap.
 Writes n5000_tacc_20261130/tables/COMPARE_ALL.md and COMPARE_ALL_long.tsv.
 """
 
@@ -38,8 +38,8 @@ import summarize_n5000 as sm  # noqa: E402
 import f1_by_scenario_n5000 as fs  # noqa: E402
 
 R, TAB = sm.R, sm.TAB
-LV = ["L0_matched", "L1_depth", "L2_depth_dropout", "L3_batch", "L4_batch_perturb", "L5_batch_perturb_imbalance"]
-LVS = dict(zip(LV, ["L0", "L1", "L2", "L3", "L4", "L5"]))
+LV = sm.LV_ALL      # L0-L6 (L6 and the external L0 rows exist only in the L0-L6 results folder)
+LVS = sm.LV_LABEL
 SCEN = {"all_shared": "All shared", "population_lost": "Source unmatched", "population_emerged": "Target unmatched",
         "populations_disjoint": "Both sides unmatched"}
 EXTCASE = {"Case1_all_shared": "all_shared", "Case2_source_unmatched": "population_lost",
@@ -92,6 +92,14 @@ def external(us: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     e["wrong_mass"] = np.where(e.method == "wot", 1 - e.correct_mass, (1 - e.correct_mass) * e.transported_mass)
     e.loc[e.method == "cinemaotw", ["correct_share", "mass", "wrong_mass"]] = np.nan   # weights, no coupling stored
     e["flag"] = np.where(e.converged.astype(str) == "False", "not converged (moscot flag)", "")
+    if "substitution_cap_reached" in e:   # CINEMA-OT fallback at its iteration cap: a result, flagged (user 2026-12-17)
+        cap = e.substitution_cap_reached.astype(str) == "True"
+        e.loc[cap, "flag"] = [(f + "; " if f else "") + "fallback solver at its iteration cap" for f in e.loc[cap, "flag"]]
+    # a balanced plan must carry the uniform total 1; a plan far from it did not meet its marginals (e.g. the CINEMA-OT
+    # fallback stopped at its cap with mass ~1e-7, or the package's own plan summing to ~3e3): kept, flagged
+    off = e.method.isin(BALANCED_EXT) & ((e.transported_mass - 1).abs() > 1e-3)
+    e.loc[off, "flag"] = [(f + "; " if f else "") + f"transported mass {mm:.3g} (marginals not met)"
+                          for f, mm in zip(e.loc[off, "flag"], e.loc[off, "transported_mass"])]
     # population-level marginal check for balanced couplings, against the group shares of the same unit
     t = pd.read_csv(R / "TRANSITIONS_n5000.tsv", sep="\t", low_memory=False)
     ind = t[(t.stage == "s1") & (t.solver == "independent") & (t.cost == "C1")]
@@ -117,16 +125,19 @@ def external(us: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
         c_ = cap.get((r.level, r.case, r.replicate))
         if c_ is not None and pd.notna(r.correct_share) and r.correct_share > c_ + 1e-3:
             e.loc[i, "flag"] = (e.loc[i, "flag"] + "; " if e.loc[i, "flag"] else "") +                 f"correct share above the balanced ceiling {c_:.3f} (marginals not met)"
-    # rows that never produced output: CINEMA-OT tutorial disjoint units where the package solver returned NaN
+    # rows that never produced output (a level the method was run on, unit without a result): listed, never dropped
     have = set(zip(e.method, e.level, e.case, e.replicate))
+    ran = set(zip(e.method, e.level))
     miss = []
-    for lv in LV[1:]:
-        for rep in (1, 2, 3):
-            for case in SCEN:
-                if ("cinemaot_tutorial", lv, case, rep) not in have:
-                    miss.append({"level": lv, "case": case, "replicate": rep, "method": "cinemaot_tutorial", "correct_share": np.nan,
-                                 "mass": np.nan, "wrong_mass": np.nan,
-                                 "flag": "numerical failure: package Sinkhorn-Knopp returned NaN (fallback did not finish)"})
+    for meth in EXTERNAL:
+        for lv in LV:
+            if (meth, lv) not in ran:
+                continue
+            for rep in (1, 2, 3):
+                for case in SCEN:
+                    if (meth, lv, case, rep) not in have:
+                        miss.append({"level": lv, "case": case, "replicate": rep, "method": meth, "correct_share": np.nan,
+                                     "mass": np.nan, "wrong_mass": np.nan, "flag": "numerical failure: no result (did not finish)"})
     e = pd.concat([e, pd.DataFrame(miss)], ignore_index=True)
     e["method"] = e.method.map(EXTERNAL)
     return e[["level", "case", "replicate", "method", "correct_share", "mass", "wrong_mass", "flag"]], dev
@@ -200,7 +211,7 @@ def main():
                 e = d[d.method == meth]
                 L.append(f"| {meth} | {lab} | " + " | ".join(ms(e[e.level == v][c]) for v in LV) + " |")
         L.append("| Exact BOT, BOT, UOT, WOT, moscot (3), CINEMA-OT (2) | — | " + " | ".join(["no rejection output"] * len(LV)) + " |")
-        L.append("| CINEMA-OTW | — | not run | " + " | ".join(["n/a (per-cell weights not stored)"] * 5) + " |")
+        L.append("| CINEMA-OTW | — | " + " | ".join(["n/a (per-cell weights not stored)"] * len(LV)) + " |")
         L.append("")
         for v in LV:
             for c, lab in cols:
@@ -230,7 +241,12 @@ def main():
         dd = dev.groupby("method").marginal_dev.agg(["median", "max"])
         for mth, r in dd.iterrows():
             L.append(f"- {EXTERNAL[mth]}: population-level marginal deviation median {r['median']:.2e}, max {r['max']:.2e}")
-    L.append("- No external row contains NaN / Inf in its coupling metrics; no solver substitution occurred in any finished row.")
+    ex = pd.read_csv(R / "METRICS_ext.tsv", sep="\t", low_memory=False)
+    ex = ex[ex.solver.isna() | (ex.solver == ex.method)]
+    sub = ex.solver_substitution.astype(str) == "True"
+    L.append(f"- CINEMA-OT rows whose package Sinkhorn returned NaN and were fitted by the declared fallback: {int(sub.sum())} "
+             f"({', '.join(f'{k} {v}' for k, v in ex[sub].method.value_counts().items()) or 'none'}); at the fallback's "
+             f"iteration cap: {int((ex.get('substitution_cap_reached', pd.Series(dtype=str)).astype(str) == 'True').sum())}.")
     (TAB / "COMPARE_ALL.md").write_text("\n".join(L) + "\n", encoding="utf-8")
     print("\n".join(L[-12:]))
 

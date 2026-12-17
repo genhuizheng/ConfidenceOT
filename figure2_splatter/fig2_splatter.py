@@ -14,6 +14,7 @@ Writes figure2_splatter/out/Figure2 (figure, panel crops, panels json) and figur
 """
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -28,13 +29,17 @@ import fig2_v2_n5000 as v2  # noqa: E402
 from matplotlib.lines import Line2D  # noqa: E402
 from matplotlib.patches import Patch, Rectangle  # noqa: E402
 
-R = ROOT / "results/ot_depth_benchmark_20261117/n5000_tacc_20261130"
+# results folder (OTDB_N5000_DIR, as summarize_n5000.py) and output folder (FIG2_OUT); defaults: the L0-L5 version
+R = Path(os.environ.get("OTDB_N5000_DIR", str(ROOT / "results/ot_depth_benchmark_20261117/n5000_tacc_20261130")))
 T = R / "tables"
 DATA = HERE / "data"
-OUT = HERE / "out"
+OUT = Path(os.environ.get("FIG2_OUT", str(HERE / "out")))
 SRC_DATA = OUT / "source_data"
 LV = ["L0_matched", "L1_depth", "L2_depth_dropout", "L3_batch", "L4_batch_perturb", "L5_batch_perturb_imbalance"]
-LVS = ["L0", "L1", "L2", "L3", "L4", "L5"]
+if os.environ.get("FIG2_LEVELS") == "L0L6":   # L6 = L5 + one side keeps 0.75 / 0.5 / 0.25 of its cells (user 2026-12-16)
+    LV = LV + [f"L6_cells{f}_{s}" for s in ("source", "target") for f in ("0p75", "0p5", "0p25")]
+LVS = [v.split("_")[0] if not v.startswith("L6") else f"L6\n{v.split('_')[2][0].upper()} {v.split('_')[1][5:].replace('p', '.')}"
+       for v in LV]
 UOTV, BOTV = "ConfidenceOT-UOT", "ConfidenceOT-BOT"
 INTERNAL = ["Exact BOT", "BOT (entropic)", "UOT (entropic)", BOTV, UOTV]
 EXTERNAL = ["WOT", "moscot balanced", "moscot temporal", "moscot unbalanced", "CINEMA-OT tutorial", "CINEMA-OT default"]
@@ -78,12 +83,12 @@ def load():
                 if d.empty:
                     bars.append({"case": case, "method": m, "level": lv, "status": "not run", "n": 0}); continue
                 mu, sd = mstd(d.correct_share)
-                ceil = int(d.flag.str.contains("above the balanced ceiling").sum())
+                ceil = int(d.flag.str.contains("marginals not met").sum())   # above the ceiling, or mass far from 1
                 nconv = int(d.flag.str.contains("not converged").sum())
                 fail = int(d.flag.str.startswith("numerical failure").sum())
                 bars.append({"case": case, "method": m, "level": lv, "status": "ok", "n": int(d.correct_share.notna().sum()),
                              "correct_share_mean": mu, "correct_share_sd": sd, "transported_mass_mean": d["mass"].mean(),
-                             "rows_above_balanced_ceiling": ceil, "rows_not_converged": nconv, "rows_numerical_failure": fail})
+                             "rows_marginals_not_met": ceil, "rows_not_converged": nconv, "rows_numerical_failure": fail})
     bars = pd.DataFrame(bars)
     bars.to_csv(SRC_DATA / "b_c_d_correct_group_share.tsv", sep="\t", index=False)
     dis = []   # Case 3: no correct group exists, so all matched mass is wrong (wrong_mass = matched mass)
@@ -97,7 +102,8 @@ def load():
             # never reached its tolerance before the job time limit (RESULTS_SPLATTER_N5000.md); "did not finish"
             dis.append({"method": m, "level": lv, "status": "ok" if d.wrong_mass.notna().any() else "did not finish",
                         "n": int(d.wrong_mass.notna().sum()), "fits": len(d), "wrong_mass_mean": mu, "wrong_mass_sd": sd,
-                        "rows_did_not_finish": int(d.flag.str.startswith("numerical failure").sum())})
+                        "rows_did_not_finish": int(d.flag.str.startswith("numerical failure").sum()),
+                        "rows_marginals_not_met": int(d.flag.str.contains("marginals not met").sum())})
     dis = pd.DataFrame(dis)
     dis.to_csv(SRC_DATA / "e_disjoint_matched_mass.tsv", sep="\t", index=False)
 
@@ -109,7 +115,7 @@ def load():
     cur.to_csv(SRC_DATA / "e_cell_curves_n5000.tsv", sep="\t", index=False)
     gate.to_csv(SRC_DATA / "e_cell_gate_n5000.tsv", sep="\t", index=False)
     m = pd.read_csv(R / "METRICS_n5000.tsv", sep="\t", low_memory=False)
-    gf = m[(m.stage == "s1") & (m.cost == "C1") & m.solver.isin(["emd", "sinkhorn", "uot"]) & m.level.isin(LV[1:])
+    gf = m[(m.stage == "s1") & (m.cost == "C1") & m.solver.isin(["emd", "sinkhorn", "uot"]) & m.level.isin(LV[1:6])   # L1-L5: the levels of the f curves
            & m.case.isin(["population_lost", "population_emerged"])]
     gf = gf.assign(method=gf.solver.map({"emd": "Exact BOT", "sinkhorn": "BOT (entropic)", "uot": "UOT (entropic)"}))
     gfr = gf.groupby(["case", "method"]).correct_mass.agg(["mean", "std", "count"]).reset_index()
@@ -144,7 +150,8 @@ def method_key(sh):
         bar_swatch(ax, 2.04, y, mth)
         ax.text(2.29, y, mth, fontsize=fs.FS_LEGEND - 0.3, va="center", color=fs.INK)
     ax.add_patch(Rectangle((0.02, 0.02), 0.18, 0.1, fc=COL["moscot balanced"], ec=fs.INK, lw=0.4, hatch="xxxx"))
-    ax.text(0.27, 0.07, "fits above the balanced ceiling (marginals not met)", fontsize=fs.FS_LEGEND - 0.3, va="center", color=fs.INK)
+    ax.text(0.27, 0.07, "marginals not met (above the balanced ceiling, or plan mass far from 1)", fontsize=fs.FS_LEGEND - 0.3,
+            va="center", color=fs.INK)
     ax.plot([0.02, 0.20], [0.25, 0.25], **fs.REF_KW)
     ax.text(0.27, 0.25, "independent coupling (0.2)", fontsize=fs.FS_LEGEND - 0.3, va="center", color=fs.INK)
 
@@ -171,17 +178,18 @@ def bars_panel(sh, bars, case, letter, y0, title):
             if r.status != "ok" or pd.isna(r.correct_share_mean):
                 continue
             c = COL[mth]
-            hatch = "//////" if mth == BOTV else ("xxxx" if r.rows_above_balanced_ceiling > 0 else None)
+            hatch = "//////" if mth == BOTV else ("xxxx" if r.rows_marginals_not_met > 0 else None)
             fc = "white" if mth == BOTV else c
             ec = c if mth == BOTV else (fs.INK if hatch else c)
             ax.bar(x, r.correct_share_mean, w * 0.92, color=fc, edgecolor=ec, lw=0.4 if hatch and mth != BOTV else 0.6,
                    hatch=hatch, zorder=2)
             if pd.notna(r.correct_share_sd) and r.correct_share_sd > 0:
                 ax.errorbar(x, r.correct_share_mean, yerr=r.correct_share_sd, color=fs.INK, lw=0.45, capsize=0.8, zorder=3)
-        if lv == "L0_matched":   # external methods were run on L1-L5 only
-            xs = 0 + (np.arange(len(INTERNAL), nm) - (nm - 1) / 2) * w
+        if all(d.loc[(lv, m_)].status == "not run" for m_ in EXTERNAL):   # external methods not run at this level
+            xs = i + (np.arange(len(INTERNAL), nm) - (nm - 1) / 2) * w
             ax.text(xs.mean(), 0.06, "not run", ha="center", va="bottom", fontsize=fs.FS_ANNOT - 0.4, color=fs.INK, rotation=90)
-    ax.set_xticks(range(len(LV))); ax.set_xticklabels(LVS); ax.set_xlim(-0.5, len(LV) - 0.5)
+    ax.set_xticks(range(len(LV))); ax.set_xticklabels(LVS, fontsize=fs.FS_TICK - (0.8 if len(LV) > 6 else 0))
+    ax.set_xlim(-0.5, len(LV) - 0.5)
     ax.set_ylim(0, 1.05); ax.set_yticks([0, 0.25, 0.5, 0.75, 1.0])
     ax.set_ylabel("Correct-group share", labelpad=2)
     ax.axhline(0.2, **fs.REF_KW, zorder=1)
@@ -207,18 +215,36 @@ def disjoint_panel(sh, dis, letter, y0, title):
             if r.status != "ok":
                 continue
             c = COL[mth]
-            fc, ec, hatch = ("white", c, "//////") if mth == BOTV else (c, c, None)
-            ax.bar(x, r.wrong_mass_mean, w * 0.92, color=fc, edgecolor=ec, lw=0.6, hatch=hatch, zorder=2)
-            if pd.notna(r.wrong_mass_sd) and r.wrong_mass_sd > 0:
+            bad = r.get("rows_marginals_not_met", 0) > 0
+            fc, ec, hatch = ("white", c, "//////") if mth == BOTV else ((c, fs.INK, "xxxx") if bad else (c, c, None))
+            top = min(r.wrong_mass_mean, 1.05)
+            ax.bar(x, top, w * 0.92, color=fc, edgecolor=ec, lw=0.4 if bad else 0.6, hatch=hatch, zorder=2)
+            if r.wrong_mass_mean > 1.05:   # a plan far above the uniform total: clipped at the axis, value written
+                ax.text(x, 0.5, f"mean {r.wrong_mass_mean:.0f}", ha="center", va="center", fontsize=fs.FS_ANNOT - 0.4,
+                        color=fs.INK, rotation=90, bbox=dict(fc="white", ec="none", pad=0.4), zorder=4)
+            elif pd.notna(r.wrong_mass_sd) and r.wrong_mass_sd > 0:
                 ax.errorbar(x, r.wrong_mass_mean, yerr=r.wrong_mass_sd, color=fs.INK, lw=0.45, capsize=0.8, zorder=3)
+            if r.wrong_mass_mean < 0.005 and mth in INTERNAL and mth != UOTV:   # ConfidenceOT pair: one label for both
+                rr = d.loc[(lv, UOTV)]
+                both = max(r.wrong_mass_mean, rr.wrong_mass_mean) if rr.status == "ok" else r.wrong_mass_mean
+                if both < 0.005:
+                    lab = "0" if both == 0 else ("<0.001" if both < 0.001 else f"{both:.3f}")
+                    ax.text(x + w / 2, 0.02, lab, ha="center", va="bottom", fontsize=fs.FS_ANNOT - 0.4, color=fs.INK,
+                            rotation=0 if lab == "0" else 90)
+                    continue
+            if mth == UOTV and r.wrong_mass_mean < 0.005 and d.loc[(lv, BOTV)].status == "ok" and d.loc[(lv, BOTV)].wrong_mass_mean < 0.005:
+                continue
             if r.wrong_mass_mean < 0.005:   # a near-zero bar is invisible: write the value (exact 0 vs below 0.001)
                 lab = "0" if r.wrong_mass_mean == 0 else ("<0.001" if r.wrong_mass_mean < 0.001 else f"{r.wrong_mass_mean:.3f}")
+                if bad:   # an empty plan (marginals not met), not a rejection
+                    lab = "plan mass ≈ 0"
                 ax.text(x, 0.02, lab, ha="center", va="bottom", fontsize=fs.FS_ANNOT - 0.4, color=fs.INK,
                         rotation=0 if lab == "0" else 90)
-        if lv == "L0_matched":   # external methods were run on L1-L5 only
-            xs = 0 + (np.arange(len(INTERNAL), nm) - (nm - 1) / 2) * w
+        if all(d.loc[(lv, m_)].status == "not run" for m_ in EXTERNAL):   # external methods not run at this level
+            xs = i + (np.arange(len(INTERNAL), nm) - (nm - 1) / 2) * w
             ax.text(xs.mean(), 0.06, "not run", ha="center", va="bottom", fontsize=fs.FS_ANNOT - 0.4, color=fs.INK, rotation=90)
-    ax.set_xticks(range(len(LV))); ax.set_xticklabels(LVS); ax.set_xlim(-0.5, len(LV) - 0.5)
+    ax.set_xticks(range(len(LV))); ax.set_xticklabels(LVS, fontsize=fs.FS_TICK - (0.8 if len(LV) > 6 else 0))
+    ax.set_xlim(-0.5, len(LV) - 0.5)
     ax.set_ylim(0, 1.05); ax.set_yticks([0, 0.25, 0.5, 0.75, 1.0])
     ax.set_ylabel("Matched mass", labelpad=2)
     for i in range(1, len(LV)):
@@ -300,10 +326,18 @@ def panel_f(sh, f1, g):
             for dd, col, c in series:
                 q = dd.groupby("level")[col].agg(["mean", "std"]).reindex(LV)
                 v2.vline(ax, x, q, c, v, lw=0.9)
-        ax.set_xticks(x); ax.set_xticklabels(LVS, fontsize=fs.FS_TICK - 0.8)
+        ax.set_xticks(x)
+        if len(LV) > 6:   # 12 levels in a 0.92 in axis: L0 and L5 named, the L6 block (S .75/.5/.25, T .75/.5/.25) marked once
+            ax.set_xticklabels(["L0", "", "", "", "", "L5"] + [""] * (len(LV) - 6), fontsize=fs.FS_TICK - 0.8)
+            ax.axvspan(5.5, len(LV) - 0.5, color=fs.GUIDE, alpha=0.35, lw=0, zorder=0)
+            ax.text((5.5 + len(LV) - 0.5) / 2, -0.02, "L6", transform=ax.get_xaxis_transform(), ha="center", va="top",
+                    fontsize=fs.FS_TICK - 0.8, color=fs.INK)
+        else:
+            ax.set_xticklabels(LVS, fontsize=fs.FS_TICK - 0.8)
         ax.tick_params(axis="y", labelsize=fs.FS_TICK - 0.8)
-        ax.set_ylim(0, 0.4 if kind == "frr" else 1.05)
-        ax.set_yticks([0, 0.2, 0.4] if kind == "frr" else [0, 0.5, 1.0])
+        small = kind == "frr" and len(LV) == 6   # L6 false rejection reaches 0.95: full scale with L6
+        ax.set_ylim(0, 0.4 if small else 1.05)
+        ax.set_yticks([0, 0.2, 0.4] if small else [0, 0.5, 1.0])
         ax.set_title(title, pad=2, fontsize=fs.FS_ANNOT - 0.1)
     h = [Line2D([], [], color=fs.SRC, lw=1.0, label="source side"), Line2D([], [], color=fs.TGT, lw=1.0, label="target side"),
          Line2D([], [], color=fs.INK, lw=1.0, marker="D", ms=2.6, label=UOTV),
