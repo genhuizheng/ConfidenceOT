@@ -184,8 +184,20 @@ def run_cinemaot(A, n, arm):
         m = len(c) - n
         # epsilon-scaling (log-stabilised, annealed epsilon): the same objective, tractable at the tiny regularisation
         a_, b_ = np.full(n, 1 / n), np.full(m, 1 / m)
-        P = pot.sinkhorn(a_, b_, d2, smooth * cf.shape[1], method="sinkhorn_epsilon_scaling", numItermax=100000, stopThr=1e-7)
+        # iteration cap = POT's own default for epsilon scaling (100 outer x 100 inner, POT 0.9.5); the earlier 100,000
+        # outer iterations needed 2.6-5.6 days per unit when the error plateaus (user 2026-12-17: reaching the cap is a
+        # result). Reaching the cap is recorded, never a failure; only a non-finite P fails.
+        cap = 100
+        P, lg = pot.sinkhorn(a_, b_, d2, smooth * cf.shape[1], method="sinkhorn_epsilon_scaling", numItermax=cap,
+                             stopThr=1e-7, log=True, warn=False)
         P = np.asarray(P, np.float64)
+        # POT's own stopping quantity (squared marginal norms), computed on the returned plan; POT logs it every 10th step
+        err = float(np.linalg.norm(P.sum(0) - b_) ** 2 + np.linalg.norm(P.sum(1) - a_) ** 2)
+        niter = int(lg.get("niter", -1))
+        extra["substitution_numItermax"] = cap
+        extra["substitution_niter"] = niter
+        extra["substitution_err"] = err
+        extra["substitution_cap_reached"] = bool(niter >= cap - 1 and not err <= 1e-7)
         extra["solver_substitution"] = True
         extra["substitution_marginal_error"] = float(max(np.abs(P.sum(1) - a_).max() / a_[0], np.abs(P.sum(0) - b_).max() / b_[0]))
     return P, extra
