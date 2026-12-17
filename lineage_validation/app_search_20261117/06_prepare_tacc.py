@@ -68,7 +68,9 @@ def is_integer(X) -> bool:
 
 
 class Writer:
-    def __init__(self, out: Path, dataset: str):
+    def __init__(self, out: Path, dataset: str, cap: int = CAP, zebrafish_units: str = "production"):
+        self.cap = cap  # cells per side; 0 = every cell of the side (no cap, so no priority order either)
+        self.zebrafish_units = zebrafish_units
         self.root = (out / dataset).resolve()  # manifest paths must be absolute for the worker
         (self.root / "inputs").mkdir(parents=True, exist_ok=True); (self.root / "prep").mkdir(exist_ok=True)
         self.dataset, self.man, self.units = dataset, [], []
@@ -89,10 +91,12 @@ class Writer:
             idx = np.asarray(idx)
             pri = idx[priority[idx]] if priority is not None else idx[:0]
             rest = np.setdiff1d(idx, pri)
-            if len(pri) >= CAP:
-                keep = np.sort(rng.choice(pri, CAP, replace=False))
+            if self.cap == 0:
+                keep = np.sort(idx).astype(int)
+            elif len(pri) >= self.cap:
+                keep = np.sort(rng.choice(pri, self.cap, replace=False))
             else:
-                keep = np.sort(np.r_[pri, rng.choice(rest, min(CAP - len(pri), len(rest)), replace=False)]).astype(int)
+                keep = np.sort(np.r_[pri, rng.choice(rest, min(self.cap - len(pri), len(rest)), replace=False)]).astype(int)
             B = A[keep].copy()
             B.obs = pd.DataFrame({"sample_id": f"{u}__{side}", "malignant": "malignant",
                                   **{c: (A.obs[c].to_numpy() if pd.api.types.is_numeric_dtype(A.obs[c]) else A.obs[c].astype(str).to_numpy())[keep]
@@ -482,17 +486,32 @@ def zebrafish(d: Path, W: Writer):
         return np.flatnonzero(((o.time == time) & (o.morphine == morph) & (o.inhib == inhib)).to_numpy())
     pri = o.tree_leaf.to_numpy(bool)
     cols = ["Cell", "orig.ident", "time", "morphine", "inhib", "AV", "Cell_type", "tree_leaf"]
-    units = [("Zebrafish_untreated_Ctrl_to_3dpi", ("Ctrl", "Ctrl", "NULL"), ("3dpi", "Ctrl", "NULL")),
-             ("Zebrafish_untreated_3dpi_to_7dpi", ("3dpi", "Ctrl", "NULL"), ("7dpi", "Ctrl", "NULL")),
-             ("Zebrafish_untreated_7dpi_to_30dpi", ("7dpi", "Ctrl", "NULL"), ("30dpi", "Ctrl", "NULL")),
-             ("Zebrafish_morphine_Ctrl_to_3dpi", ("Ctrl", "Ctrl", "NULL"), ("3dpi", "Morph", "NULL")),
-             ("Zebrafish_morphine_3dpi_to_7dpi", ("3dpi", "Morph", "NULL"), ("7dpi", "Morph", "NULL")),
-             ("Zebrafish_morphine_7dpi_to_30dpi", ("7dpi", "Morph", "NULL"), ("30dpi", "Morph", "NULL")),
-             ("Zebrafish_morphine_to_IWR1_3dpi", ("3dpi", "Morph", "NULL"), ("3dpi", "Morph", "IWR1")),
-             ("Zebrafish_morphine_to_IWR1_7dpi", ("7dpi", "Morph", "NULL"), ("7dpi", "Morph", "IWR1")),
-             ("Zebrafish_untreated_to_morphine_3dpi", ("3dpi", "Ctrl", "NULL"), ("3dpi", "Morph", "NULL"))]
-    for u, s, t in units:
+    for u, s, t in ZF_UNITS[W.zebrafish_units]:
         W.unit(u, "heart", A, cells(*s), cells(*t), cols, priority=pri)
+
+
+# production: the 9 units of 2026-11-27. treatment (user 2026-12-16): three treatments (untreated cryoinjury, morphine,
+# morphine + IWR-1), each fitted on its own time steps only; no unit pairs two treatments. Each treatment starts from
+# the one uninjured control (it has no morphine or IWR-1 version); IWR-1 has no 30 dpi group.
+ZF_UNITS = {
+    "production": [("Zebrafish_untreated_Ctrl_to_3dpi", ("Ctrl", "Ctrl", "NULL"), ("3dpi", "Ctrl", "NULL")),
+                   ("Zebrafish_untreated_3dpi_to_7dpi", ("3dpi", "Ctrl", "NULL"), ("7dpi", "Ctrl", "NULL")),
+                   ("Zebrafish_untreated_7dpi_to_30dpi", ("7dpi", "Ctrl", "NULL"), ("30dpi", "Ctrl", "NULL")),
+                   ("Zebrafish_morphine_Ctrl_to_3dpi", ("Ctrl", "Ctrl", "NULL"), ("3dpi", "Morph", "NULL")),
+                   ("Zebrafish_morphine_3dpi_to_7dpi", ("3dpi", "Morph", "NULL"), ("7dpi", "Morph", "NULL")),
+                   ("Zebrafish_morphine_7dpi_to_30dpi", ("7dpi", "Morph", "NULL"), ("30dpi", "Morph", "NULL")),
+                   ("Zebrafish_morphine_to_IWR1_3dpi", ("3dpi", "Morph", "NULL"), ("3dpi", "Morph", "IWR1")),
+                   ("Zebrafish_morphine_to_IWR1_7dpi", ("7dpi", "Morph", "NULL"), ("7dpi", "Morph", "IWR1")),
+                   ("Zebrafish_untreated_to_morphine_3dpi", ("3dpi", "Ctrl", "NULL"), ("3dpi", "Morph", "NULL"))],
+    "treatment": [("Zebrafish_untreated_Ctrl_to_3dpi", ("Ctrl", "Ctrl", "NULL"), ("3dpi", "Ctrl", "NULL")),
+                  ("Zebrafish_untreated_3dpi_to_7dpi", ("3dpi", "Ctrl", "NULL"), ("7dpi", "Ctrl", "NULL")),
+                  ("Zebrafish_untreated_7dpi_to_30dpi", ("7dpi", "Ctrl", "NULL"), ("30dpi", "Ctrl", "NULL")),
+                  ("Zebrafish_morphine_Ctrl_to_3dpi", ("Ctrl", "Ctrl", "NULL"), ("3dpi", "Morph", "NULL")),
+                  ("Zebrafish_morphine_3dpi_to_7dpi", ("3dpi", "Morph", "NULL"), ("7dpi", "Morph", "NULL")),
+                  ("Zebrafish_morphine_7dpi_to_30dpi", ("7dpi", "Morph", "NULL"), ("30dpi", "Morph", "NULL")),
+                  ("Zebrafish_IWR1_Ctrl_to_3dpi", ("Ctrl", "Ctrl", "NULL"), ("3dpi", "Morph", "IWR1")),
+                  ("Zebrafish_IWR1_3dpi_to_7dpi", ("3dpi", "Morph", "IWR1"), ("7dpi", "Morph", "IWR1"))],
+}
 
 
 def main() -> None:
@@ -501,8 +520,14 @@ def main() -> None:
                                                         "splintr", "zebrafish"])
     p.add_argument("--data", type=Path, required=True)
     p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--cap", type=int, default=CAP, help="cells per side (default 10,000, labelled cells first); 0 = every cell")
+    p.add_argument("--zebrafish-units", choices=sorted(ZF_UNITS), default="production",
+                   help="production: the 9 units of 2026-11-27; treatment: time steps within each of the three "
+                        "treatments, no cross-treatment unit (8 units, 2026-12-16)")
     a = p.parse_args()
-    W = Writer(a.out, a.dataset)
+    if a.cap < 0:
+        p.error("--cap must be 0 (every cell) or positive")
+    W = Writer(a.out, a.dataset, cap=a.cap, zebrafish_units=a.zebrafish_units)
     globals()[a.dataset](a.data, W)
     W.close()
 
