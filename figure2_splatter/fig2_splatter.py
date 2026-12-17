@@ -71,8 +71,11 @@ def mstd(v):
 
 
 # ------------------------------------------------------------------------------------------------------------ data
-def load():
-    SRC_DATA.mkdir(parents=True, exist_ok=True)
+def load_bars_dis(src=None, names=("b_c_d_correct_group_share.tsv", "e_disjoint_matched_mass.tsv")):
+    """Correct-group share per case x method x level (b-d) and matched mass in the disjoint case (e), from
+    COMPARE_ALL_long.tsv; written to src (default SRC_DATA) under `names`."""
+    src = Path(src or SRC_DATA)
+    src.mkdir(parents=True, exist_ok=True)
     ca = pd.read_csv(T / "COMPARE_ALL_long.tsv", sep="\t")
     ca["flag"] = ca.flag.fillna("")
     bars = []
@@ -90,7 +93,7 @@ def load():
                              "correct_share_mean": mu, "correct_share_sd": sd, "transported_mass_mean": d["mass"].mean(),
                              "rows_marginals_not_met": ceil, "rows_not_converged": nconv, "rows_numerical_failure": fail})
     bars = pd.DataFrame(bars)
-    bars.to_csv(SRC_DATA / "b_c_d_correct_group_share.tsv", sep="\t", index=False)
+    bars.to_csv(src / names[0], sep="\t", index=False)
     dis = []   # Case 3: no correct group exists, so all matched mass is wrong (wrong_mass = matched mass)
     for m in METHODS:
         for lv in LV:
@@ -105,7 +108,12 @@ def load():
                         "rows_did_not_finish": int(d.flag.str.startswith("numerical failure").sum()),
                         "rows_marginals_not_met": int(d.flag.str.contains("marginals not met").sum())})
     dis = pd.DataFrame(dis)
-    dis.to_csv(SRC_DATA / "e_disjoint_matched_mass.tsv", sep="\t", index=False)
+    dis.to_csv(src / names[1], sep="\t", index=False)
+    return bars, dis
+
+
+def load():
+    bars, dis = load_bars_dis()
 
     cur = pd.read_csv(DATA / "e_n5000_CELL_CURVES.tsv", sep="\t")
     gate = pd.read_csv(DATA / "e_n5000_CELL_GATE.tsv", sep="\t")
@@ -134,10 +142,10 @@ def load():
 
 
 # --------------------------------------------------------------------------------------------------------- panels
-def method_key(sh):
-    x0, y0 = 3.25, 7.25
+def method_key(sh, y0=7.25, title="Methods (same colours in every panel)"):
+    x0 = 3.25
     ax = sh.ax(x0, y0, 3.9, 1.72); ax.set_xlim(0, 3.9); ax.set_ylim(0, 1.72); fs.blank(ax)
-    ax.text(0.0, 1.62, "Methods (same colours in every panel)", fontsize=fs.FS_TITLE, color=fs.INK, va="top")
+    ax.text(0.0, 1.62, title, fontsize=fs.FS_TITLE, color=fs.INK, va="top")
     ax.text(0.0, 1.36, "Same cost, controlled (C1 representation, ε = 0.1)", fontsize=fs.FS_ANNOT, color=fs.INK, va="top")
     ax.text(2.02, 1.36, "Native pipelines (authors' preprocessing)", fontsize=fs.FS_ANNOT, color=fs.INK, va="top")
     for i, mth in enumerate(INTERNAL):
