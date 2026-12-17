@@ -97,3 +97,27 @@ types. For example, zebrafish 7 dpi macrophages are 0.033 of the figure's cells 
   2026-10-08 rule. The calibration is unchanged (2,000 cells per side, dense nulls).
 - **Exports.** The figure exports read a dense coupling. For 27k x 74k cells this is 2e9 entries, 8 GB in float32, so the
   exports need to compute from potentials blockwise, or the coupling has to be materialised.
+
+## 5. Zebrafish: cells per treatment and time point (all authors' cells)
+
+Source: `app_search_20261117/zebrafish/prep/` on TACC (`condition_celltype.tsv`, `tree_leaves_per_heart.tsv`,
+`barcode_match.tsv`). Every metadata cell was matched to its raw-count barcode. The uninjured control has one group
+only (no morphine, no IWR-1).
+
+| Treatment | Time | Libraries (hearts) | Cells | Tree leaves |
+|---|---|---|---|---|
+| none (uninjured) | Ctrl | H5 2,095; H6 3,443; H7 8,526; H8a 5,244; H8v 3,728 (H8a/H8v are one heart) | 23,036 | 9,397 |
+| untreated cryoinjury | 3 dpi | Hr11 9,887; Hr12 6,869; Hr24 4,550; Hr27 5,858 | 27,164 | 7,477 |
+| untreated cryoinjury | 7 dpi | Hr1 13,017; Hr13 3,835; Hr2a 10,827; Hr2b 11,179; Hr6a 2,851; Hr6v 7,849; Hr7a 4,329; Hr7v 5,508; Hr8 5,604; Hr9 8,828 (7 hearts) | 73,827 | 21,134 |
+| untreated cryoinjury | 30 dpi | Hr19 414; Hr3 8,571; Hr4 7,367 | 16,352 | 4,760 |
+| morphine | 3 dpi | Hr10 10,063; Hr22 2,139; Hr23 2,689; Hr25 1,140; Hr26 8,080; Hr28 3,739 | 27,850 | 6,314 |
+| morphine | 7 dpi | Hr14 5,449; Hr15 5,207; Hr30 3,345 | 14,001 | 1,659 |
+| morphine | 30 dpi | Hr20 418; Hr21 456 | 874 | 484 |
+| morphine + IWR-1 | 3 dpi | Hr29 1,827; Hr34 5,633; Hr35 7,188 | 14,648 | 0 |
+| morphine + IWR-1 | 7 dpi | Hr31 1,767; Hr32 1,420; Hr33 1,136 | 4,323 | 0 |
+| total | | 39 libraries | 202,075 | |
+
+Production units never pooled two conditions. Each side is one (treatment, time) group, with its hearts pooled. Six
+units step in time within a treatment; three compare treatments at a fixed time (untreated -> morphine at 3 dpi,
+morphine -> morphine + IWR-1 at 3 and 7 dpi). The cell-type x time table given in chat on 2026-12-16 pooled the
+treatments within a time point; the table above replaces it.
