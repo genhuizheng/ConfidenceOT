@@ -22,6 +22,8 @@ import pandas as pd
 
 LEVELS = ["L0_matched", "L1_depth", "L2_depth_dropout", "L3_batch", "L4_batch_perturb", "L5_batch_perturb_imbalance",
           "A4_perturb_only", "A5_imbalance_only"]
+# L6 (2026-12-16): L5 + one side keeps 0.75 / 0.5 / 0.25 of its cells; column order only, nothing else changes
+LEVELS += [f"L6_cells{f}_{s}" for s in ("source", "target") for f in ("0p75", "0p5", "0p25")]
 BATCH = ["L3_batch", "L4_batch_perturb", "L5_batch_perturb_imbalance"]
 
 

@@ -62,7 +62,11 @@ case $dataset in
               wl_args="--larry-manifest $src --keys 'ranknm256-midrank|none' 'logcpm|none'"; d_nodes=1; d_hours=24; d_procs=8; d_fitw=16; max_large=4; large_size=5e7 ;;
 esac
 nodes=${nodes:-$d_nodes}; hours=${hours:-$d_hours}; procs=${procs:-$d_procs}; fitw=${fitw:-$d_fitw}
+# V3_WL_EXTRA (optional, 2026-12-17): extra build_worklist.py arguments, e.g. "--levels L0_matched" (unset: unchanged)
+[[ -n "${V3_WL_EXTRA:-}" ]] && wl_args="$wl_args $V3_WL_EXTRA"
 activate="source /home1/10119/ghzheng/.bashrc; conda activate $env_path; cd $repo; export PYTHONPATH=$repo/src:$repo/cancer_metastasis:$repo/realdata_benchmark:$repo"
+# V3_VENV (optional): the worklist and collect jobs use the same module-python3 venv as v3_workers.slurm (unset: conda)
+[[ -n "${V3_VENV:-}" ]] && activate="module load gcc python3/3.11.8 2> /dev/null || module load python3; export PATH=$V3_VENV/bin:\$PATH; cd $repo; export PYTHONPATH=$repo/src:$repo/cancer_metastasis:$repo/realdata_benchmark:$repo; export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1"
 
 submit() {
     if (( dry_run )); then echo "DRY RUN  sbatch $*" | cut -c1-400 >&2; echo "DRY$RANDOM"; return 0; fi
@@ -100,8 +104,12 @@ name=v3${dataset:0:2}
 case $stage in
 chain)
     w=$(do_worklist) || exit 1
-    p=$(do_array "afterok:$w" PILOT_WORKLIST.tsv 1 2 "${name}_pilot") || exit 1
-    r=$(do_array "afterany:$p" WORKLIST.tsv "$nodes" "$hours" "${name}_run") || exit 1
+    if [[ -n "${V3_NO_PILOT:-}" ]]; then   # opt-in (2026-12-17): timing already known, the run starts after the worklist
+        r=$(do_array "afterok:$w" WORKLIST.tsv "$nodes" "$hours" "${name}_run") || exit 1
+    else
+        p=$(do_array "afterok:$w" PILOT_WORKLIST.tsv 1 2 "${name}_pilot") || exit 1
+        r=$(do_array "afterany:$p" WORKLIST.tsv "$nodes" "$hours" "${name}_run") || exit 1
+    fi
     do_collect "afterany:$r" > /dev/null || exit 1
     ;;
 worklist) do_worklist > /dev/null || exit 1 ;;
