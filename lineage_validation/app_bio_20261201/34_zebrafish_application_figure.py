@@ -11,7 +11,8 @@ Two stages.
       expression (1e4 scaling, log1p; the convention of 33_) of a small marker panel.
   plot (local): reads that per-cell table plus the existing full-cell tables of 32_ (zf_bio_20261217/tables) and 33_
       (zf_two_stories_20261217/tables), writes every number it plots to fig_zf_application/panel_data/, and draws
-      Figure_Zebrafish_Application.{pdf,svg,png}. No coupling is rebuilt and no ConfidenceOT fit is run in either stage.
+      Figure_Zebrafish_Overview, Figure_Zebrafish_Biology and Figure_Zebrafish_S_Rejection (.pdf/.svg/.png).
+      No coupling is rebuilt and no ConfidenceOT fit is run in either stage.
 """
 from __future__ import annotations
 
