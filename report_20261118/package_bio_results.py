@@ -5,7 +5,7 @@ CRISPR lineage data and none of the six applications of the companion deck.
     python -I package_bio_results.py --out out/bio_results_package_20261216
 
 Layout of the folder:
-    slides/    the main deck (.pptx as last edited by hand + .pdf exported from it)
+    slides/    the two-application deck (two_app_deck.py, slides copied unchanged from the hand-edited main deck) + .pdf
     notes/     BIO_MAIN_APPLICATIONS_NOTE.md, framework README
     figures/   the two applications' main figures
     data/      source_data of those figures, copied unchanged
@@ -28,7 +28,7 @@ sys.path.insert(0, str(HERE))
 import bio_deck_content as C  # noqa: E402
 
 FW = ROOT / "report_20261201_bio" / "framework"
-DECK = "ConfidenceOT_bio_20261202_main"
+DECK = "ConfidenceOT_bio_20261202_sciplex2_zebrafish"   # two_app_deck.py, cut from the hand-edited main deck
 APPS = [a for a in C.APPS if a["key"] in ("sciplex2", "zebrafish")]
 NAME = {a["key"]: a["name"] for a in APPS}
 
@@ -175,14 +175,14 @@ def write_readme(out: Path):
     apps = "\n".join(f"| `{a['key']}` | {a['name']} | {a['unit']} |" for a in APPS)
     txt = f"""# ConfidenceOT-UOT results package: sciPlex2 and zebrafish
 
-The two biological applications of the main bio deck and the data behind their figures (user 2026-12-16: keep only
+The two biological applications of the main bio deck, their slides and the data behind their figures (user 2026-12-16: keep only
 these two). Not included: Splatter (Figure 1-2) and CRISPR lineage data, and the six applications of the companion deck. Built by `report_20261118/package_bio_results.py`.
 
 ## Folders
 
 | Folder | Content |
 |---|---|
-| `slides/` | `{DECK}` (.pptx as edited by hand, .pdf exported from it). The deck also contains Figure 1-2 (Splatter) and CRISPR lineage slides; their data are not in this folder |
+| `slides/` | `{DECK}` (.pptx and .pdf): title slide plus the sciPlex2 and zebrafish slides, copied unchanged from the hand-edited main deck |
 | `notes/` | `BIO_MAIN_APPLICATIONS_NOTE.md` (technical details and biological meaning of sciPlex2 and zebrafish), framework README |
 | `figures/` | the two applications' main figures (.png, .pdf); single panels are in the deck |
 | `data/` | tables behind every plotted panel, copied unchanged: `applications/<app>/source_data/` (+ captions, analysis manifest) |
