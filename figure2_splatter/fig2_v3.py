@@ -64,10 +64,20 @@ COST_STYLE = {"C1": dict(color=fs.REJECT, lw=1.35, marker="D", ms=2.8, z=5),
               "C4": dict(color="#A3A3A3", lw=0.8, marker="v", ms=2.6, z=4)}
 CASES = (("population_lost", "f1_source", "source", "Source population lost: source-side F1"),
          ("population_emerged", "f1_target", "target", "Target population emerged: target-side F1"))
+# (unit, query side, row label, S1 gate file, tag). Panel f: L5 simulation 1 (median-F1 replicate). EXTREME: L6, the side
+# keeping 0.25 of its cells, both directions, the median-F1 replicate of C1 ConfidenceOT-UOT (rule fixed before plotting).
 UNITS = (("L5_batch_perturb_imbalance__rep1__N5000_rep1_L2_depth_dropout_population_lost", "source",
-          "Source lost\nL5, simulation 1"),
+          "Source lost\nL5, simulation 1", "s1_L5_rep1_population_lost_C1_gates.tsv.gz", "lost_L5_rep1"),
          ("L5_batch_perturb_imbalance__rep1__N5000_rep1_L2_depth_dropout_population_emerged", "target",
-          "Target emerged\nL5, simulation 1"))
+          "Target emerged\nL5, simulation 1", "s1_L5_rep1_population_emerged_C1_gates.tsv.gz", "emerged_L5_rep1"))
+EXTREME = (("L6_cells0p25_source__rep1__N5000_rep1_L2_depth_dropout_population_lost", "source",
+            "Source lost\nL6 S 0.25, sim. 1", "s1_L6_cells0p25_source_rep1_population_lost_C1_gates.tsv.gz", "lost_L6S0p25_rep1"),
+           ("L6_cells0p25_source__rep1__N5000_rep1_L2_depth_dropout_population_emerged", "target",
+            "Target emerged\nL6 S 0.25, sim. 1", "s1_L6_cells0p25_source_rep1_population_emerged_C1_gates.tsv.gz", "emerged_L6S0p25_rep1"),
+           ("L6_cells0p25_target__rep1__N5000_rep1_L2_depth_dropout_population_lost", "source",
+            "Source lost\nL6 T 0.25, sim. 1", "s1_L6_cells0p25_target_rep1_population_lost_C1_gates.tsv.gz", "lost_L6T0p25_rep1"),
+           ("L6_cells0p25_target__rep2__N5000_rep2_L2_depth_dropout_population_emerged", "target",
+            "Target emerged\nL6 T 0.25, sim. 2", "s1_L6_cells0p25_target_rep2_population_emerged_C1_gates.tsv.gz", "emerged_L6T0p25_rep2"))
 OUTCOME = {"correct retention": fs.NEUTRAL, "correct rejection": fs.REJECT, "false rejection": fs.FALSE_REJ,
            "missed rejection": fs.FALSE_RET}
 H = 12.70
@@ -124,14 +134,13 @@ def prf(d: pd.DataFrame) -> dict:
             "false_rejection_rate": fp / neg if neg else np.nan}
 
 
-def load_cells():
+def load_cells(units=UNITS):
     """Per unit: coordinates (UMAP) from the cell-level job, the plotted gate = the S1 C1 ConfidenceOT-UOT gate (the gate
     behind panel g), joined by observation id; the grid's stored C1 gate and the refit gate are compared cell by cell."""
     out, agree = {}, []
-    for unit, side, _ in UNITS:
-        tag = "lost" if side == "source" else "emerged"
+    for unit, side, _, gfile, tag in units:
         case = "population_lost" if side == "source" else "population_emerged"
-        s1 = pd.read_csv(S1G / f"s1_L5_rep1_{case}_C1_gates.tsv.gz", sep="\t")
+        s1 = pd.read_csv(S1G / gfile, sep="\t")
         s1 = s1[s1.solver == "confidenceot"][["side", "cell", "group", "should_reject", "rejected"]]
         if not (CELLS / unit / "cells.tsv").exists():   # coordinates pending: gates and truth only, no scatter
             c = s1.rename(columns={"cell": "observation_id"}).copy()
@@ -142,10 +151,10 @@ def load_cells():
             pp = (c.groupby(["side", "group", "shared"]).agg(cells=("rejected", "size"), rejected=("rejected", "sum")).reset_index())
             pp["rejected_fraction"] = pp.rejected / pp.cells
             out[unit] = (c, summ, pp)
-            pp.to_csv(SRC / f"f_per_population_{tag}_L5_rep1.tsv", sep="\t", index=False)
+            pp.to_csv(SRC / f"f_per_population_{tag}.tsv", sep="\t", index=False)
             pd.DataFrame([{"unit": unit, "side": s} | summ["sides"][s] for s in ("source", "target")]).to_csv(
-                SRC / f"f_confusion_{tag}_L5_rep1.tsv", sep="\t", index=False)
-            print(f"{unit}: no cells.tsv (job 1245737 pending), panel f scatter left empty")
+                SRC / f"f_confusion_{tag}.tsv", sep="\t", index=False)
+            print(f"{unit}: no cells.tsv (job 1246121 pending), panel f scatter left empty")
             continue
         c = pd.read_csv(CELLS / unit / "cells.tsv", sep="\t").rename(columns={"rejected": "rejected_grid", "retained": "retained_grid"})
         s1 = s1.rename(columns={"cell": "observation_id", "group": "group_s1", "should_reject": "should_reject_s1"})
@@ -162,10 +171,10 @@ def load_cells():
         pp["rejected_fraction"] = pp.rejected / pp.cells
         out[unit] = (c, summ, pp)
         c[["side", "observation_id", "group", "shared", "should_reject", "rejected", "outcome", "umap1", "umap2",
-           "rejected_grid", "rejected_refit"]].to_csv(SRC / f"f_cells_{tag}_L5_rep1.tsv", sep="\t", index=False)
-        pp.to_csv(SRC / f"f_per_population_{tag}_L5_rep1.tsv", sep="\t", index=False)
+           "rejected_grid", "rejected_refit"]].to_csv(SRC / f"f_cells_{tag}.tsv", sep="\t", index=False)
+        pp.to_csv(SRC / f"f_per_population_{tag}.tsv", sep="\t", index=False)
         pd.DataFrame([{"unit": unit, "side": s} | summ["sides"][s] for s in ("source", "target")]).to_csv(
-            SRC / f"f_confusion_{tag}_L5_rep1.tsv", sep="\t", index=False)
+            SRC / f"f_confusion_{tag}.tsv", sep="\t", index=False)
         for s in ("source", "target"):
             d = c[c.side == s]
             agree.append({"unit": unit, "side": s, "cells": len(d),
@@ -175,17 +184,17 @@ def load_cells():
     if not agree:
         return out
     agree = pd.DataFrame(agree)
-    agree.to_csv(SRC / "f_gate_agreement.tsv", sep="\t", index=False)
+    agree.to_csv(SRC / f"f_gate_agreement_{units[0][4]}.tsv", sep="\t", index=False)
     print(agree.to_string(index=False))
     return out
 
 
 # --------------------------------------------------------------------------------------------------------- panel f
-def panel_f(sh, cells, y0, y1):
-    sh.panel("f", 0.0, y0, 7.2, y1, "Cell-level gate against the known truth: two predefined full-scale units "
+def panel_f(sh, cells, y0, y1, units=UNITS, letter="f", title=None):
+    sh.panel(letter, 0.0, y0, 7.2, y1, title or "Cell-level gate against the known truth: two predefined full-scale units "
              "(C1, ConfidenceOT-UOT, stored S1 gates; UMAP of the C1 coordinates)")
-    row_h = (y1 - y0 - 0.55) / 2
-    for k, (unit, qside, title) in enumerate(UNITS):
+    row_h = (y1 - y0 - 0.55) / len(units)
+    for k, (unit, qside, title, _, _) in enumerate(units):
         c, summ, pp = cells[unit]
         yb = y1 - 0.50 - (k + 1) * row_h + 0.10
         sz = 0.86 * row_h
@@ -194,7 +203,7 @@ def panel_f(sh, cells, y0, y1):
             ax = sh.ax(0.40, yb, 4 * sz + 3 * 0.10, sz); fs.blank(ax); ax.set_axis_on(); ax.set_xticks([]); ax.set_yticks([])
             for sp in ax.spines.values():
                 sp.set_visible(True); sp.set_color(fs.GUIDE); sp.set_linewidth(0.5); sp.set_linestyle((0, (3, 2)))
-            ax.text(0.5, 0.5, "Scatter pending: UMAP coordinates of these cells come from TACC job 1245737\n"
+            ax.text(0.5, 0.5, "Scatter pending: UMAP coordinates of these cells come from TACC job 1246121\n"
                     "(true population | gate vs truth, source and target). Gates and counts at right are the stored S1 gates.",
                     ha="center", va="center", fontsize=fs.FS_ANNOT, color=fs.INK, transform=ax.transAxes)
         else:
@@ -342,6 +351,20 @@ def main():
     yh1 = yg0 - 0.02; yh0 = yh1 - 1.78
     panel_h(sh, summ, yh0, yh1)
     assert yh0 > -0.01, f"layout overflows by {-yh0:.2f} in"
+    sh.save(OUT)
+    extreme_sheet()
+
+
+def extreme_sheet():
+    """Review figure (placement not decided): panel f's layout on the four extreme L6 units."""
+    if not all((S1G / u[3]).exists() for u in EXTREME):
+        print("extreme units: S1 gates missing, sheet not drawn"); return
+    cells = load_cells(EXTREME)
+    h = 0.55 + 4 * 1.02 + 0.10
+    sh = fs.Sheet(7.2, h, "Figure2_v3_extreme_cells")
+    panel_f(sh, cells, 0.0, h, EXTREME, letter="",
+            title="Extreme imbalance (L6, one side keeps 0.25 of its cells): cell-level gate vs known truth "
+                  "(C1, ConfidenceOT-UOT, stored S1 gates)")
     sh.save(OUT)
 
 

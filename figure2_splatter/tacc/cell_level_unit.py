@@ -95,7 +95,9 @@ def main():
     # 4. UMAP of the joint coordinates
     Z = np.vstack([X, Y]).astype(np.float32)
     emb = umap.UMAP(n_neighbors=30, min_dist=0.3, metric="cosine" if is_cos else "euclidean", random_state=20261217).fit_transform(Z)
-    ids = [f"{r.source_sample}:{n}" for n in S.obs_names] + [f"{r.target_sample}:{n}" for n in T.obs_names]
+    # the h5ad obs names already carry the sample prefix ("<sample>:Batch1_Cell1"), as the truth and the gates do
+    pre = lambda smp, n: n if str(n).startswith(f"{smp}:") else f"{smp}:{n}"  # noqa: E731
+    ids = [pre(r.source_sample, n) for n in S.obs_names] + [pre(r.target_sample, n) for n in T.obs_names]
     sides = ["source"] * S.n_obs + ["target"] * T.n_obs
     cells = pd.DataFrame({"side": sides, "observation_id": ids, "umap1": emb[:, 0], "umap2": emb[:, 1]})
     cells = cells.merge(truth[["side", "observation_id", "group", "shared", "should_reject", "perturbed"]],
