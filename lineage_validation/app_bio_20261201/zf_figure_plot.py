@@ -18,7 +18,7 @@ import numpy as np
 import pandas as pd
 from matplotlib.colors import LinearSegmentedColormap, Normalize
 from matplotlib.lines import Line2D
-from matplotlib.patches import FancyArrowPatch, Rectangle
+from matplotlib.patches import ConnectionPatch, FancyArrowPatch, Rectangle
 
 import nbt_style as st
 
@@ -164,14 +164,14 @@ def data_genes(out: Path, unit: str, side: str, ct: str, genes: list[str], stem:
 def data_myelin_identity(out: Path, genes: list[str]) -> pd.DataFrame:
     b = pd.read_csv(TWO / "B_marker_panel.tsv", sep="\t")
     b = b[b["sample"].isin(STAGES) & b.gene.isin(genes)]
-    b.to_csv(out / "h_myelin_identity_markers.tsv", sep="\t", index=False)
+    b.to_csv(out / "g_myelin_identity_markers.tsv", sep="\t", index=False)
     return b
 
 
 def data_myelin_library(out: Path) -> pd.DataFrame:
     m = pd.read_csv(TWO / "B_myelin_per_heart.tsv", sep="\t")
     m = m[m["sample"].isin(STAGES)]
-    m.to_csv(out / "i_myelin_share_per_library.tsv", sep="\t", index=False)
+    m.to_csv(out / "h_myelin_share_per_library.tsv", sep="\t", index=False)
     return m
 
 
@@ -181,7 +181,7 @@ def data_myelin_core(out: Path) -> pd.DataFrame:
     g = f.groupby(["unit", "side", "retained"]).agg(cells=("core_myelin_any", "size"),
                                                     core_myelin_positive=("core_myelin_any", "sum")).reset_index()
     g["fraction_core_myelin_positive"] = g.core_myelin_positive / g.cells
-    g.to_csv(out / "j_myelin_core_positive.tsv", sep="\t", index=False)
+    g.to_csv(out / "i_myelin_core_positive.tsv", sep="\t", index=False)
     return g
 
 
@@ -262,11 +262,153 @@ def stacked_bars(ax, rows, order, labels):
             if v >= 0.09:
                 ink = "white" if g in ("Fibroblasts (col11a1a)", "Fibroblasts (col12a1a)", "Fibroblasts (nppc)",
                                        "Endocardium", "Myelin cells", "Fibroblasts (const.)", "Macrophages") else st.INK
-                ax.text(left + v / 2, i, f"{v:.2f}", ha="center", va="center", fontsize=st.FS_SUB, color=ink)
+                ax.text(left + v / 2, i, f"{v:.2f}".lstrip("0"), ha="center", va="center", fontsize=st.FS_SUB, color=ink)
             left += v
     ax.set_yticks(range(len(rows))); ax.set_yticklabels(labels)
     ax.set_ylim(len(rows) - 0.5, -0.5); ax.set_xlim(0, 1)
     ax.set_xticks([0, 0.5, 1]); st.tidy(ax)
+
+
+# --------------------------------------------------------------------------------------------- flow overview (panel a)
+# Groups of the cell-state flow, top to bottom. The four states the figure follows come first so that a magnified strip
+# of the top of each bar shows them; every other author cell type is pooled into a related-type group.
+FLOW_GROUPS = ["Fibroblasts (col11a1a)", "Fibroblasts (col12a1a)", "Fibroblasts (nppc)", "Myelin cells",
+               "Fibroblasts (const.)", "other fibroblasts", "Epicardium", "Endocardium", "Cardiomyocytes",
+               "Vessels and smooth muscle", "Immune cells", "other"]
+FLOW_COL = {**{g: C[g] for g in FLOW_GROUPS if g in C}, "Vessels and smooth muscle": "#9C8F80",
+            "Immune cells": "#7F7F7F"}
+FLOW_LABEL = {"Fibroblasts (col11a1a)": "col11a1a fibroblasts", "Fibroblasts (col12a1a)": "col12a1a fibroblasts",
+              "Fibroblasts (nppc)": "nppc fibroblasts", "Myelin cells": "Myelin cells",
+              "Fibroblasts (const.)": "const. fibroblasts", "other fibroblasts": "other fibroblasts",
+              "Epicardium": "Epicardium", "Endocardium": "Endocardium", "Cardiomyocytes": "Cardiomyocytes",
+              "Vessels and smooth muscle": "Vessel EC, smooth muscle", "Immune cells": "Immune cells",
+              "other": "Neuronal, prolif. cells"}
+FLOW_KEY = FLOW_GROUPS[:4]
+PAIRS = ["Ctrl->3dpi", "3dpi->7dpi", "7dpi->30dpi"]
+
+
+def flow_group(t: str) -> str:
+    if t in FLOW_GROUPS:
+        return t
+    if t.startswith("Fibroblasts (") or t in ("Valve fibroblasts", "Perivascular cells"):
+        return "other fibroblasts"
+    for p in ("Epicardium", "Endocardium", "Cardiomyocytes"):
+        if t.startswith(p):
+            return p
+    if t.startswith("Bl.ves.EC") or t == "Smooth muscle cells":
+        return "Vessels and smooth muscle"
+    if t in ("Macrophages", "Monocytes", "Neutrophils", "T-cells", "B-cells"):
+        return "Immune cells"
+    if t in ("Neuronal cells", "Proliferating cells"):
+        return "other"
+    raise SystemExit(f"flow_group: unmapped cell type {t!r}")
+
+
+def data_flow_overview(out: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Segments: every untreated cell of each pair and side, by group (rejection_landscape.tsv, production gates).
+    Ribbons: coupling mass on the retained x retained block (flows_all_methods.tsv.gz, ConfidenceOT-UOT retained block),
+    summed by source group x target group, with the end heights used in the drawing."""
+    r = pd.read_csv(BIO / "rejection_landscape.tsv", sep="\t")
+    r = r[(r.config == CFG) & (r.treatment == "untreated")].copy()
+    r["group"] = r.cell_type.map(flow_group)
+    seg = r.groupby(["step", "side", "time", "group"], as_index=False)[["cells", "rejected"]].sum()
+    tot = r.groupby(["step", "side"]).agg(side_cells=("cells", "sum"), side_rejected=("rejected", "sum"),
+                                          side_rejected_fraction=("side_rejected_fraction", "first")).reset_index()
+    seg = seg.merge(tot, on=["step", "side"])
+    seg["retained"] = seg.cells - seg.rejected
+    seg["share_of_cells"] = seg.cells / seg.side_cells
+    seg["retained_share_of_cells"] = seg.retained / seg.side_cells
+    seg["rejected_share_of_cells"] = seg.rejected / seg.side_cells
+    chk = tot.side_rejected / tot.side_cells - tot.side_rejected_fraction
+    assert (chk.abs() < 1e-9).all(), chk
+    f = pd.read_csv(BIO / "flows_all_methods.tsv.gz", sep="\t")
+    f = f[(f.config == CFG) & (f.treatment == "untreated")]
+    allm = f[f.method == "ConfidenceOT-UOT (all entries)"].groupby("step").mass.sum()
+    f = f[f.method == RB].copy()
+    f["source_group"] = f.source_type.map(flow_group); f["target_group"] = f.target_type.map(flow_group)
+    rib = f.groupby(["step", "source_group", "target_group"], as_index=False).mass.sum()
+    rows = []
+    for step in PAIRS:
+        q = rib[rib.step == step]
+        M = q.pivot(index="source_group", columns="target_group", values="mass").reindex(
+            index=FLOW_GROUPS, columns=FLOW_GROUPS).fillna(0.0)
+        R = M.div(M.sum(1).replace(0, np.nan), axis=0).fillna(0.0)
+        Cn = M.div(M.sum(0).replace(0, np.nan), axis=1).fillna(0.0)
+        s = seg[(seg.step == step) & (seg.side == "source")].set_index("group").reindex(FLOW_GROUPS).fillna(0)
+        t = seg[(seg.step == step) & (seg.side == "target")].set_index("group").reindex(FLOW_GROUPS).fillna(0)
+        T = M.to_numpy().sum()
+        for gs in FLOW_GROUPS:
+            for gt in FLOW_GROUPS:
+                m = M.loc[gs, gt]
+                if m <= 0:
+                    continue
+                rows.append({"step": step, "source_group": gs, "target_group": gt, "mass": m,
+                             "share_of_retained_block_mass": m / T, "row_fraction": R.loc[gs, gt],
+                             "column_fraction": Cn.loc[gs, gt],
+                             "source_end_height": s.loc[gs, "retained_share_of_cells"] * R.loc[gs, gt],
+                             "target_end_height": t.loc[gt, "retained_share_of_cells"] * Cn.loc[gs, gt],
+                             "retained_block_mass": T, "all_entries_mass": float(allm[step])})
+    ribs = pd.DataFrame(rows)
+    seg.to_csv(out / "a_flow_segments.tsv", sep="\t", index=False)
+    ribs.to_csv(out / "a_flow_ribbons.tsv", sep="\t", index=False)
+    return seg, ribs
+
+
+def tint(c: str, f: float = 0.30) -> tuple:
+    r, g, b = (int(c[i:i + 2], 16) / 255 for i in (1, 3, 5))
+    return (1 - f + f * r, 1 - f + f * g, 1 - f + f * b)
+
+
+BW, GAP = 0.085, 0.05  # bar width and the gap between a time point's two bars, in time-point units (PDX flow)
+
+
+def draw_flow(axes, seg, ribs, pct_ax):
+    """PDX flow convention (realdata_benchmark/v3_grid/figures/pdx_figures.py::flow), drawn identically into each
+    axis in `axes` (the full-scale axis and the magnified strip). Each time point has two bars of all its cells:
+    as target of the pair from the previous time point (left) and as source of the pair to the next (right)."""
+    from matplotlib.patches import Polygon
+    hatch_lw = plt.rcParams["hatch.linewidth"]; plt.rcParams["hatch.linewidth"] = 0.45
+
+    def bar(x0, step, side):
+        g = seg[(seg.step == step) & (seg.side == side)].set_index("group").reindex(FLOW_GROUPS).fillna(0)
+        share, ret = g.share_of_cells.to_numpy(), g.retained_share_of_cells.to_numpy()
+        y = np.concatenate([[0], np.cumsum(share)])[:-1]
+        for ax in axes:
+            for i, s in enumerate(FLOW_GROUPS):
+                if share[i] <= 0:
+                    continue
+                ax.add_patch(Rectangle((x0, y[i]), BW, ret[i], facecolor=FLOW_COL[s], lw=0))
+                ax.add_patch(Rectangle((x0, y[i] + ret[i]), BW, share[i] - ret[i], facecolor=tint(FLOW_COL[s]),
+                                       edgecolor=FLOW_COL[s], hatch="//////", lw=0))
+        rej = float(g.side_rejected_fraction.dropna().iloc[0])
+        pct_ax.text(x0 + (BW if side == "target" else 0), pct_ax.get_ylim()[1] * 0.25, f"{100 * rej:.0f}%",
+                    ha="right" if side == "target" else "left", va="bottom", fontsize=st.FS_MIN, color=st.INK)
+        return y, ret
+
+    for k, step in enumerate(PAIRS):
+        xs_, xt_ = k + GAP / 2, k + 1 - GAP / 2 - BW
+        ys, rs = bar(xs_, step, "source")
+        yt, rt = bar(xt_, step, "target")
+        q = ribs[ribs.step == step]
+        R = q.pivot(index="source_group", columns="target_group", values="row_fraction").reindex(
+            index=FLOW_GROUPS, columns=FLOW_GROUPS).fillna(0).to_numpy()
+        Cn = q.pivot(index="source_group", columns="target_group", values="column_fraction").reindex(
+            index=FLOW_GROUPS, columns=FLOW_GROUPS).fillna(0).to_numpy()
+        o_src, o_tgt = ys.copy(), yt.copy()
+        xl, xr = xs_ + BW, xt_
+        xx = np.linspace(xl, xr, 40); w = (1 - np.cos(np.pi * (xx - xl) / (xr - xl))) / 2
+        for i, s in enumerate(FLOW_GROUPS):
+            for j in range(len(FLOW_GROUPS)):
+                ha, hb = rs[i] * R[i, j], rt[j] * Cn[i, j]
+                if ha <= 0 and hb <= 0:
+                    continue
+                top = o_src[i] + (o_tgt[j] - o_src[i]) * w
+                bot = o_src[i] + ha + (o_tgt[j] + hb - o_src[i] - ha) * w
+                o_src[i] += ha; o_tgt[j] += hb
+                for ax in axes:
+                    ax.add_patch(Polygon(np.c_[np.r_[xx, xx[::-1]], np.r_[top, bot[::-1]]], closed=True,
+                                         facecolor=FLOW_COL[s], alpha=0.40, lw=0))
+    plt.rcParams["hatch.linewidth"] = hatch_lw
 
 
 # --------------------------------------------------------------------------------------------- figure
@@ -287,43 +429,86 @@ def stage_plot(a) -> None:
     st.apply()
     out = a.out; pdir = out / "panel_data"; pdir.mkdir(parents=True, exist_ok=True)
     emb_path = out / "embed" / "embed_Zebrafish_untreated_3dpi_to_7dpi.tsv.gz"
-    W, H = 7.20, 9.20
+    W, H = 7.20, 9.72
     sh = st.Sheet(W, H)
     seq = LinearSegmentedColormap.from_list("rej", ["#FFFFFF", "#F2D7D3", "#D9897C", "#A8352A", "#6E1A12"])
     expr_cmap = LinearSegmentedColormap.from_list("expr", ["#F3F4F5", "#9FB8C9", "#2C6E9B", "#123B57"])
     italic_states = ("Fibroblasts (col11a1a)", "Fibroblasts (col12a1a)", "Fibroblasts (nppc)")
 
-    # ================= band 1: design + global overview
+    # ================= band 1: design + cell-state flow overview (a)
     tl = data_timeline(pdir)
-    coh = data_cohorts(pdir)
-    sh.panel("a", 0.02, 9.17)
-    ax = sh.ax(0.10, 7.98, 3.30, 1.02); ax.set_axis_off(); ax.set_xlim(0, 3.30); ax.set_ylim(0, 1.02)
-    ax.text(0.0, 1.0, "Adult heart, ventricular cryoinjury (Hu et al. 2022): design", fontsize=st.FS_TITLE,
-            color=st.INK, va="bottom")
-    xs = [0.36, 1.21, 2.06, 2.91]; yh = 0.70
-    for k in range(3):
-        ax.add_patch(FancyArrowPatch((xs[k] + 0.20, yh + 0.02), (xs[k + 1] - 0.20, yh + 0.02), arrowstyle="-|>",
-                                     mutation_scale=5, color=st.INK, lw=0.6, zorder=2))
-        ax.text((xs[k] + xs[k + 1]) / 2, yh + 0.06, ["Ctrl→3", "3→7", "7→30"][k], ha="center", va="bottom",
-                fontsize=st.FS_SUB, color=st.INK)
-    for x, (_, r) in zip(xs, tl.iterrows()):
-        heart(ax, x, yh, 0.105, injured=r["sample"] != "Ctrl")
-        ax.text(x, yh + 0.155, STAGE_LAB[r["sample"]] if r["sample"] != "Ctrl" else "uninjured", ha="center",
-                va="bottom", fontsize=st.FS_AXLAB, color=st.INK)
-        ax.text(x, yh - 0.15, f"{int(r.sample_cells):,} cells", ha="center", va="top", fontsize=st.FS_SUB, color=st.INK)
-        ax.text(x, yh - 0.25, f"{int(r.hearts_total)} libraries", ha="center", va="top", fontsize=st.FS_SUB, color=st.INK)
-    for k, line in enumerate([
-            "Shown: untreated cohort, all author-QC cells, ConfidenceOT-UOT per consecutive pair.",
-            f"Not shown (separate batches): morphine, 6 h analgesia ({coh['morphine']});",
-            f"IWR-1 ({coh['IWR1']}); one DMSO vehicle heart per time point."]):
-        ax.text(0.0, 0.215 - 0.085 * k, line, fontsize=st.FS_SUB, color=st.INK, va="top")
+    data_cohorts(pdir)
+    seg, ribs = data_flow_overview(pdir)
+    sh.panel("a", 0.02, H - 0.03)
+    sh.text(0.22, H - 0.03, "Cell states and ConfidenceOT-UOT gates from the uninjured heart to 30 dpi",
+            fontsize=st.FS_TITLE, color=st.INK, va="top")
+    fx, fw = 0.66, 4.80
+    xlim = (-0.05, len(PAIRS) + 0.05)
+    key_top = max(seg[(seg.step == s) & (seg.side == sd) & seg.group.isin(FLOW_KEY)].share_of_cells.sum()
+                  for s in PAIRS for sd in ("source", "target"))
+    zmax = float(np.ceil(key_top * 100 + 0.1) / 100)
+    axz = sh.ax(fx, 8.80, fw, 0.50); axm = sh.ax(fx, 7.88, fw, 0.84)
+    axz.set_ylim(zmax, -0.20 * zmax); axm.set_ylim(1.0, 0.0)
+    for ax in (axz, axm):
+        ax.set_xlim(*xlim)
+    draw_flow([axm, axz], seg, ribs, axz)
+    axz.set_yticks(np.arange(0, zmax + 1e-9, 0.02)); axz.set_yticklabels([f"{int(round(v * 100))}" for v in axz.get_yticks()])
+    axz.spines["left"].set_bounds(0, zmax); axz.set_xticks([])
+    axz.set_ylabel(f"% of cells\n(top {int(round(zmax * 100))}%)", fontsize=st.FS_SUB, labelpad=2)
+    axm.set_yticks([0, 0.5, 1]); axm.set_yticklabels(["0", "50", "100"]); axm.set_ylabel("% of cells", labelpad=2)
+    for ax in (axz, axm):
+        st.tidy(ax)
+        ax.spines["bottom"].set_visible(False)
+    axm.tick_params(axis="x", length=0, pad=2)
+    axm.set_xticks(range(4))
+    axm.set_xticklabels([f"{'uninjured' if r['sample'] == 'Ctrl' else STAGE_LAB[r['sample']]}\n"
+                         f"{int(r.sample_cells):,} cells, {int(r.hearts_total)} lib." for _, r in tl.iterrows()],
+                        fontsize=st.FS_SUB)
+    # the strip magnifies the top of every bar: mark that range on the full-scale axis and join the two
+    for xe in xlim:
+        sh.fig.add_artist(ConnectionPatch((xe, zmax), (xe, 0.0), coordsA=axz.transData, coordsB=axm.transData,
+                                          color=st.GUIDE, lw=0.5, ls=(0, (2, 1.5))))
+    axm.add_patch(Rectangle((xlim[0], 0), xlim[1] - xlim[0], zmax, facecolor="none", edgecolor=st.RULE, lw=0.4,
+                            ls=(0, (2, 1.5)), clip_on=False, zorder=6))
+    # heart glyphs above the time points (inch axis so that the glyph keeps its shape)
+    hh = 0.16
+    axh = sh.ax(fx, 9.36, fw, hh); axh.set_axis_off(); axh.set_xlim(0, fw); axh.set_ylim(0, hh)
+    for k, (_, r) in enumerate(tl.iterrows()):
+        xi = (k - xlim[0]) / (xlim[1] - xlim[0]) * fw
+        heart(axh, xi, hh * 0.55, 0.055, injured=r["sample"] != "Ctrl")
+    for k, lab in enumerate(["Ctrl→3", "3→7", "7→30"]):
+        xi = (k + 0.5 - xlim[0]) / (xlim[1] - xlim[0]) * fw
+        axh.text(xi, hh * 0.55, lab + " dpi pair", ha="center", va="center", fontsize=st.FS_SUB, color=st.INK)
+    # legend
+    lx, ly, ld = 5.80, 9.36, st.leading(st.FS_SUB) * 1.25
+    for k, g in enumerate(FLOW_GROUPS):
+        yy = ly - k * ld
+        sh.fig.patches.append(Rectangle((lx / W, (yy - 0.03) / H), 0.08 / W, 0.06 / H, transform=sh.fig.transFigure,
+                                        figure=sh.fig, facecolor=FLOW_COL[g], lw=0))
+        sh.text(lx + 0.12, yy, FLOW_LABEL[g], va="center", fontsize=st.FS_SUB,
+                color=FLOW_COL[g] if g in FLOW_KEY else st.INK,
+                fontstyle="italic" if g in italic_states else "normal")
+    y0 = ly - len(FLOW_GROUPS) * ld - 0.05
+    hatch_lw = plt.rcParams["hatch.linewidth"]; plt.rcParams["hatch.linewidth"] = 0.45
+    for k, (lab, kind) in enumerate((("retained cells", "solid"), ("rejected cells", "hatch"),
+                                     ("retained-block coupling", "band"))):
+        yy = y0 - k * ld
+        fc = {"solid": "#6B7177", "hatch": tint("#6B7177"), "band": "#6B7177"}[kind]
+        sh.fig.patches.append(Rectangle((lx / W, (yy - 0.03) / H), 0.08 / W, 0.06 / H, transform=sh.fig.transFigure,
+                                        figure=sh.fig, facecolor=fc, edgecolor="#6B7177",
+                                        hatch="//////" if kind == "hatch" else None, lw=0,
+                                        alpha=0.40 if kind == "band" else 1.0))
+        sh.text(lx + 0.12, yy, lab, va="center", fontsize=st.FS_SUB)
+    plt.rcParams["hatch.linewidth"] = hatch_lw
 
+    # ================= b: rejected fraction per author cell type (one quantity, one scale)
     hm = data_heatmap(pdir)
-    sh.panel("b", 3.55, 9.17)
-    axb = sh.ax(4.42, 5.42, 2.30, 3.35)
+    sh.panel("b", 0.02, 7.42)
+    sh.text(0.22, 7.42, "Rejected fraction per author cell state and side", fontsize=st.FS_TITLE, color=st.INK, va="top")
+    axb = sh.ax(1.02, 6.70, 5.52, 0.56)
     M = hm.pivot_table(index="cell_type", columns=["step", "side"], values="rejected_fraction", dropna=False)
     M = M.reindex(index=HEAT_ORDER, columns=pd.MultiIndex.from_tuples(HEAT_COLS))
-    V = M.to_numpy(float)
+    V = M.to_numpy(float).T  # rows: pair x side, columns: cell types
     axb.imshow(np.ma.masked_invalid(V), cmap=seq, vmin=0, vmax=1, aspect="auto", interpolation="nearest")
     for i in range(V.shape[0]):
         for j in range(V.shape[1]):
@@ -333,26 +518,24 @@ def stage_plot(a) -> None:
             else:
                 axb.text(j, i, "1" if V[i, j] >= 0.995 else f"{V[i, j]:.2f}".lstrip("0"), ha="center", va="center",
                          fontsize=st.FS_MIN, color="white" if V[i, j] > 0.55 else st.INK)
-    axb.set_yticks(range(len(HEAT_ORDER)))
-    axb.set_yticklabels([HEAT_LABEL.get(x, x) for x in HEAT_ORDER], fontsize=st.FS_MIN)
-    for t, ct in zip(axb.get_yticklabels(), HEAT_ORDER):
-        if ct in ("Fibroblasts (col11a1a)", "Fibroblasts (col12a1a)", "Fibroblasts (nppc)", "Myelin cells"):
+    axb.set_xticks(range(len(HEAT_ORDER)))
+    axb.set_xticklabels([HEAT_LABEL.get(x, x) for x in HEAT_ORDER], fontsize=st.FS_MIN, rotation=90)
+    for t, ct in zip(axb.get_xticklabels(), HEAT_ORDER):
+        if ct in FLOW_KEY:
             t.set_color(C[ct])
         if ct in italic_states:
             t.set_fontstyle("italic")
-    axb.set_xticks(range(6)); axb.set_xticklabels(["source", "target"] * 3, fontsize=st.FS_MIN, rotation=90)
+    axb.set_yticks(range(6))
+    axb.set_yticklabels([f"{p} {s}" for p in ("Ctrl→3", "3→7", "7→30") for s in ("src", "tgt")],
+                        fontsize=st.FS_MIN)
     axb.tick_params(length=1.2, pad=1)
-    axb.xaxis.tick_top(); axb.xaxis.set_label_position("top")
-    for k, lab in enumerate(["Ctrl→3 dpi", "3→7 dpi", "7→30 dpi"]):
-        axb.text(2 * k + 0.5, len(HEAT_ORDER) - 0.1, lab, ha="center", va="top", fontsize=st.FS_SUB, color=st.INK)
     for s in axb.spines.values():
         s.set_visible(False)
     for k in (1.5, 3.5):
-        axb.axvline(k, color="white", lw=1.4)
+        axb.axhline(k, color="white", lw=1.4)
     for k in (10.5, 12.5, 15.5, 19.5, 23.5, 29.5):
-        axb.axhline(k, color="white", lw=0.9)
-    sh.text(3.72, 9.17, "Rejected fraction per cell state and side", fontsize=st.FS_TITLE, color=st.INK, va="top")
-    cax = sh.ax(6.86, 7.20, 0.07, 1.15)
+        axb.axvline(k, color="white", lw=0.9)
+    cax = sh.ax(6.70, 6.70, 0.06, 0.56)
     cax.imshow(np.linspace(1, 0, 100)[:, None], aspect="auto", cmap=seq, extent=(0, 1, 0, 1))
     cax.set_xticks([]); cax.yaxis.tick_right(); cax.set_yticks([0, 0.5, 1])
     cax.tick_params(length=1.2, labelsize=st.FS_SUB, pad=1)
@@ -361,19 +544,20 @@ def stage_plot(a) -> None:
     cax.set_title("rejected\nfraction", fontsize=st.FS_SUB, pad=3, color=st.INK)
 
     # ================= band 2: fibroblast remodelling
-    sh.text(0.02, 7.86, "Fibroblast remodelling", fontsize=st.FS_AXLAB + 0.6, color=C["Fibroblasts (col11a1a)"], va="top")
+    sh.fig.add_artist(Line2D([0.02 / W, 7.15 / W], [6.06 / H, 6.06 / H], color=st.GUIDE, lw=0.6))
+    sh.text(0.02, 6.00, "Fibroblast remodelling", fontsize=st.FS_AXLAB + 0.6, color=C["Fibroblasts (col11a1a)"], va="top")
     pooled, per = data_fib_time(pdir)
-    sh.panel("c", 0.02, 7.70)
-    lg = sh.ax(0.40, 7.28, 3.4, 0.10); lg.set_axis_off()
+    sh.panel("c", 0.02, 5.80)
+    lg = sh.ax(0.40, 5.70, 3.3, 0.10); lg.set_axis_off()
     hs = [Line2D([], [], marker="o", ls="", color=st.INK, ms=2.4, alpha=0.6, label="whole-heart library"),
           Line2D([], [], marker="^", ls="", color=st.INK, ms=2.4, alpha=0.6, label="atrium library"),
           Line2D([], [], marker="v", ls="", color=st.INK, ms=2.4, alpha=0.6, label="ventricle library"),
           Line2D([], [], marker="o", ls="-", lw=1.0, color=st.INK, ms=2.8, label="pooled")]
     lg.legend(handles=hs, ncol=4, loc="center left", frameon=False, fontsize=st.FS_SUB, handletextpad=0.3,
-              columnspacing=0.9, borderaxespad=0)
-    x0, w, gap = 0.42, 0.52, 0.215
+              columnspacing=0.8, borderaxespad=0)
+    x0, w, gap = 0.42, 0.46, 0.26
     for k, ct in enumerate(FIB_TIME):
-        ax = sh.ax(x0 + k * (w + gap), 5.92, w, 1.24); st.tidy(ax)
+        ax = sh.ax(x0 + k * (w + gap), 4.66, w, 0.86); st.tidy(ax)
         p = per[per.cell_type == ct]
         for si, s in enumerate(STAGES):
             q = p[p["sample"] == s]
@@ -391,13 +575,13 @@ def stage_plot(a) -> None:
                      fontstyle="italic" if ct in italic_states else "normal")
         if k == 0:
             ax.set_ylabel("% of library cells")
-    sh.text(x0 + 2.5 * w + 2 * gap, 5.66, "dpi (C, uninjured control)", ha="center", va="center",
+    sh.text(x0 + 2.5 * w + 2 * gap, 4.42, "dpi (C, uninjured control)", ha="center", va="center",
             fontsize=st.FS_AXLAB, color=st.INK)
 
     # d: embedding
-    sh.panel("d", 0.02, 5.28)
+    sh.panel("d", 0.02, 4.26)
     emb_ok = emb_path.exists()
-    axd1 = sh.ax(0.10, 3.22, 1.38, 1.80); axd2 = sh.ax(1.54, 3.22, 1.38, 1.80)
+    axd1 = sh.ax(0.12, 3.26, 1.40, 0.92); axd2 = sh.ax(1.66, 3.26, 1.40, 0.92)
     for ax in (axd1, axd2):
         ax.set_xticks([]); ax.set_yticks([])
         for s in ax.spines.values():
@@ -432,7 +616,8 @@ def stage_plot(a) -> None:
                     handletextpad=0.1, borderaxespad=0, ncol=1)
         keys = ["Fibroblasts (col12a1a)", "Fibroblasts (col11a1a)", "Fibroblasts (nppc)", "Fibroblasts (proliferating)",
                 "Fibroblasts (const.)", "Fibroblasts (cxcl12a)", "Fibroblasts (cfd)", "Epicardium", "other fibroblasts"]
-        hs = [Line2D([], [], marker="o", ls="", ms=2.6, color=C[k], label=SHORT.get(k, k)) for k in keys]
+        hs = [Line2D([], [], marker="o", ls="", ms=2.6, color=C[k],
+                     label="spock3, mpeg1.1" if k == "other fibroblasts" else SHORT.get(k, k)) for k in keys]
         axd1.legend(handles=hs, loc="upper left", bbox_to_anchor=(0.0, -0.01), frameon=False, fontsize=st.FS_SUB,
                     handletextpad=0.05, borderaxespad=0, ncol=3, columnspacing=0.35)
     else:
@@ -441,12 +626,12 @@ def stage_plot(a) -> None:
                     transform=ax.transAxes, fontsize=st.FS_ANNOT, color=st.INK)
             ax.add_patch(Rectangle((0, 0), 1, 1, transform=ax.transAxes, fill=False, ec=st.GUIDE, lw=0.5))
 
-    # f: retained vs rejected col11a1a markers (next to the embedding)
+    # e: retained vs rejected col11a1a markers
     fg = ["col12a1a", "postnb", "fn1b", "mmp2", "dcn", "lum", "col6a1", "aldh1a2", "col11a1a", "tnc", "tagln",
           "loxl2a", "tnfaip6", "eno1a"]
     gf = data_genes(pdir, UNITS["3dpi->7dpi"], "source", "Fibroblasts (col11a1a)", fg, "e_col11a1a_markers")
-    sh.panel("e", 3.02, 5.28)
-    axf = sh.ax(3.52, 3.30, 0.50, 1.78)
+    sh.panel("e", 3.84, 5.80)
+    axf = sh.ax(4.36, 3.52, 0.48, 1.98)
     mean = np.c_[gf.mean_lognorm_retained, gf.mean_lognorm_rejected]
     det = np.c_[gf.detection_retained, gf.detection_rejected]
     dotplot(axf, fg, [f"ret.\n{int(gf.retained_cells.iloc[0])}", f"rej.\n{int(gf.rejected_cells.iloc[0])}"],
@@ -455,11 +640,11 @@ def stage_plot(a) -> None:
     axf.tick_params(axis="x", labelsize=st.FS_SUB)
     ptitle(axf, "3 dpi col11a1a", pad=3)
 
-    # e: where retained source mass goes
+    # f: where retained source mass goes
     f37 = data_flows(pdir, "3dpi->7dpi", ["Fibroblasts (col11a1a)"], "f_flows_3to7")
     f730 = data_flows(pdir, "7dpi->30dpi", ["Fibroblasts (col12a1a)", "Fibroblasts (nppc)"], "f_flows_7to30")
-    sh.panel("f", 4.18, 5.28)
-    axe = sh.ax(4.98, 4.06, 2.12, 0.98)
+    sh.panel("f", 5.02, 5.80)
+    axe = sh.ax(5.80, 4.74, 1.32, 0.82)
     order = ["Fibroblasts (col12a1a)", "Fibroblasts (col11a1a)", "Fibroblasts (nppc)", "Fibroblasts (proliferating)",
              "Fibroblasts (const.)", "Fibroblasts (cxcl12a)", "Fibroblasts (cfd)", "other fibroblasts", "Epicardium",
              "Endocardium", "Cardiomyocytes", "Smooth muscle cells", "Macrophages", "Myelin cells", "other"]
@@ -474,17 +659,17 @@ def stage_plot(a) -> None:
     for t in axe.get_yticklabels():
         t.set_fontsize(st.FS_SUB)
     axe.set_xlabel("share of retained outgoing mass")
-    ptitle(axe, "Target states of retained source cells", pad=3)
+    ptitle(axe, "Targets of retained sources", pad=3)
     used = [g for g in order if any(r[1].get(g, 0) > 0.004 for r in rows)]
-    lge = sh.ax(4.30, 3.10, 2.85, 0.42); lge.set_axis_off()
+    lge = sh.ax(5.06, 3.62, 2.10, 0.60); lge.set_axis_off()
     lge.legend(handles=[Rectangle((0, 0), 1, 1, color=C[g], label=SHORT.get(g, g).replace("Smooth muscle cells", "smooth muscle")
                                   .replace("other fibroblasts", "other fib.").replace("Cardiomyocytes", "CM"))
-                        for g in used], ncol=5, loc="upper left", frameon=False, fontsize=st.FS_SUB, handlelength=0.9,
+                        for g in used], ncol=3, loc="upper left", frameon=False, fontsize=st.FS_SUB, handlelength=0.9,
                handleheight=0.7, handletextpad=0.3, columnspacing=0.55, borderaxespad=0)
 
     # ================= band 3: Myelin / Schwann-like cells
-    sh.fig.add_artist(Line2D([0.02 / W, 7.15 / W], [2.96 / H, 2.96 / H], color=st.GUIDE, lw=0.6))
-    sh.text(0.02, 2.90, "Myelin (Schwann-like) cells", fontsize=st.FS_AXLAB + 0.6, color=C["Myelin cells"], va="top")
+    sh.fig.add_artist(Line2D([0.02 / W, 7.15 / W], [2.91 / H, 2.91 / H], color=st.GUIDE, lw=0.6))
+    sh.text(0.02, 2.86, "Myelin (Schwann-like) cells", fontsize=st.FS_AXLAB + 0.6, color=C["Myelin cells"], va="top")
 
     ig = ["mbpa", "mbpb", "mpz", "plp1b", "sox10", "foxd3", "egr2b", "elavl3", "snap25a", "col1a1a", "kdrl", "mfap4"]
     idt = data_myelin_identity(pdir, ig)
@@ -593,7 +778,7 @@ def stage_plot(a) -> None:
                ncol=4, loc="upper left", frameon=False, fontsize=st.FS_SUB, handlelength=0.9, handleheight=0.7,
                handletextpad=0.3, columnspacing=0.55, borderaxespad=0)
 
-    # shared expression keys (f, g, j)
+    # shared expression keys (e, g, j)
     colorbar(sh, 5.10, 0.50, 0.55, 0.06, expr_cmap, VMAX, "mean log expr. (e, g, j)", ticks=[0, VMAX])
     sz = sh.ax(5.95, 0.34, 0.95, 0.40); sz.set_axis_off(); sz.set_xlim(0, 3); sz.set_ylim(0, 1)
     for k, d in enumerate((0.25, 0.5, 1.0)):
@@ -602,15 +787,18 @@ def stage_plot(a) -> None:
     sz.text(1.5, 0.92, "cells detected", ha="center", va="bottom", fontsize=st.FS_SUB, color=st.INK)
 
     src = [
-        ("a", "a_timeline.tsv; a_cohorts.tsv", "zf_bio_20261217/tables/census.tsv, census_per_heart.tsv (32_, job 1245599)"),
-        ("b", "b_rejected_fraction_by_type.tsv", "zf_bio_20261217/tables/rejection_landscape.tsv (32_; gates of job 1241553)"),
+        ("a", "a_flow_segments.tsv; a_flow_ribbons.tsv; a_timeline.tsv; a_cohorts.tsv",
+         "segments: zf_bio_20261217/tables/rejection_landscape.tsv (32_, job 1245599; production gates of job 1241553); "
+         "ribbons: flows_all_methods.tsv.gz, method 'ConfidenceOT-UOT (retained block)' (production flows.tsv, support active); "
+         "time-point counts: census.tsv, census_per_heart.tsv"),
+        ("b", "b_rejected_fraction_by_type.tsv", "zf_bio_20261217/tables/rejection_landscape.tsv (32_; gates of job 1241553), transposed: cell types on x"),
         ("c", "c_fibroblast_share_pooled.tsv; c_fibroblast_share_per_library.tsv", "zf_bio_20261217/tables/census*.tsv"),
         ("d", "d_embedding_cells.tsv.gz", "34_ embed stage (TACC) on zf_full_20261216 coords.npz + cells.tsv.gz + h5ad"),
         ("e", "e_col11a1a_markers.tsv", "zf_two_stories_20261217/tables/retained_vs_rejected_genes.tsv.gz (33_, job 1245809)"),
         ("f", "f_flows_3to7*.tsv; f_flows_7to30*.tsv", "zf_bio_20261217/tables/flows_all_methods.tsv.gz, method 'ConfidenceOT-UOT (retained block)'"),
-        ("g", "h_myelin_identity_markers.tsv; g_identity_columns.tsv", "zf_two_stories_20261217/tables/B_marker_panel.tsv (33_)"),
-        ("h", "i_myelin_share_per_library.tsv", "zf_two_stories_20261217/tables/B_myelin_per_heart.tsv (33_)"),
-        ("i", "j_myelin_core_positive.tsv", "zf_two_stories_20261217/tables/focus_cell_programmes.tsv.gz (33_)"),
+        ("g", "g_myelin_identity_markers.tsv; g_identity_columns.tsv", "zf_two_stories_20261217/tables/B_marker_panel.tsv (33_)"),
+        ("h", "h_myelin_share_per_library.tsv", "zf_two_stories_20261217/tables/B_myelin_per_heart.tsv (33_)"),
+        ("i", "i_myelin_core_positive.tsv", "zf_two_stories_20261217/tables/focus_cell_programmes.tsv.gz (33_)"),
         ("j", "j_myelin_markers_3to7_target.tsv; j_myelin_markers_7to30_source.tsv", "retained_vs_rejected_genes.tsv.gz (33_)"),
         ("k", "k_myelin_flows_*.tsv", "zf_bio_20261217/tables/flows_all_methods.tsv.gz, retained block"),
     ]
