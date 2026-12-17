@@ -131,9 +131,23 @@ def load_cells():
     for unit, side, _ in UNITS:
         tag = "lost" if side == "source" else "emerged"
         case = "population_lost" if side == "source" else "population_emerged"
-        c = pd.read_csv(CELLS / unit / "cells.tsv", sep="\t").rename(columns={"rejected": "rejected_grid", "retained": "retained_grid"})
         s1 = pd.read_csv(S1G / f"s1_L5_rep1_{case}_C1_gates.tsv.gz", sep="\t")
         s1 = s1[s1.solver == "confidenceot"][["side", "cell", "group", "should_reject", "rejected"]]
+        if not (CELLS / unit / "cells.tsv").exists():   # coordinates pending: gates and truth only, no scatter
+            c = s1.rename(columns={"cell": "observation_id"}).copy()
+            for col in ("should_reject", "rejected"):
+                c[col] = c[col].astype(bool)
+            c["shared"] = ~c.group.isin(c.loc[c.should_reject, "group"].unique())
+            summ = {"sides": {s: prf(c[c.side == s]) for s in ("source", "target")}, "pending": True}
+            pp = (c.groupby(["side", "group", "shared"]).agg(cells=("rejected", "size"), rejected=("rejected", "sum")).reset_index())
+            pp["rejected_fraction"] = pp.rejected / pp.cells
+            out[unit] = (c, summ, pp)
+            pp.to_csv(SRC / f"f_per_population_{tag}_L5_rep1.tsv", sep="\t", index=False)
+            pd.DataFrame([{"unit": unit, "side": s} | summ["sides"][s] for s in ("source", "target")]).to_csv(
+                SRC / f"f_confusion_{tag}_L5_rep1.tsv", sep="\t", index=False)
+            print(f"{unit}: no cells.tsv (job 1245737 pending), panel f scatter left empty")
+            continue
+        c = pd.read_csv(CELLS / unit / "cells.tsv", sep="\t").rename(columns={"rejected": "rejected_grid", "retained": "retained_grid"})
         s1 = s1.rename(columns={"cell": "observation_id", "group": "group_s1", "should_reject": "should_reject_s1"})
         c = c.merge(s1, on=["side", "observation_id"], how="inner", validate="one_to_one")
         assert len(c) == len(s1), "cells of the S1 gate missing in the coordinates"
@@ -158,6 +172,8 @@ def load_cells():
                           "s1_vs_grid_gate_differ": int((d.rejected != d.rejected_grid).sum()),
                           "s1_vs_refit_gate_differ": int((d.rejected != d.rejected_refit).sum()),
                           "grid_vs_refit_gate_differ": int((d.rejected_grid != d.rejected_refit).sum())})
+    if not agree:
+        return out
     agree = pd.DataFrame(agree)
     agree.to_csv(SRC / "f_gate_agreement.tsv", sep="\t", index=False)
     print(agree.to_string(index=False))
@@ -174,6 +190,21 @@ def panel_f(sh, cells, y0, y1):
         yb = y1 - 0.50 - (k + 1) * row_h + 0.10
         sz = 0.86 * row_h
         sh.text(0.16, yb + sz / 2, title, fontsize=fs.FS_ANNOT, va="center", ha="center", rotation=90, color=fs.INK)
+        if summ.get("pending"):
+            ax = sh.ax(0.40, yb, 4 * sz + 3 * 0.10, sz); fs.blank(ax); ax.set_axis_on(); ax.set_xticks([]); ax.set_yticks([])
+            for sp in ax.spines.values():
+                sp.set_visible(True); sp.set_color(fs.GUIDE); sp.set_linewidth(0.5); sp.set_linestyle((0, (3, 2)))
+            ax.text(0.5, 0.5, "Scatter pending: UMAP coordinates of these cells come from TACC job 1245737\n"
+                    "(true population | gate vs truth, source and target). Gates and counts at right are the stored S1 gates.",
+                    ha="center", va="center", fontsize=fs.FS_ANNOT, color=fs.INK, transform=ax.transAxes)
+        else:
+            draw_scatter(sh, c, k, yb, sz)
+        draw_bars(sh, k, qside, summ, pp, yb, sz)
+    draw_legend(sh, y1)
+
+
+def draw_scatter(sh, c, k, yb, sz):
+    if True:
         xl = (c.umap1.min(), c.umap1.max()); yl = (c.umap2.min(), c.umap2.max())
         pad = 0.04 * (xl[1] - xl[0]), 0.04 * (yl[1] - yl[0])
         for j, (side, kind) in enumerate((("source", "truth"), ("target", "truth"), ("source", "gate"), ("target", "gate"))):
@@ -197,6 +228,10 @@ def panel_f(sh, cells, y0, y1):
                                rasterized=True, zorder=2 if o == "correct retention" else 3)
                 if k == 0:
                     ax.set_title(f"{side.capitalize()}: gate vs truth", pad=1.5, fontsize=fs.FS_ANNOT)
+
+
+def draw_bars(sh, k, qside, summ, pp, yb, sz):
+    if True:
         # per-population rejected fraction, both sides, and the counts of the query side
         xa = 0.40 + 4 * (sz + 0.10) + 0.36
         ax = sh.ax(xa, yb + 0.14, 0.92, sz - 0.16); fs.tidy(ax)
@@ -220,6 +255,9 @@ def panel_f(sh, cells, y0, y1):
                f"precision {q['precision']:.3f}\nrecall {q['recall']:.3f}\nF1 {q['f1']:.3f}\n"
                f"{oside.capitalize()} {o['cells']:,} cells\nfalse rejection {o['false_rejection_rate']:.3f}")
         sh.text(xa + 1.02, yb + sz + 0.02, txt, fontsize=fs.FS_SMALL, va="top", ha="left", color=fs.INK, linespacing=1.15)
+
+
+def draw_legend(sh, y1):
     # legends (one line, under the panel title)
     h = [Line2D([], [], marker="o", ls="none", ms=3, color=fs.POP[i], label=f"G{i + 1}" + (" (no counterpart)" if i == 4 else "")) for i in range(5)]
     h += [Line2D([], [], marker="o", ls="none", ms=3, color=OUTCOME[o], label=o) for o in OUTCOME]
