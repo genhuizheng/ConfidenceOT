@@ -46,8 +46,11 @@ is undefined here, which is why this case is not in b-d.
     retained x retained block comes from the source side alone: the one-sided reject-all.
   - Target-side rejected fraction: 0.99 at L0, 0.32 at L1 (one of three simulations 0.95, two near 0), 0.95 at L2 and 0
     at L3-L5. This is why raw target-side recall is low although the effective-readout F1 in g is near 1.
-- CINEMA-OT tutorial: the package Sinkhorn returned NaN on 10 of 15 units. Bars are means of the remaining fits (L1 1,
-  L2 2, L3 1, L4 1 of 3); at L5 every fit failed ("failed").
+- CINEMA-OT tutorial (the authors' tutorial settings) did not finish on 10 of 15 units. On those units the package
+  Sinkhorn returned NaN, and the declared fallback solver did not converge: its marginal error stays at 8-11 x 10^-4
+  against a tolerance of 1e-7, and reaching its 100,000-iteration cap would take 2.6-5.6 days per unit. The settings
+  were not changed. Bars are means of the finished fits (L1 1, L2 2, L3 1, L4 1 of 3); at L5 no fit finished ("did not
+  finish"). CINEMA-OT default finished all 15.
 - `source_data/e_disjoint_matched_mass.tsv` (with the number of fits per bar).
 
 **f**, Cell-level matching.

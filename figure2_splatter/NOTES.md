@@ -64,8 +64,12 @@ Consequences:
 - moscot unbalanced matches with high correct-group share by transporting little mass (0.25-0.57).
 - moscot balanced / temporal L1-L4 all-shared fits stopped at the iteration cap with marginals off by up to 4.7%; their
   bars are flagged.
-- CINEMA-OT tutorial failed numerically (package Sinkhorn returned NaN) on 10 of 15 disjoint units. Disjoint results are
-  shown in panel e as matched mass (correct-group share is undefined there); the failed units are marked.
+- CINEMA-OT tutorial did not finish on 10 of 15 disjoint units under the authors' tutorial settings. The package
+  Sinkhorn returned NaN; the declared fallback (POT epsilon-scaling Sinkhorn, tolerance 1e-7, cap 100,000) plateaus at
+  a marginal error of 8-11 x 10^-4, and its cap would take 2.6-5.6 days per unit (RESULTS_SPLATTER_N5000.md, job
+  1184081). The settings were not changed and the rows were not rerun with a smaller cap (user 2026-12-16). CINEMA-OT
+  default finished all 15. Disjoint results are shown in panel e as matched mass (correct-group share is undefined
+  there); the unfinished units are marked "did not finish".
 - L5 combines batch, perturbation and unequal proportions. Its drop is driven by population imbalance (balanced-plan
   ceiling 0.75; emerged G5 is 8% of the target), not by more depth noise.
 - The disjoint-case F1 in g uses the protocol's effective readout; raw target-side recall is lower (0.25-0.52 at C1).

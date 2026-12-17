@@ -93,9 +93,11 @@ def load():
             if d.empty:
                 dis.append({"method": m, "level": lv, "status": "not run", "n": 0, "fits": 0}); continue
             mu, sd = mstd(d.wrong_mass)
-            dis.append({"method": m, "level": lv, "status": "ok" if d.wrong_mass.notna().any() else "failed",
+            # a fit without a result: CINEMA-OT tutorial's package Sinkhorn returned NaN and its declared fallback
+            # never reached its tolerance before the job time limit (RESULTS_SPLATTER_N5000.md); "did not finish"
+            dis.append({"method": m, "level": lv, "status": "ok" if d.wrong_mass.notna().any() else "did not finish",
                         "n": int(d.wrong_mass.notna().sum()), "fits": len(d), "wrong_mass_mean": mu, "wrong_mass_sd": sd,
-                        "rows_numerical_failure": int(d.flag.str.startswith("numerical failure").sum())})
+                        "rows_did_not_finish": int(d.flag.str.startswith("numerical failure").sum())})
     dis = pd.DataFrame(dis)
     dis.to_csv(SRC_DATA / "e_disjoint_matched_mass.tsv", sep="\t", index=False)
 
@@ -199,8 +201,8 @@ def disjoint_panel(sh, dis, letter, y0, title):
         for j, mth in enumerate(METHODS):
             x = i + (j - (nm - 1) / 2) * w
             r = d.loc[(lv, mth)]
-            if r.status == "failed":
-                ax.text(x, 0.04, "failed", ha="center", va="bottom", fontsize=fs.FS_ANNOT - 0.4, color=fs.INK, rotation=90)
+            if r.status == "did not finish":
+                ax.text(x, 0.04, "did not finish", ha="center", va="bottom", fontsize=fs.FS_ANNOT - 0.4, color=fs.INK, rotation=90)
                 continue
             if r.status != "ok":
                 continue
