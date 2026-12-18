@@ -65,8 +65,14 @@ def stage_embed(a) -> None:
     man = pd.read_csv(a.root / "manifest.csv").set_index("pair_id")
     files = {"Ctrl": man.loc[UNITS[0], "source_h5ad"], "3dpi": man.loc[UNITS[0], "target_h5ad"],
              "7dpi": man.loc[UNITS[1], "target_h5ad"], "30dpi": man.loc[UNITS[2], "target_h5ad"]}
-    assert man.loc[UNITS[1], "source_h5ad"] == files["3dpi"] and man.loc[UNITS[2], "source_h5ad"] == files["7dpi"]
     A = {t: ad.read_h5ad(files[t]) for t in TIMES}
+    # each pair has its own input files: the intermediate time point must hold the same cells, in the same order,
+    # in the target file of the earlier pair and the source file of the later pair
+    for t, u in (("3dpi", UNITS[1]), ("7dpi", UNITS[2])):
+        other = ad.read_h5ad(man.loc[u, "source_h5ad"], backed="r")
+        assert (other.obs["Cell"].astype(str).to_numpy() == A[t].obs["Cell"].astype(str).to_numpy()).all(), t
+        assert list(other.var_names) == list(A[t].var_names), t
+        other.file.close()
     k0 = list(gene_keys(A["Ctrl"]))
     for t in TIMES[1:]:
         assert list(gene_keys(A[t])) == k0, f"gene keys differ: {t}"
