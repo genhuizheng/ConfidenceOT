@@ -65,9 +65,11 @@ The user asked to clear the old application code, results and md files and the o
 **Old application decks and their builders:**
 - In `report_20261118/out/`: `ConfidenceOT_bio_20261202_main`, `ConfidenceOT_bio_20261202_more_applications`, `ConfidenceOT_bio_20261202_sciplex2_zebrafish` and `ConfidenceOT_bio_applications_20261202`, each as .pptx and .pdf.
 - The `bio_results_package_20261216/` contents. `slides/Progress_report_20261216.pptx` is kept: it was open in PowerPoint at the time and is a progress report, not an application deck.
+- The main decks `ConfidenceOT_20261118{,_v2,_v3,_v4}` (.pptx and .pdf), their slide renders (`out/render*`) and the layout-test deck `out_layoutcheck/` (user 2026-12-17). `Progress_report_20261216.pptx` stays.
 - Builders: `report_20261118/{build_bio_deck,bio_deck_content,split_bio_deck,two_app_deck,package_bio_results}.py` and `BIO_MAIN_APPLICATIONS_NOTE.md`.
 
 **Kept on purpose:**
-- `report_20261118/STORYLINE.md`, `build_deck.py`, `fig_apps.py` and `figstyle.py` (the main progress deck and the shared style module);
-- the main progress decks `ConfidenceOT_20261118*.pptx`;
+- `report_20261118/STORYLINE.md`, `build_deck.py`, `fig_apps.py` and `figstyle.py` (the main-deck builder and the shared style module; the decks themselves were deleted, the code can rebuild them);
+- `report_20261118/out/Figure*/` and `Supplementary/` (figure panels, not decks);
+- `Progress_report_20261216.pptx`;
 - `CELL_AUDIT_20261216.md`.
