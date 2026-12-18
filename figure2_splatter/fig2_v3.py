@@ -12,7 +12,7 @@ Inputs:
     tables/F1_BY_SCENARIO_per_fit.tsv   g, h (per-fit Rejection F1, effective readout)
     TRANSITIONS_n5000.tsv               g, h reject-all reference (summarize_n5000.unmatched_share; 2p / (1 + p))
   CELLS = results/ot_depth_benchmark_20261117/figure2_cell_level_20261217/out
-    <unit>/cells.tsv   f coordinates (tacc/cell_level_unit.py, TACC job 1245737: UMAP of the recomputed C1 coordinates;
+    <unit>/cells.tsv   f coordinates (tacc/cell_level_unit.py, TACC job 1246121: UMAP of the recomputed C1 coordinates;
                                         also the grid's stored C1 gate and the refit gate, for the agreement table)
   S1_GATES = .../figure2_cell_level_20261217/s1_gates/s1_L5_rep1_<case>_C1_gates.tsv.gz   f plotted gate: the S1 C1
                                         ConfidenceOT-UOT gate (splatter_n5000 rows, the gate behind panel g), with truth

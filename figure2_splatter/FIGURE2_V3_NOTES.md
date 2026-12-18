@@ -132,7 +132,9 @@ emerged, Case 3).
      seed (`v3_common.representations`, seed 20260925 + manifest index), refits the gate, and computes the UMAP
      (cosine, 30 neighbours, min_dist 0.3, seed 20261217).
    - The gate drawn is the stored S1 gate. The S1-vs-grid and S1-vs-refit agreement per side is in
-     `f_gate_agreement_<tag>.tsv`; see the numbers below.
+     `f_gate_agreement_<tag>.tsv`.
+   - TACC job 1246121 (2026-12-17, all six units): the S1 gate, the stored grid gate and the refit gate agree on every
+     cell of every side, for the two f units and the four extreme units (0 cells differ in each of the 12 unit-sides).
 2. **L5 grid gates come from a different Python environment.**
    - The L1-L5 grid ran in the 2026-11-04 conda environment. The L0/L6 grid and the refit ran in the venv.
    - On the check rows, the two environments differ by at most 10 of 5,000 cells per side and by at most 0.0016 in F1.
@@ -147,10 +149,8 @@ emerged, Case 3).
 4. **b-d reward purity, not coverage.**
    - moscot unbalanced transports about one third of the mass even in Case 1 (0.34), yet it has the highest correct
      share.
-   - Per-cell masses of the gate-free methods were not stored, so these methods have no cell-level rejection. A
-     cutoff-based rejection for them is defined (`benchmark/comparator_rejection.py`: u = clip(1 - n·row sum, 0, 1),
-     reject u > 0.5, oracle cutoff as an upper bound only). It is waiting for the user's confirmation and a TACC refit
-     that saves per-cell masses.
+   - Panel g gives the gate-free methods a cell-level rejection with the fixed cutoff u > 0.5 (user rule
+     2026-12-17); see limitation 8.
 5. **h is four predefined configurations, not the grid.**
    - The v3 grid on L0 + L6 has finished for UOT; the BOT parts are near the end and the collects are pending.
    - Until those results are scored, no claim is made about which configuration is best on L6.
@@ -164,6 +164,7 @@ emerged, Case 3).
 8. **Metric 1 is pending for UOT (entropic) and moscot unbalanced.**
    - Their per-cell masses were never stored, so `cell_mass_cutoff_20261217` refits them: 288 fits, every L0-L6 unit.
    - Each refit is checked against the stored metrics of the original fit.
-   - The TACC submission waits for the user's approval.
+   - Submitted to TACC as job 1246630 (2026-12-17, 4 gg nodes); g shows "pending" for these two methods until it
+     has been scored.
 9. **The readout applied to the cutoff baselines is the protocol's effective readout, as for ConfidenceOT.**
    - The raw readout is written alongside it (`f1_raw_*`).
