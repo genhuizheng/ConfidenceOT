@@ -32,6 +32,8 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--res", default=str(ROOT / "results/ot_depth_benchmark_20261117/n5000_l0l6_20261217"))
 ap.add_argument("--cells", default=str(ROOT / "results/ot_depth_benchmark_20261117/figure2_cell_level_20261217/out"))
 ap.add_argument("--s1-gates", default=str(ROOT / "results/ot_depth_benchmark_20261117/figure2_cell_level_20261217/s1_gates"))
+ap.add_argument("--cutoff", default=str(ROOT / "results/ot_depth_benchmark_20261117/cell_mass_cutoff_20261217/CUTOFF_F1_per_fit.tsv"),
+                help="fixed-cutoff F1 of the gate-free unbalanced plans (cell_mass_cutoff_20261217/score_cutoff.py)")
 ap.add_argument("--out", default=str(HERE / "out_v3_20261217"))
 args = ap.parse_args()
 os.environ["OTDB_N5000_DIR"] = args.res
@@ -80,7 +82,7 @@ EXTREME = (("L6_cells0p25_source__rep1__N5000_rep1_L2_depth_dropout_population_l
             "Target emerged\nL6 T 0.25, sim. 2", "s1_L6_cells0p25_target_rep2_population_emerged_C1_gates.tsv.gz", "emerged_L6T0p25_rep2"))
 OUTCOME = {"correct retention": fs.NEUTRAL, "correct rejection": fs.REJECT, "false rejection": fs.FALSE_REJ,
            "missed rejection": fs.FALSE_RET}
-H = 12.70
+H = 17.75
 Y_A = H - 1.85                         # panel a bottom (a occupies H - 1.85 .. H)
 
 
@@ -319,13 +321,139 @@ def panel_g(sh, summ, y0, y1):
 
 
 def panel_h(sh, summ, y0, y1):
-    f1_axes(sh, y0, 0.78, summ, (UOTV,), COSTS, "h",
+    f1_axes(sh, y0, 0.78, summ, (UOTV,), COSTS, "i",
             "Representation / cost sensitivity: Case 2 Rejection F1 of ConfidenceOT-UOT under C1-C4", y1)
     h = [Line2D([], [], color=COST_STYLE[c]["color"], lw=COST_STYLE[c]["lw"], marker=COST_STYLE[c]["marker"],
                 ms=COST_STYLE[c]["ms"], label=COST_NAME[c]) for c in COSTS]
     sh.fig.legend(handles=h, loc="upper left", bbox_to_anchor=(0.20 / sh.W, (y1 - 0.20) / sh.H), ncol=2, frameon=False,
                   fontsize=fs.FS_LEGEND - 0.6, handlelength=1.8, columnspacing=1.0, handletextpad=0.35, labelspacing=0.2,
                   borderaxespad=0.0)
+
+
+# ------------------------------------------------------------------------------- g, h: the two metrics, every method
+BALANCED = ["Exact BOT", "BOT (entropic)", "moscot balanced", "moscot temporal", "CINEMA-OT tutorial", "CINEMA-OT default"]
+CUTOFF_M = ["UOT (entropic)", "moscot unbalanced"]
+EXTCASE = {"Case1_all_shared": "all_shared", "Case2_source_unmatched": "population_lost",
+           "Case2_target_unmatched": "population_emerged", "Case3_none_shared": "populations_disjoint"}
+QSIDE = {"population_lost": "source", "population_emerged": "target"}
+ALL_LV = F.LV                          # L0-L5 + six L6 arms
+
+
+def load_metrics():
+    """Per fit: (1) Case 2 rejection F1 of every method, (2) total transported mass M = sum_ij pi_ij of every coupling.
+    F1 (user rule 2026-12-17; positives = ground-truth unmatched cells; F1 = 2TP / (2TP + FP + FN); query side of each
+    Case 2 direction):
+      ConfidenceOT-UOT / -BOT   its own gate (F1_BY_SCENARIO_per_fit, C1, effective readout)
+      UOT (entropic), moscot unbalanced   fixed cutoff u = clip(1 - n row sum, 0, 1) > 0.5 (score_cutoff.py), "pending"
+                                until that run is scored
+      balanced plans            every cell retained by construction: F1 = 0
+      WOT                       not applicable (its transport mass carries growth)
+    M: COMPARE_ALL_long `mass` (= transported_mass, the coupling's sum, no cutoff, no renormalisation); WOT's map sum
+    from METRICS_ext (not normalised to a total of 1, so written as a value); CINEMA-OTW has no coupling."""
+    f = pd.read_csv(F.T / "F1_BY_SCENARIO_per_fit.tsv", sep="\t")
+    f = f[(f.cost == "C1") & f.method.isin([UOTV, BOTV]) & f.case.isin(list(QSIDE)) & f.level.isin(ALL_LV)]
+    ca = pd.read_csv(F.T / "COMPARE_ALL_long.tsv", sep="\t"); ca["flag"] = ca.flag.fillna("")
+    rows = []
+    for r in f.itertuples():
+        rows.append({"level": r.level, "replicate": r.replicate, "case": r.case, "method": r.method, "side": QSIDE[r.case],
+                     "f1": getattr(r, f"f1_{QSIDE[r.case]}"), "rule": "own gate", "status": "ok", "flag": ""})
+    units = f[f.method == UOTV][["level", "replicate", "case"]].drop_duplicates()
+    cut = pd.read_csv(args.cutoff, sep="\t") if Path(args.cutoff).exists() else None
+    for u in units.itertuples():
+        side = QSIDE[u.case]
+        for m in BALANCED:
+            fl = ca[(ca.level == u.level) & (ca.replicate == u.replicate) & (ca.case == u.case) & (ca.method == m)].flag
+            rows.append({"level": u.level, "replicate": u.replicate, "case": u.case, "method": m, "side": side, "f1": 0.0,
+                         "rule": "balanced: every cell retained", "status": "ok",
+                         "flag": "marginals not met" if fl.str.contains("marginals not met").any() else ""})
+        for m in CUTOFF_M:
+            q = None if cut is None else cut[(cut.level == u.level) & (cut.replicate == u.replicate) & (cut.case == u.case)
+                                             & (cut.method == m) & (cut.status == "ok")]
+            ok = q is not None and len(q) == 1
+            rows.append({"level": u.level, "replicate": u.replicate, "case": u.case, "method": m, "side": side,
+                         "f1": float(q.iloc[0][f"f1_{side}"]) if ok else np.nan, "rule": "fixed cutoff u > 0.5",
+                         "status": "ok" if ok else "pending", "flag": ""})
+        rows.append({"level": u.level, "replicate": u.replicate, "case": u.case, "method": "WOT", "side": side, "f1": np.nan,
+                     "rule": "not applied (growth in the transport mass)", "status": "not applicable", "flag": ""})
+    g = pd.DataFrame(rows)
+    g.round(6).to_csv(SRC / "g_rejection_f1_all_methods_per_fit.tsv", sep="\t", index=False)
+    (g.groupby(["case", "side", "method", "rule", "level"], dropna=False)
+      .agg(f1_mean=("f1", "mean"), f1_sd=("f1", "std"), fits=("f1", "size"), fits_scored=("f1", "count"))
+      .reset_index().round(4).to_csv(SRC / "g_rejection_f1_all_methods_summary.tsv", sep="\t", index=False))
+    m = ca[ca.method.isin(F.METHODS) & ca.level.isin(ALL_LV)][["level", "case", "replicate", "method", "mass", "flag"]].copy()
+    e = pd.read_csv(F.R / "METRICS_ext.tsv", sep="\t", low_memory=False)
+    w = e[(e.method == "wot") & (e.solver.isna() | (e.solver == e.method))].assign(case=lambda d: d.case.map(EXTCASE), method="WOT")
+    m = m[m.method != "WOT"]
+    m = pd.concat([m, w[["level", "case", "replicate", "method", "transported_mass"]].rename(
+        columns={"transported_mass": "mass"}).assign(flag="transport map, not normalised to 1")], ignore_index=True)
+    m = m.rename(columns={"mass": "total_transported_mass"})
+    m.round(6).to_csv(SRC / "h_total_transported_mass_per_fit.tsv", sep="\t", index=False)
+    (m.groupby(["case", "method", "level"]).total_transported_mass.agg(["mean", "std", "count"]).reset_index()
+      .round(5).to_csv(SRC / "h_total_transported_mass_summary.tsv", sep="\t", index=False))
+    return g, m
+
+
+def metric_axes(sh, x0, y0, w_, h_, per_fit, col, title, ylabel, ref=None, top=1.05):
+    """Grouped bars (mean over simulations) with every simulation as a dot; methods in the key's order and colours.
+    Bars above `top` are clipped and their mean written; pending / N/A fits are written; exact zeros get a mark at 0."""
+    ax = sh.ax(x0, y0, w_, h_); fs.tidy(ax)
+    nm, gw = len(F.METHODS), 0.86
+    w = gw / nm
+    for i, lv in enumerate(ALL_LV):
+        for j, mth in enumerate(F.METHODS):
+            x = i + (j - (nm - 1) / 2) * w
+            d = per_fit[(per_fit.level == lv) & (per_fit.method == mth)]
+            st = d.status.iloc[0] if "status" in d and len(d) else "ok"
+            if len(d) == 0 or st in ("pending", "not applicable") or d[col].notna().sum() == 0:
+                lab = {"pending": "pending", "not applicable": "N/A"}.get(st, "no coupling" if len(d) else "")
+                if lab:
+                    ax.text(x, 0.03 * top, lab, ha="center", va="bottom", fontsize=fs.FS_ANNOT - 1.2, color=fs.INK, rotation=90)
+                continue
+            v = d[col].dropna(); mu = v.mean()
+            c = F.COL[mth]
+            bad = d.flag.str.contains("marginals not met").any()
+            fc, ec, hatch = ("white", c, "//////") if mth == BOTV else ((c, fs.INK, "xxxx") if bad else (c, c, None))
+            ax.bar(x, min(mu, top), w * 0.92, color=fc, edgecolor=ec, lw=0.4 if bad else 0.6, hatch=hatch, zorder=2)
+            if 0 < mu < 0.005 * top:   # an almost empty plan: invisible as a bar, so its value is written
+                ax.text(x, 0.03 * top, "≈0", ha="center", va="bottom", fontsize=fs.FS_ANNOT - 1.2, color=fs.INK, rotation=90)
+            if mu == 0:
+                ax.plot([x - w * 0.42, x + w * 0.42], [0, 0], color=c, lw=1.6, solid_capstyle="butt", zorder=3, clip_on=False)
+            if mu > top:
+                ax.text(x, 0.5 * top, f"{mu:,.0f}", ha="center", va="center", fontsize=fs.FS_ANNOT - 1.0, color=fs.INK,
+                        rotation=90, bbox=dict(fc="white", ec="none", pad=0.3), zorder=4)
+            else:
+                ax.scatter(np.full(len(v), x), np.minimum(v, top), s=1.2, color=fs.INK, lw=0, zorder=4)
+        if ref is not None and lv in ref.index and pd.notna(ref[lv]):
+            ax.plot([i - 0.45, i + 0.45], [ref[lv]] * 2, **fs.REF_KW, zorder=1)
+    ax.set_xticks(range(len(ALL_LV))); ax.set_xticklabels(F.LVS, fontsize=fs.FS_TICK - 0.8)
+    ax.set_xlim(-0.5, len(ALL_LV) - 0.5); ax.set_ylim(0, top)
+    ax.set_yticks([0, 0.25, 0.5, 0.75, 1.0]); ax.set_ylabel(ylabel, labelpad=2)
+    ax.set_title(title, pad=2, fontsize=fs.FS_ANNOT + 0.2, loc="left")
+    for i in range(1, len(ALL_LV)):
+        ax.axvline(i - 0.5, color=fs.GUIDE, lw=0.5, zorder=0)
+    return ax
+
+
+def panel_g_all(sh, g, summ, y0, y1):
+    sh.panel("g", 0.0, y0, 7.2, y1, "Metric 1: Case 2 rejection F1, every method (ConfidenceOT own gate; unbalanced "
+             "plans fixed cutoff u > 0.5)")
+    hh = (y1 - y0 - 0.34) / 2
+    for k, (case, title) in enumerate((("population_lost", "Source population lost: source-side F1"),
+                                       ("population_emerged", "Target population emerged: target-side F1"))):
+        r = summ[(summ.case == case) & (summ.cost == "C1") & (summ.method == UOTV)].set_index("level").reject_all_f1_mean
+        metric_axes(sh, 0.50, y1 - 0.34 - (k + 1) * hh + 0.30, 6.62, hh - 0.46, g[g.case == case], "f1", title,
+                    "Rejection F1", ref=r)
+
+
+def panel_h_mass(sh, m, y0, y1):
+    sh.panel("h", 0.0, y0, 7.2, y1, "Metric 2: total transported mass M = sum of the coupling (no cutoff, no renormalisation)")
+    hh = (y1 - y0 - 0.30) / 4
+    for k, (case, title) in enumerate((("all_shared", "Case 1, all populations shared"),
+                                       ("population_lost", "Case 2, source population lost"),
+                                       ("population_emerged", "Case 2, target population emerged"),
+                                       ("populations_disjoint", "Case 3, no population shared"))):
+        metric_axes(sh, 0.50, y1 - 0.30 - (k + 1) * hh + 0.30, 6.62, hh - 0.46, m[m.case == case], "total_transported_mass",
+                    title, "Total mass M")
 
 
 def main():
@@ -335,7 +463,7 @@ def main():
     bars, dis = F.load_bars_dis(SRC, names=("b_c_d_correct_group_share.tsv", "e_none_shared_matched_mass.tsv"))
     sh = fs.Sheet(7.2, H, "Figure2_v3")
     v2.panel_a(F.Shifted(sh, H - 5.40))
-    F.method_key(sh, y0=7.25 + (H - 9.05), title="Methods in b-e (same colours in every panel)")
+    F.method_key(sh, y0=7.25 + (H - 9.05), title="Methods in b-e, g, h (same colours in every panel)")
     y = Y_A
     for letter, case, title in (("b", "all_shared", "Case 1, all populations shared: correct-group share of the matched mass"),
                                 ("c", "population_lost", "Case 2, source population lost: correct-group share of the matched mass"),
@@ -346,11 +474,14 @@ def main():
     F.disjoint_panel(sh, dis, "e", y, "Case 3, no population shared: total matched mass (every match joins different populations; lower is better)")
     yf1 = y - 0.04; yf0 = yf1 - 2.55
     panel_f(sh, cells, yf0, yf1)
-    yg1 = yf0 - 0.02; yg0 = yg1 - 1.58
-    panel_g(sh, summ, yg0, yg1)
-    yh1 = yg0 - 0.02; yh0 = yh1 - 1.78
-    panel_h(sh, summ, yh0, yh1)
-    assert yh0 > -0.01, f"layout overflows by {-yh0:.2f} in"
+    g, m = load_metrics()
+    yg1 = yf0 - 0.02; yg0 = yg1 - 2.40
+    panel_g_all(sh, g, summ, yg0, yg1)
+    yh1 = yg0 - 0.02; yh0 = yh1 - 4.10
+    panel_h_mass(sh, m, yh0, yh1)
+    yi1 = yh0 - 0.02; yi0 = yi1 - 1.78
+    panel_h(sh, summ, yi0, yi1)
+    assert yi0 > -0.01, f"layout overflows by {-yi0:.2f} in"
     sh.save(OUT)
     extreme_sheet()
 

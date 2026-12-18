@@ -52,15 +52,33 @@ Results root (`RES`): `results/ot_depth_benchmark_20261117/n5000_l0l6_20261217`.
 - The gate drawn is the stored S1 C1 ConfidenceOT-UOT gate, the gate behind panel g. Its F1 reproduces g's per-fit
   table exactly (0.9727 and 0.4371).
 
-**g. Case 2 Rejection F1, C1 (primary metric).**
-- Readout: source-side F1 for source lost, target-side F1 for target emerged.
-- Levels: L1-L5 and the six L6 arms.
-- ConfidenceOT-UOT (solid) and ConfidenceOT-BOT (dashed) are shown together but never merged.
-- Points: mean ± s.d. over 3 simulations.
-- Dashed line: reject-all F1, 2p / (1 + p).
-- Methods with no rejection decision are N/A, not 0.
+**g. Metric 1: Case 2 rejection F1 of every method** (user rule, 2026-12-17).
+- Positives are the ground-truth cells without a counterpart. F1 = 2TP / (2TP + FP + FN).
+- Readout: source-side F1 for source lost, target-side F1 for target emerged. Each side is computed separately.
+- Decision per method:
+  - ConfidenceOT-UOT / -BOT: their own gate (C1, effective readout, as in the per-fit F1 table).
+  - UOT (entropic, C1) and moscot unbalanced: fixed cutoff, u_i = clip(1 - (sum_j pi_ij) / a_i, 0, 1), with
+    a_i = 1/n; reject when u_i > 0.5. The target side uses columns.
+  - Balanced plans (Exact BOT, BOT, moscot balanced / temporal, CINEMA-OT tutorial / default): every cell is
+    retained, so F1 = 0. Drawn as a coloured dash at 0.
+  - WOT: N/A. Its transport mass carries growth, so the cutoff is not applied.
+- No oracle threshold, and no cutoff chosen from the truth.
+- Bars: mean over 3 simulations. Dots: each simulation. Dashed line: reject-all F1, 2p / (1 + p).
+- Levels: L0-L5 and the six L6 arms.
+- **UOT and moscot unbalanced are "pending"** until the per-cell mass refit (`cell_mass_cutoff_20261217`) has run and
+  been scored. The stored runs kept no coupling, so the masses must be recomputed.
 
-**h. Representation and cost sensitivity: Case 2 Rejection F1 of ConfidenceOT-UOT under C1-C4.**
+**h. Metric 2: total transported mass M = sum_ij pi_ij of every coupling, by case** (Case 1, Case 2 lost, Case 2
+emerged, Case 3).
+- No cutoff and no renormalisation.
+- ConfidenceOT: the full coupling, not the retained block.
+- Balanced plans carry 1 by construction. Hatched bars: marginals not met.
+- WOT's transport map is not normalised to a total of 1. Its sum (465-4,869) is written on the clipped bar.
+- CINEMA-OT tutorial: plans near 0 (cap fallback) are labelled "≈0", and plans far above 1 have their value written.
+- CINEMA-OTW has no coupling and is not shown.
+- Bars: mean. Dots: each simulation.
+
+**i. Representation and cost sensitivity: Case 2 Rejection F1 of ConfidenceOT-UOT under C1-C4.**
 - C1 is marked as the predefined primary.
 - This is a sensitivity analysis of four predefined configurations. It is not a search for the best one; see
   limitation 5.
@@ -85,8 +103,9 @@ Results root (`RES`): `results/ot_depth_benchmark_20261117/n5000_l0l6_20261217`.
 | b-d | `b_c_d_correct_group_share.tsv` | `RES/tables/COMPARE_ALL_long.tsv` | `compare_all_methods_n5000.py`, then `fig2_splatter.load_bars_dis` / `bars_panel` |
 | e | `e_none_shared_matched_mass.tsv` | `RES/tables/COMPARE_ALL_long.tsv` (`wrong_mass`) | as b-d, `disjoint_panel` |
 | f | `f_cells_<tag>.tsv`, `f_per_population_<tag>.tsv`, `f_confusion_<tag>.tsv`, `f_gate_agreement_<tag>.tsv` | S1 gates `results/.../figure2_cell_level_20261217/s1_gates/`; coordinates `results/.../figure2_cell_level_20261217/out/<unit>/cells.tsv` | `figure2_splatter/tacc/cell_level_unit.py` (TACC job 1246121), `fig2_v3.load_cells` / `panel_f` |
-| g | `g_rejection_f1_C1_per_fit.tsv`, `g_rejection_f1_C1_summary.tsv` | `RES/tables/F1_BY_SCENARIO_per_fit.tsv`, `RES/TRANSITIONS_n5000.tsv` | `f1_by_scenario_n5000.py`, then `fig2_v3.load_f1` / `panel_g` |
-| h | `h_rejection_f1_C1_C4_UOT_per_fit.tsv`, `h_rejection_f1_C1_C4_UOT_summary.tsv` | as g | `fig2_v3.panel_h` |
+| g | `g_rejection_f1_all_methods_per_fit.tsv`, `g_rejection_f1_all_methods_summary.tsv` | ConfidenceOT: `RES/tables/F1_BY_SCENARIO_per_fit.tsv`; UOT and moscot unbalanced: `results/ot_depth_benchmark_20261117/cell_mass_cutoff_20261217/CUTOFF_F1_per_fit.tsv`; reject-all line: `RES/TRANSITIONS_n5000.tsv` | `ot_depth_benchmark_20261117/cell_mass_cutoff_20261217/` (`cell_mass_row.py`, `score_cutoff.py`), `fig2_v3.load_metrics` / `panel_g_all` |
+| h | `h_total_transported_mass_per_fit.tsv`, `h_total_transported_mass_summary.tsv` | `RES/tables/COMPARE_ALL_long.tsv` (`mass`); WOT: `RES/METRICS_ext.tsv` (`transported_mass`) | `fig2_v3.load_metrics` / `panel_h_mass` |
+| i | `g_rejection_f1_C1_per_fit.tsv`, `h_rejection_f1_C1_C4_UOT_per_fit.tsv` (+ summaries) | `RES/tables/F1_BY_SCENARIO_per_fit.tsv` | `fig2_v3.load_f1` / `panel_h` (letter i) |
 
 ## 3. Change log (from the F1 draft, `out_f1_20261217`)
 
@@ -94,8 +113,11 @@ Results root (`RES`): `results/ot_depth_benchmark_20261117/n5000_l0l6_20261217`.
   - a: design + methods;
   - b-e: the four grouped-bar panels, unchanged;
   - f: new, cell level;
-  - g: Case 2 F1 of C1 only;
-  - h: C1-C4 moved to the end as a sensitivity analysis, ConfidenceOT-UOT only.
+  - g: metric 1, Case 2 rejection F1 of every method (user 2026-12-17);
+  - h: metric 2, total transported mass of every coupling (user 2026-12-17);
+  - i: C1-C4 moved to the end as a sensitivity analysis, ConfidenceOT-UOT only.
+- The C1-only F1 line panel (old g) is replaced by g, which shows the same ConfidenceOT numbers as bars next to every
+  other method. Its source tables are still written.
 - Panel b of the F1 draft (C1-C4 × UOT/BOT in one panel) is split:
   - g keeps C1 for both versions;
   - h keeps C1-C4 for ConfidenceOT-UOT.
@@ -134,8 +156,14 @@ Results root (`RES`): `results/ot_depth_benchmark_20261117/n5000_l0l6_20261217`.
    - Until those results are scored, no claim is made about which configuration is best on L6.
    - Differences between C1-C4 involve the whole representation (rank or log transform, HVG, scaling, PCA dimension),
      not the cost function alone.
-6. **Figure size.** The figure is 7.2 × 12.7 in, taller than one journal page. Splitting it is a layout decision left
+6. **Figure size.** The figure is 7.2 × 17.75 in, taller than one journal page. Splitting it is a layout decision left
    to the user.
 7. **CINEMA-OT tutorial.**
    - 33 of 38 fallback fits stop at the iteration cap with empty plans.
    - These fits are hatched and flagged "marginals not met". They are not read as low matched mass.
+8. **Metric 1 is pending for UOT (entropic) and moscot unbalanced.**
+   - Their per-cell masses were never stored, so `cell_mass_cutoff_20261217` refits them: 288 fits, every L0-L6 unit.
+   - Each refit is checked against the stored metrics of the original fit.
+   - The TACC submission waits for the user's approval.
+9. **The readout applied to the cutoff baselines is the protocol's effective readout, as for ConfidenceOT.**
+   - The raw readout is written alongside it (`f1_raw_*`).
