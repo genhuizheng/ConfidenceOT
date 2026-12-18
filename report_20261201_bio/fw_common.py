@@ -271,6 +271,28 @@ def volcano(sh, app, box, job=None, side="target", within="all", letter="h", lab
     app.save_table(f"h_deg_{side}_{within}", d.sort_values("padj").head(200))
 
 
+def gsea_dot_size(fdr):
+    return 4 + 28 * min(-np.log10(max(fdr, 1e-3)), 3) / 3
+
+
+def gsea_legend(sh, x, y):
+    """Key for gsea_dots, in the free corner below the set names (x, y = its lower-left corner, inches; 1.20 x 0.64 in)."""
+    cax = sh.ax(x + 0.05, y + 0.52, 0.60, 0.045)
+    cax.imshow(np.linspace(-3, 3, 100)[None, :], aspect="auto", cmap="RdBu_r", vmin=-3, vmax=3, extent=(-3, 3, 0, 1))
+    cax.set_yticks([]); cax.set_xticks([-3, 0, 3]); cax.set_xticklabels(["≤−3", "0", "≥3"])
+    cax.tick_params(length=1.0, labelsize=4.6, pad=0.8)
+    for s_ in cax.spines.values():
+        s_.set_linewidth(0.3)
+    cax.set_title("NES (red: higher in rejected)", fontsize=4.6, pad=1.2, color=fs.INK, loc="left")
+    kax = sh.ax(x, y, 1.20, 0.30); kax.set_axis_off(); kax.set_xlim(0, 4.8); kax.set_ylim(0, 1)
+    kax.text(0.05, 0.98, "FDR (dot size)", ha="left", va="center", fontsize=4.6, color=fs.INK)
+    for k, (fdr, lab) in enumerate([(0.1, "0.1"), (0.01, "0.01"), (0.001, "≤0.001")]):
+        kax.scatter(0.25 + 0.75 * k, 0.52, s=gsea_dot_size(fdr), c="white", edgecolors=fs.INK, linewidths=0.3)
+        kax.text(0.25 + 0.75 * k, 0.08, lab, ha="center", va="bottom", fontsize=4.6, color=fs.INK)
+    kax.scatter(2.55, 0.52, s=gsea_dot_size(0.01), c="#B0B5B9", edgecolors=fs.INK, linewidths=0.6)
+    kax.text(2.75, 0.52, "ring:\nFDR < 0.05", ha="left", va="center", fontsize=4.6, color=fs.INK, linespacing=1.0)
+
+
 def gsea_dots(sh, app, box, sets, contrasts, letter="i", title="Hallmark GSEA, rejected vs retained"):
     """contrasts: list of (job, side, within, label)."""
     x0, y0, x1, y1 = box
@@ -284,7 +306,7 @@ def gsea_dots(sh, app, box, sets, contrasts, letter="i", title="Hallmark GSEA, r
             t = f"HALLMARK_{s}"
             if t in h.index:
                 nes, fdr = float(h.at[t, "NES"]), float(h.at[t, "fdr"])
-                ax.scatter(j, i, s=4 + 28 * min(-np.log10(max(fdr, 1e-3)), 3) / 3, c=[[nes]], cmap="RdBu_r", vmin=-3, vmax=3,
+                ax.scatter(j, i, s=gsea_dot_size(fdr), c=[[nes]], cmap="RdBu_r", vmin=-3, vmax=3,
                            lw=0.6 if fdr < 0.05 else 0, edgecolors=fs.INK)
                 rows.append({"job": job, "side": side, "within": within, "set": t, "NES": nes, "fdr": fdr})
     ax.set_yticks(range(len(sets))); ax.set_yticklabels([s.replace("_", " ").lower()[:28] for s in sets], fontsize=4.8)
@@ -292,6 +314,7 @@ def gsea_dots(sh, app, box, sets, contrasts, letter="i", title="Hallmark GSEA, r
     ax.set_xlim(-0.6, len(contrasts) - 0.4); ax.set_ylim(len(sets) - 0.5, -0.5)
     for s_ in ("top", "right"):
         ax.spines[s_].set_visible(False)
+    gsea_legend(sh, x0 + 0.06, y0 + 0.04)
     app.save_table("i_gsea_selected", pd.DataFrame(rows))
     if len(g):
         app.save_table("i_gsea_all_sets", g)
