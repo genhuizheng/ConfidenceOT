@@ -17,6 +17,6 @@ export PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NU
 export DIAG_SCRATCH=/tmp/gatediag_${SLURM_JOB_ID:-local}
 mkdir -p "$DIAG_SCRATCH"
 echo "job ${SLURM_JOB_ID:-local} on $(hostname) $(date -Iseconds); python $(command -v python); prod $(cat $PROD_CODE/COMMIT)"
-python "$ROOT/code/decision_diag.py" run --out "$ROOT/out_decision" --procs 36 --fit-workers 4
+python "$ROOT/code/decision_diag.py" run --out "$ROOT/out_decision_v2" --procs 36 --fit-workers 4
 rm -rf "$DIAG_SCRATCH"
 echo "finished $(date -Iseconds)"

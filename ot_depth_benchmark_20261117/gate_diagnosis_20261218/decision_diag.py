@@ -29,7 +29,8 @@ Tasks
             fold-B positions); on fold B, size-matched (larger side subsampled label-blind): share of cells whose
             nearest other-side cell is closer than their own 20th same-side neighbour (before / global shift / local),
             other-side share of the 20 nearest neighbours of the pooled set, held-out MNN residual ratio; split-half
-            reliability of the shift (fold A vs fold B)
+            reliability of the shift (fold A vs fold B). This is the production procedure at half the cells (radii and
+            bandwidth from fold A), not the full-data production correction itself
          G5 the full production correction (forced on): target 20-NN set preservation (Jaccard), displacement sizes
          G6 regional consistency of the credible displacements (8 k-means regions of the source, regions with >= 5
             credible anchors): |mean V_r|^2 / mean |V_r|^2
@@ -41,6 +42,10 @@ Tasks
          says; fit_off = uncorrected. With the grid's production fit this gives both states for every unit.
   fit_w<w>  partial strength Y - w * disp (disp = the production local displacement), w = 0.25 / 0.5 / 0.75, for
          replicate 1, Case 1 and Case 3, L5 and S25, both representations (dose-response of the correction strength)
+         Forced on with fewer than 5 credible anchors follows production's open-gate fallback, Y - shift (global).
+  prod_mass  no fit, read-only: Case 2 units, the grid's own production fit (couplings saved by the grid) -> retained-block
+         group mass and Correct-group Mass Recovery (ot_depth_benchmark_20261117/mass_recovery.py, A_g = n_g / n,
+         B_g = m_g / m); every Case 2 fit here writes the same from its own coupling before the run directory is removed
 Every fit: v3.fit (02_run_pair, coord_allgenes_nopca_noscale[_cos], --allow-precomputed), wk.fit_args('splatter'),
 production lb.score; the source is never moved.
 """
@@ -71,6 +76,8 @@ import fixed_cost as fc  # noqa: E402  (credible(): the production refinement wi
 LEVELS = ["L5_batch_perturb_imbalance", "L6_cells0p25_source", "L6_cells0p25_target"]
 CASES = fc.CASES
 DOSES = (0.25, 0.5, 0.75)
+GRID_L5 = "/scratch/10119/ghzheng/OT_project/v3_grid_20261104/splatter/rows"
+GRID_L6 = "/scratch/10119/ghzheng/OT_project/v3_grid_l0l6_20261217/uot_l6/splatter/rows"
 K = 20
 
 
@@ -98,6 +105,8 @@ def worklist(out: Path, stage1: Path) -> None:
                     tasks = ["gate"]
                     if case != "Case1_all_shared":
                         tasks.append("fit_on" if w_prod == 0 else "fit_off")
+                    if case.startswith("Case2"):
+                        tasks.append("prod_mass")
                     if rep == 1 and case in ("Case1_all_shared", "Case3_none_shared") and level != "L6_cells0p25_target":
                         tasks += [f"fit_w{w}" for w in DOSES]
                     for task in tasks:
@@ -223,7 +232,7 @@ def crossfit(X, Y, gX, gY, shX, shY, split_seed: int) -> dict:
     sy = np.sort(r2.choice(len(YB), m, replace=False)) if len(YB) > m else np.arange(len(YB))
     for nm, YV in variants.items():
         a = alignment(XB[sx], YV[sy], gX[B_x][sx], gY[B_y][sy], shX[B_x][sx], shY[B_y][sy])
-        o |= {f"{nm}_{k}": v for k, v in a.items()}
+        o |= {(f"eval_{nm}_{k[5:]}" if k.startswith("eval_") else f"{nm}_{k}"): v for k, v in a.items()}
     return o
 
 
@@ -242,6 +251,7 @@ def size_matched_refs(X, Y, draw: int) -> dict:
         i0, i1 = np.flatnonzero(lab == 0), np.flatnonzero(lab == 1)
         if min(len(i0), len(i1)) > 21:
             i0 = rng.choice(i0, min(h, len(i0)), replace=False); i1 = rng.choice(i1, min(h, len(i1)), replace=False)
+            o[f"{nm}_dis_sizes"] = sorted([int(len(i0)), int(len(i1))])
             dd = fc.credible(A[i0], A[i1]); o[f"{nm}_dis"] = 0.0 if dd is None else dd["obs"]
         else:
             o[f"{nm}_dis"] = 0.0
@@ -301,13 +311,21 @@ def run_task(row: dict, fit_workers: int) -> None:
     truth = pd.read_csv(row["truth"], sep="\t")
     gX, shX, gY, shY = truth_arrays(truth, S, T)
     task = row["task"]
+    if task == "prod_mass":
+        enc = row["config_id"].split("|")[0]
+        grid = (f"{GRID_L5}/{row['level']}__rep{row['replicate']}__{row['pair_id']}" if row["level"].startswith("L5")
+                else f"{GRID_L6}/{row['level']}__rep{row['replicate']}__{row['pair_id']}")
+        run = Path(grid) / f"{enc}__none" / row["config_id"].replace("|", "__")
+        rec["grid_row"] = str(run)
+        rec["mass"] = group_mass_cmr(run, truth, out)
+        (out / "record.json").write_text(json.dumps(rec, indent=1, default=float))
+        (out / "DONE").write_text(json.dumps({"seconds": round(time.perf_counter() - t0, 1)})); return
     if task == "gate":
         _, _, dprod = gd.prod_correct(lb, X, Y)
         g0 = gate_stats(X, Y)
         rec["G0"] = g0; rec["G0_production_lastdiag"] = dprod
         rec["G0_equals_production"] = bool(np.isclose(g0["obs"], dprod["mnncred_share"], atol=1e-12) and np.isclose(g0["ref"], dprod["mnncred_reference"], atol=1e-12)
                                            and np.isclose(g0["dis"], dprod["mnncred_disjoint_reference"], atol=1e-12) and g0["w"] == dprod["mnncred_weight"])
-        from sklearn.cluster import KMeans
         rec["G1_ref"] = [gate_stats_ref(X, s) for s in range(10)]
         rec["G1_dis"] = [gate_stats_dis(X, s) for s in range(10)]
         g2 = []
@@ -360,16 +378,18 @@ def run_task(row: dict, fit_workers: int) -> None:
         shift, anchors, gcopy = gd.gate_copy(X, Y)
         assert float(gcopy["w"]) == float(row["w_prod"]), "production gate differs from stage 1"
         if anchors is None or len(anchors[0]) < 5:
-            disp = np.zeros_like(Y); rec["no_anchors"] = True
+            # production with the gate open and < 5 anchors: Y - w * shift (global); shift = zeros when no MNN pair
+            disp = np.broadcast_to(np.asarray(shift, Y.dtype), Y.shape).copy(); rec["global_fallback"] = True
+            Ylocal = Y - disp
         else:
-            disp = Y - gd.local_shift(Y, shift, anchors)
+            Ylocal = gd.local_shift(Y, shift, anchors); disp = Y - Ylocal
         if task == "fit_off":
             wt = 0.0
         elif task == "fit_on":
             wt = 1.0
         else:
             wt = float(task[5:])
-        Yf = Y - wt * disp if wt > 0 else Y.copy()
+        Yf = Ylocal if wt == 1.0 else (Y - wt * disp if wt > 0 else Y.copy())
         Xf = X
         rec |= {"applied_strength": wt, "anchors": 0 if anchors is None else int(len(anchors[0])),
                 "corrected_Y_sha": sha(Yf), "source_unchanged": bool(np.array_equal(Xf, X)),
@@ -386,11 +406,35 @@ def run_task(row: dict, fit_workers: int) -> None:
                 "pair_id": row["pair_id"], "config_id": row["config_id"], "arm": task, "seconds": round(time.perf_counter() - t0, 2),
                 "applied_strength": wt}
         pd.DataFrame(lb.score(run, truth, base)).to_csv(out / "score.tsv", sep="\t", index=False)
+        rec["mass"] = group_mass_cmr(run, truth, out)
         for f in ("pair_metrics.csv", "run.json"):
             shutil.copy2(run / f, out / f)
         shutil.rmtree(work, ignore_errors=True)
         (out / "record.json").write_text(json.dumps(rec, indent=1, default=float))
     (out / "DONE").write_text(json.dumps({"seconds": round(time.perf_counter() - t0, 1)}))
+
+
+def group_mass_cmr(run: Path, truth: pd.DataFrame, out: Path) -> dict:
+    """M4-E retained-block group mass (coupling x outer(retained source, retained target), the block lb.score uses for
+    asserted mass) and Correct-group Mass Recovery with A_g = n_g / n, B_g = m_g / m (Figure 2's metric 2)."""
+    from mass_recovery import group_mass_matrix, recovery_from_group_mass
+    f = run / "cell_confidence.csv"
+    cells = pd.read_csv(f if f.exists() else run / "cell_confidence.csv.gz")
+    c = cells[cells.method == "M4-E"]
+    tr = truth.set_index(["side", "observation_id"])
+    sc, tc = c[c.side == "source"], c[c.side == "target"]
+    gs = tr.reindex(pd.MultiIndex.from_frame(sc[["side", "observation_id"]])).group.astype(str).to_numpy()
+    gt = tr.reindex(pd.MultiIndex.from_frame(tc[["side", "observation_id"]])).group.astype(str).to_numpy()
+    P = np.load(run / "coupling_m4e.npz")["coupling"]
+    assert P.shape == (len(sc), len(tc))
+    blk = P * np.outer(sc.retained.to_numpy(bool), tc.retained.to_numpy(bool))
+    M = group_mass_matrix(blk, gs, gt)
+    A = pd.Series(1.0 / len(gs), index=range(len(gs))).groupby(gs).sum()
+    B = pd.Series(1.0 / len(gt), index=range(len(gt))).groupby(gt).sum()
+    cmr, tab = recovery_from_group_mass(M, A, B)
+    M.to_csv(out / "group_mass_m4e_block.tsv", sep="\t")
+    return {"cmr": cmr, "transported_mass": float(P.sum()), "asserted_mass": float(blk.sum()),
+            "correct_group_mass": float(tab.correct_mass.sum()) if len(tab) else 0.0}
 
 
 def gate_stats_ref(X, s: int) -> float:
