@@ -40,16 +40,9 @@ PILOT_ROOT = Path(os.environ.get("CANCER_PILOT_ROOT", bc.REPO / "results/cancer_
 HALL_HS = ["E2F_TARGETS", "G2M_CHECKPOINT", "P53_PATHWAY", "APOPTOSIS", "INTERFERON_ALPHA_RESPONSE", "INTERFERON_GAMMA_RESPONSE",
            "TNFA_SIGNALING_VIA_NFKB", "INFLAMMATORY_RESPONSE", "EPITHELIAL_MESENCHYMAL_TRANSITION", "MYC_TARGETS_V1",
            "OXIDATIVE_PHOSPHORYLATION", "HYPOXIA", "UNFOLDED_PROTEIN_RESPONSE", "REACTIVE_OXYGEN_SPECIES_PATHWAY"]
-ZF_PROG = {"injury_fibroblast": ["col11a1a", "col12a1a", "col12a1b", "postnb", "fn1b", "col5a1", "lum", "sulf2b"],
-           "endocardial": ["cdh5", "kdrl", "vwf", "fli1a", "egfl7", "sele"], "nppc_program": ["nppc", "spock3", "crlf1a", "slit2"],
-           "proliferation": ["mki67", "top2a", "pcna", "cdk1", "ccnb1", "mcm2"], "epicardial": ["tcf21", "tbx18", "wt1b", "aldh1a2"]}
 APPS = {
     "sciplex2": dict(jobs=["sciplex2_Nutlin_5", "sciplex2_Nutlin_10", "sciplex2_Nutlin_50"], state="phase", cond="dose", gmt="hs",
                      genes=["CDKN1A", "MDM2", "TP53I3", "FDXR", "GDF15", "BTG2", "MKI67", "TOP2A", "CCNB1", "CDK1", "PCNA", "MCM2", "HIST1H4C"]),
-    "zebrafish": dict(jobs=["zf_ctrl3_s1", "zf_d3d7_s1"], state="Cell_type", cond="time", gmt="zf",
-                      genes=["col11a1a", "col12a1a", "postnb", "nppc", "spock3", "vwf", "cdh5", "kdrl", "mki67", "top2a", "tcf21", "col1a2", "myl7", "mpeg1.1"]),
-    "iwr1": dict(jobs=["zf_iwr7_s1"], state="Cell_type", cond="inhib", gmt="zf",
-                 genes=["nppc", "spock3", "pdgfrb", "col12a1a", "col11a1a", "cdh5", "vwf", "mpeg1.1", "tcf21", "mki67"]),
     "kang": dict(jobs=["kang_1488"] + [f"kang_{d}" for d in ("101", "1015", "1016", "1039", "107", "1244", "1256")], embed=["kang_1488"],
                  state="cell_type", cond="condition", gmt="hs",
                  genes=["ISG15", "IFI6", "IFIT1", "IFIT3", "MX1", "LY6E", "CXCL10", "CCL8", "CCL2", "CD14", "FCGR3A", "CD3E", "MS4A1", "NKG7"]),
@@ -69,8 +62,6 @@ APPS = {
 
 
 def gmt_sets(kind):
-    if kind == "zf":
-        return ZF_PROG
     hall = bc.read_gmt(bc.GMT_HS if kind == "hs" else bc.GMT_MM)
     return {k: hall[f"HALLMARK_{k}"] for k in HALL_HS if f"HALLMARK_{k}" in hall}
 

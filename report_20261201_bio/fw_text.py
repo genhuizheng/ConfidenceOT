@@ -32,22 +32,6 @@ COMMON = """
 
 CAP = {
     "sciplex2": "",
-    "zebrafish": """
-**Zebrafish heart cryoinjury (Hu et al. 2022), ConfidenceOT-UOT.**
-- Units: uninjured → 3 dpi and 3 → 7 dpi. 4,000 cells per side, seeded, every injury fibroblast kept. Shown: 3 → 7 dpi.
-- **i** Zebrafish has no hallmark collection. Instead: AUROC of marker-programme scores, rejected vs retained, per state.
-- **k** CoT-UOT source of nppc and col12a1a fibroblasts (share of incoming mass by source group; 2 subsamples averaged), next to the published lineage evidence:
-  - nppc: scar lineage trees and fli1:CreER tracing (Hu 2022, Fig. 5d,e);
-  - col12a1a: tcf21:CreER (Fig. 4e).
-- **l** Rejected share within depth quartiles. Production gate, all 10,000 cells per side.
-""" + COMMON,
-    "iwr1": """
-**Supporting: Wnt inhibition (IWR-1) at 7 dpi, ConfidenceOT-UOT.**
-- Source: morphine-treated hearts; target: morphine + IWR-1 hearts. 3 hearts each.
-- **i** Programme-score AUROC (no zebrafish hallmark).
-- **k** Rejected share per source heart (production gate).
-- **l** Depletion (log2 target / source share) vs source rejected share over cell types.
-""" + COMMON,
     "kang": """
 **Kang PBMC, IFN-β 6 h (8 donors), ConfidenceOT-UOT.**
 - Shown: donor 1488.
@@ -84,31 +68,6 @@ CAP = {
 }
 
 INT = {
-    "zebrafish": """
-**Question.** Which fibroblast states arise after injury, and which earlier states do they correspond to in RNA?
-
-- **Cell states.** col11a1a, proliferating and mpeg1.1 fibroblasts appear at 3 dpi; nppc and col12a1a fibroblasts expand by 7 dpi (panel d).
-- **Retained / rejected.** At 3 dpi the new injury states are almost entirely rejected: col11a1a 0.997, proliferating 0.94, regardless of depth. Cardiomyocytes are not rejected.
-- **Correspondence (3 → 7 dpi).**
-  - nppc fibroblasts receive 0.80-0.82 of their CoT-UOT mass from endocardium, with 49% of nppc cells matched.
-  - col12a1a fibroblasts receive most mass from injury fibroblasts (immediate preceding state).
-
-**Validation.** Published scar lineage trees and fli1:CreER tracing support an endocardial origin of nppc fibroblasts; tcf21:CreER supports an epicardial origin of col12a1a. The RNA correspondence agrees for nppc but recovers the preceding state, not the ancestry, for col12a1a.
-
-**Limitations.**
-- Endocardial source-side rejection is a depth effect (panel l).
-- 4,000-cell subsamples.
-- RNA correspondence is not lineage.
-""",
-    "iwr1": """
-**Question.** Does rejection follow the published loss of Wnt-dependent fibroblast states?
-
-- Across cell types, rejection tracks depletion (ρ ≈ −0.75).
-- **But** rejection is concentrated in individual source hearts (panel k). With 3 vs 3 hearts, a heart or batch effect cannot be separated from the treatment.
-- nppc cells are almost absent in both arms.
-
-**Status.** Supporting / limitation.
-""",
     "kang": """
 **Question.** Which IFN-β-induced states have no control counterpart, and is this reproducible across donors?
 

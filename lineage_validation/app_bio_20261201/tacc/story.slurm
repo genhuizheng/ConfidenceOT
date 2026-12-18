@@ -6,7 +6,7 @@
 #SBATCH -t 06:00:00
 #SBATCH -A MCB26031
 #SBATCH -o /scratch/10119/ghzheng/OT_project/app_bio_20261201/logs/story_%j.out
-# Figure statistics from the four-method fits (11_ sciPlex2, 12_ zebrafish, 13_ IWR-1, 14_ Kang, 15_ LARRY): coverage,
+# Figure statistics from the four-method fits (11_ sciPlex2, 14_ Kang, 15_ LARRY; zebrafish moved to the full-cell 31_-34_): coverage,
 # transport tables, origins, fate, relatives, DE tables, pseudobulk counts. GSEA / PyDESeq2 run locally (16_) on the
 # small outputs (not installed in this venv). Reads only fits and inputs; writes app_bio_20261201/analysis/.
 # No set -e / -u / pipefail.  sbatch --dependency=afterany:<fm array id> story.slurm
@@ -20,7 +20,7 @@ export PYTHONPATH=$repo/src:$repo/ot_depth_benchmark_20261117:$repo/realdata_ben
 export OMP_NUM_THREADS=16 OPENBLAS_NUM_THREADS=16 MKL_NUM_THREADS=16
 cd $base/code/app_bio || exit 1
 echo "job $SLURM_JOB_ID on $(hostname); $(date -Iseconds); fits: $(ls $base/four_methods/*/fit.json | wc -l)"
-for s in 11_sciplex2_story 12_zebrafish_story 13_iwr1_story 14_kang_story 15_larry_story; do
+for s in 11_sciplex2_story 14_kang_story 15_larry_story; do
   python $s.py > $base/logs/${s}_${SLURM_JOB_ID}.log 2>&1 &
 done
 wait

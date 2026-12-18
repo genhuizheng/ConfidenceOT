@@ -83,37 +83,6 @@ def sciplex2(sh, app, box):
     _txt(ax, W / 2, 0.10, "control drug: Dex 1-100 µM (panel k)", size=4.6)
 
 
-def zebrafish(sh, app, box):
-    ax, W, H = _ax(sh, box)
-    n = _counts(app); hearts = app.cells.drop_duplicates("cell").groupby("condition")["orig.ident"].nunique().to_dict() if "orig.ident" in app.cells else {}
-    _txt(ax, W / 2, H - 0.10, "adult heart, ventricular cryoinjury (Hu 2022)", size=5.0)
-    pos = {"Ctrl": (0.28, "uninjured", False), "3dpi": (1.03, "3 dpi", True), "7dpi": (1.78, "7 dpi", True)}
-    yh = 1.30
-    for k, (cond, (x, lab, inj)) in enumerate(pos.items()):
-        _heart(ax, x, yh, 0.15, injured=inj)
-        _txt(ax, x, yh - 0.28, f"{n.get(cond, 0):,} cells", size=4.6)
-        _txt(ax, x, yh - 0.38, f"{hearts.get(cond, '?')} hearts", size=4.6)
-    _unit_arrow(ax, 0.48, yh + 0.05, 0.83, yh + 0.05, label="unit 1", dy_label=0.08)
-    _unit_arrow(ax, 1.23, yh + 0.05, 1.58, yh + 0.05, shown=True, label="unit 2 (shown)", dy_label=0.08)
-    _axis(ax, 0.15, 1.95, 0.68, [(0.28, "0"), (1.03, "3"), (1.78, "7")], "days after cryoinjury")
-    _txt(ax, W / 2, 0.30, "cells in the OT units: 4,000 per side per unit (seeded;\nevery injury fibroblast kept). OT fitted on RNA only.", size=4.6)
-    _txt(ax, W / 2, 0.10, "lineage (scar trees, Cre tracing) = published evidence", size=4.6)
-
-
-def iwr1(sh, app, box):
-    ax, W, H = _ax(sh, box)
-    n = _counts(app); hearts = app.cells.drop_duplicates("cell").groupby("condition")["orig.ident"].nunique().to_dict() if "orig.ident" in app.cells else {}
-    _txt(ax, W / 2, H - 0.10, "injured hearts, harvested at 7 dpi (Hu 2022)", size=5.0)
-    for x, cond, col, lab in ((0.45, "NULL", fs.SRC, "morphine"), (1.60, "IWR1", fs.TGT, "morphine + IWR-1")):
-        _heart(ax, x, 1.25, 0.16, injured=True, color=gl.tint(col, 0.35))
-        _txt(ax, x, 1.55, lab, color=col, size=5.0)
-        _txt(ax, x, 0.98, f"{hearts.get(cond, '?')} hearts, {n.get(cond, 0):,} cells", size=4.6)
-    _unit_arrow(ax, 0.68, 1.25, 1.37, 1.25, shown=True, label="OT unit", dy_label=0.08)
-    gl.pill(ax, 0.72, 0.62, 0.66, 0.16, "IWR-1: Wnt inhibitor", fs.TGT, fs_=4.6)
-    _txt(ax, W / 2, 0.30, "same dpi, different treatment: not a time course;\n3 dpi unit in source data", size=4.6)
-    _txt(ax, W / 2, 0.10, "4,000 cells per side (seeded)", size=4.6)
-
-
 def kang(sh, app, box):
     ax, W, H = _ax(sh, box)
     n = _counts(app)

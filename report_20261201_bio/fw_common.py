@@ -335,8 +335,15 @@ def volcano(sh, app, box, job=None, side="target", within="all", letter="h", lab
     ax.scatter(x[sig & (d.log2fc > 0)], y[sig & (d.log2fc > 0)], s=2, color=REJ, lw=0, rasterized=True)
     ax.scatter(x[sig & (d.log2fc < 0)], y[sig & (d.log2fc < 0)], s=2, color=RET, lw=0, rasterized=True)
     top = pd.concat([d[sig].sort_values("statistic").head(label_n // 2), d[sig].sort_values("statistic").tail(label_n // 2)])
-    for _, r in top.iterrows():
-        ax.text(max(min(r.log2fc, 6), -6), -np.log10(max(r.padj, 1e-300)), r.gene, fontsize=4.6, style="italic")
+    ymax = float(y.max()) if len(y) else 1.0
+    ax.set_ylim(0, ymax * 1.75)  # empty top band holds the key, so the key never sits on points or gene labels
+    placed = []  # greedy vertical repel: a label moves down until it clears every label already placed near its x
+    for _, r in top.sort_values("padj").iterrows():
+        lx = max(min(r.log2fc, 6), -6); ly = -np.log10(max(r.padj, 1e-300))
+        while any(abs(lx - px) < 1.6 and abs(ly - py) < ymax * 0.07 for px, py in placed):
+            ly -= ymax * 0.07
+        placed.append((lx, ly))
+        ax.text(lx, ly, r.gene, fontsize=4.6, style="italic")
     ax.set_xlabel("log2 fold change (rejected / retained)"); ax.set_ylabel("-log10 adjusted P")
     n = d.iloc[0]
     ax.text(0.02, 0.98, f"{int(n.n_rejected)} rejected vs {int(n.n_retained)} retained", transform=ax.transAxes, va="top", fontsize=KFS)
@@ -405,7 +412,7 @@ def delta_panel(sh, app, box, progs, job=None, letter="j", title="OT-weighted pr
     w = (x1 - x0 - 0.5) / len(progs)
     out = []
     for k, pg in enumerate(progs):
-        ax = sh.ax(x0 + 0.45 + k * w, y0 + 0.55, w - 0.15, y1 - y0 - 0.90); fs.tidy(ax)
+        ax = sh.ax(x0 + 0.45 + k * w, y0 + 0.70, w - 0.40, y1 - y0 - 1.05); fs.tidy(ax)
         dd = d[d.programme == pg]
         sts = [s for s in app.states if (dd.state == s).sum() >= 20][:8]
         for i, s in enumerate(sts):
@@ -415,7 +422,7 @@ def delta_panel(sh, app, box, progs, job=None, letter="j", title="OT-weighted pr
             ax.scatter(i, q[2], s=6, color=fs.INK, zorder=3)
             out.append({"programme": pg, "state": s, "n": len(v), "median": q[2], "q25": q[1], "q75": q[3]})
         ax.axhline(0, **fs.REF_KW)
-        ax.set_xticks(range(len(sts))); ax.set_xticklabels([app.short(s, 10) for s in sts], rotation=70, ha="right", fontsize=4.6)
+        ax.set_xticks(range(len(sts))); ax.set_xticklabels([app.short(s, 9) for s in sts], rotation=70, ha="right", fontsize=4.6)
         ax.set_title(pg.replace("_", " ").lower()[:22], fontsize=4.9)
         if k == 0:
             ax.set_ylabel("Δ score (matched target - source)")

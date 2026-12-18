@@ -29,13 +29,13 @@ Each `<app>/` folder contains:
 | App | Folder | Shown unit |
 |---|---|---|
 | sciPlex2 Nutlin-3a | `sciplex2/` | vehicle → 10 µM |
-| Zebrafish cryoinjury | `zebrafish/` | 3 → 7 dpi (Ctrl → 3 dpi in tables) |
-| Zebrafish IWR-1 (supporting) | `iwr1/` | morphine → morphine + IWR-1, 7 dpi |
 | Kang IFN-β | `kang/` | donor 1488 (8 donors in k, l) |
 | LARRY | `larry/` | LK d2 → d4 |
 | França 2024, Kuramochi escalation | `franca_escalation/` | 80 → 160 µM (A375 / PC9 in k) |
 | França 2024, Kuramochi acute vs adapted | `franca_acute/` | C → P320, pool R1 |
 | Watermelon PC9 | `watermelon/` | d7 → d14, rep 1 |
+
+Zebrafish (untreated, morphine and morphine + IWR-1) left this framework on 2026-12-17. Its capped 4,000-cell figures were replaced by the full-cell analysis in `lineage_validation/app_bio_20261201/` (31_-34_, `zf_figure_plot.py`); see that folder's README.md.
 
 ## Not done
 - **PDX LTL331:** not rebuilt in this framework. Its outputs use other units; the brief marks it optional.

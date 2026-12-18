@@ -1,5 +1,5 @@
-"""Framework figures, ConfidenceOT-UOT only: zebrafish, IWR-1 (supporting), Kang, LARRY, França escalation, França acute /
-adapted, Watermelon.   python fw_apps.py <app> [...]   (sciPlex2: fw_sciplex2.py)"""
+"""Framework figures, ConfidenceOT-UOT only: Kang, LARRY, França escalation, França acute / adapted, Watermelon.
+(Zebrafish: lineage_validation/app_bio_20261201/34_ + zf_figure_plot.py, full cells.)   python fw_apps.py <app> [...]   (sciPlex2: fw_sciplex2.py)"""
 from __future__ import annotations
 
 import sys
@@ -8,13 +8,13 @@ import numpy as np
 import pandas as pd
 
 import fw_common as fw
-from common import AN, REPO, fs, sch_frame
+from common import AN, REPO, fs
 
 PIL = REPO / "results/cancer_pilots_20261201/analysis"
 COT = "ConfidenceOT-UOT"
 
 
-def layout(sh, app, design_lines, genes, feats, score, vol, sets, contr, progs, K, L, programme_panel=None):
+def layout(sh, app, design_lines, genes, feats, score, vol, sets, contr, progs, K, L):
     import fw_design
     getattr(fw_design, app.name)(sh, app, (0.00, 9.25, 2.20, 11.65))   # schematic panel a (design_lines kept for the record)
     fw.umap_views(sh, app, (2.25, 9.25, 7.20, 11.65))
@@ -24,43 +24,9 @@ def layout(sh, app, design_lines, genes, feats, score, vol, sets, contr, progs, 
     fw.transition_heatmap(sh, app, (0.00, 4.40, 2.90, 6.70))
     fw.markers(sh, app, (2.95, 4.40, 7.20, 6.70), genes, feature_genes=feats, score=score)
     fw.volcano(sh, app, (0.00, 2.10, 2.40, 4.30), side=vol[0], within=vol[1], job=vol[2] if len(vol) > 2 else None)
-    if programme_panel:
-        programme_panel(sh, app, (2.45, 2.10, 4.75, 4.30))
-    else:
-        fw.gsea_dots(sh, app, (2.45, 2.10, 4.75, 4.30), sets, contr)
+    fw.gsea_dots(sh, app, (2.45, 2.10, 4.75, 4.30), sets, contr)
     fw.delta_panel(sh, app, (4.80, 2.10, 7.20, 4.30), progs)
     K(sh, app, (0.00, 0.00, 3.55, 2.00)); L(sh, app, (3.60, 0.00, 7.20, 2.00))
-
-
-def programme_auroc(sh, app, box, letter="i", title="Programme scores, rejected vs retained (AUROC)"):
-    """For applications without a hallmark collection (zebrafish): AUROC of each programme score, rejected vs retained, per state."""
-    from sklearn.metrics import roc_auc_score
-    x0, y0, x1, y1 = box
-    sh.panel(letter, x0, y0, x1, y1, title)
-    pc = app.cells[app.cells.job == app.primary]
-    progs = [c for c in pc.columns if c.startswith("score_")]
-    rows = []
-    for side in ("source", "target"):
-        for s in app.states:
-            g = pc[(pc.side == side) & (pc.state == s)]
-            y = ~g.cot_retained
-            if y.sum() < 5 or (~y).sum() < 5:
-                continue
-            for p in progs:
-                rows.append({"side": side, "state": s, "programme": p.replace("score_", ""), "auroc": roc_auc_score(y, g[p].fillna(0)),
-                             "n_rejected": int(y.sum()), "n_retained": int((~y).sum())})
-    R = pd.DataFrame(rows)
-    if R.empty:
-        return
-    R["col"] = R.side.str[0].str.upper() + " " + R.state.map(lambda s: app.short(s, 12))
-    M = R.pivot_table(index="programme", columns="col", values="auroc")
-    ax = sh.ax(x0 + 0.85, y0 + 0.75, x1 - x0 - 1.05, y1 - y0 - 1.05)
-    im = ax.imshow(M.to_numpy(float), cmap="RdBu_r", vmin=0, vmax=1, aspect="auto")
-    ax.set_yticks(range(len(M.index))); ax.set_yticklabels([p.replace("_", " ") for p in M.index], fontsize=4.8)
-    ax.set_xticks(range(len(M.columns))); ax.set_xticklabels(M.columns, rotation=70, ha="right", fontsize=4.6)
-    cax = sh.ax(x1 - 0.15, y0 + 1.10, 0.05, 0.60); cb = sh.fig.colorbar(im, cax=cax); cb.set_ticks([0, 0.5, 1]); cb.ax.tick_params(labelsize=fw.KFS)
-    cb.outline.set_linewidth(0.4); cb.set_label("AUROC (red: higher in rejected)", fontsize=fw.KFS)
-    app.save_table("i_programme_auroc", R)
 
 
 def temporal(sh, app, box, progs, order, letter="l", title="Programme scores across stages (mean, all cells)"):
@@ -77,102 +43,6 @@ def temporal(sh, app, box, progs, order, letter="l", title="Programme scores acr
     ax.set_xticks(range(len(order))); ax.set_xticklabels([str(o)[:14] for o in order], rotation=60, ha="right", fontsize=4.6)
     ax.set_ylabel("score (z across stages)"); ax.axhline(0, **fs.REF_KW)
     app.save_table("l_temporal_programmes", pd.concat(rows, axis=1).reset_index())
-
-
-# --------------------------------------------------------------------------------------------------------- zebrafish
-def zebrafish():
-    Z = AN / "figB_zebrafish"
-    st = ["Fibroblasts (nppc)", "Fibroblasts (col12a1a)", "Fibroblasts (col11a1a)", "Fibroblasts (proliferating)", "Fibroblasts (mpeg1.1)",
-          "Fibroblasts (const.)", "Endocardium (Ventricle)", "Endocardium (Atrium)", "Epicardium (Ventricle)", "Cardiomyocytes (Ventricle)", "Macrophages"]
-    app = fw.App("zebrafish", "zf_d3d7_s1", states=st, cond_order=["Ctrl", "3dpi", "7dpi"], cond_label="time after cryoinjury", state_label="cell type (authors)")
-
-    def K(sh, app, box):
-        x0, y0, x1, y1 = box
-        sh.panel("k", x0, y0, x1, y1, "nppc fibroblasts: RNA source (CoT-UOT) vs published lineage")
-        o = fw.tsv(Z / "origins.tsv"); o = o[(o.unit == "d3d7") & (o.method == COT)]
-        groups = ["endocardium", "endocardium frzb / fibroblasts spock3", "epicardium", "constitutive / cfd / cxcl12a fibroblasts", "injury fibroblasts", "other"]
-        gc = ["#5B8DB8", "#9DBBD6", "#7FB07F", "#C9A54B", "#B07AA1", "#D9D9D9"]
-        ax = sh.ax(x0 + 0.80, y0 + 0.45, 1.25, y1 - y0 - 1.00); fs.tidy(ax)
-        for i, t in enumerate(["Fibroblasts (nppc)", "Fibroblasts (col12a1a)"]):
-            r = o[o.target_type == t].mean(numeric_only=True); left = 0
-            for g, c in zip(groups, gc):
-                ax.barh(i, r[g], 0.6, left=left, color=c); left += r[g]
-            ax.text(1.03, i, f"{r.retained_target_cells:.0%}", va="center", fontsize=4.8, transform=ax.get_yaxis_transform())
-        ax.set_yticks([0, 1]); ax.set_yticklabels(["nppc fib.", "col12a1a fib."]); ax.invert_yaxis(); ax.set_xlim(0, 1)
-        ax.set_xlabel("share of incoming mass (3 -> 7 dpi)")
-        for k, (g, c) in enumerate(zip(groups, gc)):
-            sh.text(x0 + 0.10 + (k % 3) * 0.80, y1 - 0.42 - (k // 3) * 0.10, "■ " + g.replace("endocardium frzb / fibroblasts spock3", "endoc. frzb / spock3").replace("constitutive / cfd / cxcl12a fibroblasts", "const. fib.")[:20], color=c, fontsize=4.5)
-        a2 = sh.ax(x0 + 2.50, y0 + 0.30, 1.00, y1 - y0 - 0.80); a2.set_xlim(0, 1); a2.set_ylim(0, 1); fs.blank(a2); sch_frame(a2)
-        a2.text(0.5, 0.92, "published lineage", ha="center", va="top", fontsize=4.9)
-        a2.text(0.5, 0.72, "nppc: scar trees +\nfli1:CreER ->\nendocardial", ha="center", va="top", fontsize=4.6)
-        a2.text(0.5, 0.32, "col12a1a: tcf21:CreER\n-> epicardial", ha="center", va="top", fontsize=4.6)
-        app.save_table("k_origins_cot_uot", o)
-
-    def L(sh, app, box):
-        x0, y0, x1, y1 = box
-        sh.panel("l", x0, y0, x1, y1, "Depth control: rejected share within depth quartiles")
-        d = fw.tsv(Z / "rejection_by_depth.tsv")
-        sets = [("ctrl3", "target", "Fibroblasts (col11a1a)"), ("ctrl3", "target", "Fibroblasts (proliferating)"), ("d3d7", "target", "Fibroblasts (nppc)"),
-                ("ctrl3", "source", "Endocardium (Ventricle)"), ("ctrl3", "source", "Endocardium (Atrium)")]
-        ax = sh.ax(x0 + 0.45, y0 + 0.40, 1.45, y1 - y0 - 0.75); fs.tidy(ax); out = []
-        for k, (u, side, t) in enumerate(sets):
-            r = d[(d.unit == u) & (d.side == side) & (d.cell_type == t)].set_index("depth_quartile").reindex(["Q1", "Q2", "Q3", "Q4"])
-            ax.plot(range(4), r.rejected_share, color=fw.PAL[k], lw=1.0, marker="o", ms=2.5)
-            ax.text(1.03, 0.95 - k * 0.14, f"{app.short(t, 16)}, {'3 dpi' if (u, side) == ('ctrl3', 'target') else ('7 dpi' if u == 'd3d7' else 'uninj.')}",
-                    color=fw.PAL[k], transform=ax.transAxes, fontsize=4.8, va="top")
-            out.append(r.reset_index().assign(unit=u, side=side, cell_type=t))
-        ax.set_xticks(range(4)); ax.set_xticklabels(["Q1 shallow", "Q2", "Q3", "Q4 deep"], fontsize=4.8); ax.set_ylim(0, 1.05); ax.set_ylabel("rejected share")
-        app.save_table("l_depth_quartiles", pd.concat(out))
-
-    sh = fs.Sheet(7.20, 11.65, "main_figure")
-    layout(sh, app, [("adult zebrafish heart, ventricular cryoinjury (Hu 2022)", None), ("uninjured -> 3 dpi -> 7 dpi", None),
-                     ("units: Ctrl -> 3 dpi and 3 -> 7 dpi", None), ("4,000 cells per side per unit (seeded,", None), ("every injury fibroblast kept)", None),
-                     ("shown: 3 -> 7 dpi (panels c, e-j)", fs.TGT), ("lineage evidence = published (panel k)", None)],
-           ["col11a1a", "col12a1a", "postnb", "nppc", "spock3", "vwf", "cdh5", "kdrl", "mki67", "top2a", "tcf21", "col1a2", "myl7"],
-           ["nppc", "col12a1a", "cdh5"], "score_injury_fibroblast", ("target", "all"), None, None, ["injury_fibroblast", "endocardial", "nppc_program"],
-           K, L, programme_panel=programme_auroc)
-    fw.finish(sh, app, CAP["zebrafish"], INT["zebrafish"], {"units": ["zf_ctrl3_s1", "zf_d3d7_s1"], "gsea": "not applicable (no zebrafish hallmark collection); marker programmes instead"})
-    fw.qc_figure(app)
-
-
-def iwr1():
-    I = AN / "figB_iwr1"
-    st = ["Endocardium (Ventricle)", "Endocardium (Atrium)", "Fibroblasts (const.)", "Fibroblasts (col12a1a)", "Valve fibroblasts", "Fibroblasts (spock3)",
-          "Perivascular cells", "Epicardium (Ventricle)", "Cardiomyocytes (Ventricle)", "Macrophages", "Smooth muscle cells"]
-    app = fw.App("iwr1", "zf_iwr7_s1", states=st, cond_order=None, cond_label="treatment (NULL = morphine only)", state_label="cell type (authors)")
-
-    def K(sh, app, box):
-        x0, y0, x1, y1 = box
-        sh.panel("k", x0, y0, x1, y1, "Rejected share per source heart (production gate)")
-        ph = fw.tsv(I / "rejection_per_heart.tsv"); ph = ph[ph.unit == "iwr7"]
-        M = ph.pivot_table(index="cell_type", columns="heart", values="rejected_share")
-        ax = sh.ax(x0 + 1.10, y0 + 0.45, 1.40, y1 - y0 - 0.80)
-        im = ax.imshow(M.to_numpy(float), cmap="Reds", vmin=0, vmax=1, aspect="auto")
-        ax.set_yticks(range(len(M))); ax.set_yticklabels([app.short(s) for s in M.index], fontsize=4.8)
-        ax.set_xticks(range(M.shape[1])); ax.set_xticklabels(M.columns, fontsize=4.8)
-        cax = sh.ax(x0 + 2.60, y0 + 0.70, 0.05, 0.70); cb = sh.fig.colorbar(im, cax=cax); cb.ax.tick_params(labelsize=fw.KFS)
-        cb.outline.set_linewidth(0.4); cb.set_label("rejected share", fontsize=fw.KFS)
-        app.save_table("k_rejection_per_heart", ph)
-
-    def L(sh, app, box):
-        x0, y0, x1, y1 = box
-        sh.panel("l", x0, y0, x1, y1, "Depletion vs rejection over cell types (7 dpi)")
-        ab = fw.tsv(I / "abundance.tsv"); ab = ab[(ab.unit == "iwr7") & (ab.source_cells >= 20)]
-        ax = sh.ax(x0 + 0.45, y0 + 0.40, 1.50, y1 - y0 - 0.75); fs.tidy(ax)
-        ax.scatter(ab.log2_depletion, ab.source_rejected, s=7, c=[app.scolor(s) for s in ab.cell_type], lw=0)
-        from scipy.stats import spearmanr
-        ax.text(0.97, 0.97, f"ρ = {spearmanr(ab.log2_depletion, ab.source_rejected).correlation:.2f}", transform=ax.transAxes, ha="right", va="top", fontsize=4.8)
-        ax.axvline(0, **fs.REF_KW); ax.set_xlabel("log2 (target / source share)"); ax.set_ylabel("source rejected share")
-        ax.text(0.97, 0.86, "one dot per cell type;\ncolour: cell type (b)", transform=ax.transAxes, va="top", ha="right", fontsize=fw.KFS)
-        app.save_table("l_depletion_vs_rejection", ab)
-
-    sh = fs.Sheet(7.20, 11.65, "main_figure")
-    layout(sh, app, [("injured zebrafish hearts, 7 dpi (Hu 2022)", None), ("Source: morphine (3 hearts)", fs.SRC), ("Target: morphine + IWR-1 (3 hearts)", fs.TGT),
-                     ("Wnt inhibition; not a time course", None), ("4,000 cells per side (seeded)", None), ("supporting analysis to the regeneration figure", None)],
-           ["spock3", "pdgfrb", "nppc", "col12a1a", "col11a1a", "cdh5", "vwf", "mpeg1.1", "tcf21", "mki67"], ["spock3", "pdgfrb", "cdh5"], "score_endocardial",
-           ("source", "all"), None, None, ["injury_fibroblast", "endocardial"], K, L, programme_panel=programme_auroc)
-    fw.finish(sh, app, CAP["iwr1"], INT["iwr1"], {"units": ["zf_iwr7_s1"], "gsea": "not applicable (zebrafish)"})
-    fw.qc_figure(app)
 
 
 # ------------------------------------------------------------------------------------------------------------ Kang

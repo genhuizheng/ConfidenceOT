@@ -1,6 +1,5 @@
 """Local hallmark prerank (gseapy, 1,000 permutations, seed 20261201) on every DEG table of the framework export
-(deg_<job>_<side>_<within>.tsv.gz, ranked by the Wilcoxon statistic of rejected vs retained). Zebrafish has no hallmark
-collection: skipped (its figures use marker programmes instead). Writes <app>/gsea_hallmark.tsv.
+(deg_<job>_<side>_<within>.tsv.gz, ranked by the Wilcoxon statistic of rejected vs retained). Writes <app>/gsea_hallmark.tsv.
 
     python fw_gsea.py <app> ...
 """
@@ -14,8 +13,6 @@ import bio_common as bc  # noqa: E402
 
 FW = bc.REPO / "results/app_bio_20261201/analysis/framework"
 for app in sys.argv[1:]:
-    if app in ("zebrafish", "iwr1"):
-        continue
     gmt = bc.GMT_MM if app == "larry" else bc.GMT_HS
     idx = pd.read_csv(FW / app / "deg_index.tsv", sep="\t")
     rows = []
