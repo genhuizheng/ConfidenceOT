@@ -24,8 +24,10 @@ def validation(sh, app, box):
             out.append(w[w.drug == drug])
         ax.set_xticks(np.log10([0.1, 1, 10, 100])); ax.set_xticklabels(["0.1", "1", "10", "100"]); ax.set_xlabel("dose (µM)")
         ax.set_ylabel(lab); ax.set_ylim(0, 1.02)
-        if k == 0:
-            ax.text(0.02, 0.98, "■ Nutlin treated  ■ Dex treated  ● vehicle", transform=ax.transAxes, va="top", fontsize=4.8)
+        if k == 0:   # one key for both plots of k
+            ax.legend(handles=[fw.dot_handle("Nutlin treated", fs.INK, "s"), fw.dot_handle("Dex treated", fs.NEUTRAL, "s"),
+                               fw.dot_handle("vehicle", fs.SRC)], loc="upper left", bbox_to_anchor=(0.0, 1.0), ncol=3, frameon=False,
+                      fontsize=fw.KFS, handletextpad=0.1, columnspacing=0.6, borderaxespad=0, handlelength=0.8)
     app.save_table("k_wells", pd.concat(out))
 
 
@@ -41,7 +43,7 @@ def contribution(sh, app, box):
     ax.plot(x, 1 - nd.treated_cycling.to_numpy(), color=fs.RULE, ls="--", lw=0.8, label="non-cycling share of treated cells")
     ax.plot(x, t.cycling_vehicle_retained, color=fs.RETAIN, marker="s", ms=3, lw=1.0, label="cycling vehicle cells retained")
     ax.set_xticks(np.log10([0.1, 1, 10, 100])); ax.set_xticklabels(["0.1", "1", "10", "100"]); ax.set_xlabel("Nutlin-3a (µM)"); ax.set_ylim(0, 1.05)
-    ax.legend(fontsize=4.6, loc="lower left", bbox_to_anchor=(1.02, 0.0), handlelength=1.2)
+    ax.legend(fontsize=fw.KFS, loc="lower left", bbox_to_anchor=(1.02, 0.0), handlelength=1.2, frameon=False)
     app.save_table("l_cross_phase_coverage", t)
 
 

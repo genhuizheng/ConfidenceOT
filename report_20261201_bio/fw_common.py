@@ -20,6 +20,38 @@ OUTROOT = Path(__file__).resolve().parent / "framework"
 REJ, RET = fs.REJECT, fs.RETAIN
 PAL = ["#5B8DB8", "#D08770", "#7FB07F", "#B07AA1", "#C9A54B", "#7A9E9F", "#6C6FA8", "#8F8F5A", "#E39A86", "#9DBBD6", "#A3C28A", "#D4B9DA"]
 GREY = "#D3D6D9"
+KFS = 5.0  # key text (type floor)
+
+
+def dot_handle(label, color, marker="o", ms=3.4, mec=None):
+    from matplotlib.lines import Line2D
+    return Line2D([], [], ls="", marker=marker, ms=ms, color=color, mec=mec or color, mew=0.6, label=label)
+
+
+def key(sh, x, y, w, h, handles, ncol=1, **kw):
+    """Frameless category key in its own axis (x, y = lower-left, inches); entries fill from the top-left."""
+    a = sh.ax(x, y, w, h); a.set_axis_off()
+    kw = {"frameon": False, "fontsize": KFS, "handletextpad": 0.25, "columnspacing": 0.8, "labelspacing": 0.35,
+          "borderaxespad": 0, "handlelength": 1.0, **kw}
+    a.legend(handles=handles, ncol=ncol, loc="upper left", **kw)
+    return a
+
+
+def hbar(sh, x, y, w, cmap, vmin, vmax, label, ticks, ticklabels, h=0.045):
+    """Horizontal colourbar key with its quantity on top; clipped ends are labelled with <= / >= by the caller."""
+    cax = sh.ax(x, y, w, h)
+    cax.imshow(np.linspace(vmin, vmax, 100)[None, :], aspect="auto", cmap=cmap, vmin=vmin, vmax=vmax, extent=(vmin, vmax, 0, 1))
+    cax.set_yticks([]); cax.set_xticks(ticks); cax.set_xticklabels(ticklabels)
+    cax.tick_params(length=1.0, labelsize=KFS, pad=0.8)
+    for s_ in cax.spines.values():
+        s_.set_linewidth(0.3)
+    if label:
+        cax.set_title(label, fontsize=KFS, pad=1.2, color=fs.INK, loc="left")
+    return cax
+
+
+def key_rows(n, ncol):
+    return int(np.ceil(n / ncol)) if n else 0
 
 
 def tsv(p, **kw):
@@ -56,6 +88,16 @@ class App:
         s = str(s).replace("Fibroblasts ", "fib. ").replace("Endocardium ", "endoc. ").replace("Epicardium ", "epic. ").replace("Cardiomyocytes ", "CM ")
         return s if len(s) <= n else s[: n - 1] + "."
 
+    def keylabel(self, s, n=19):
+        """Key text: whole words, abbreviated, never cut mid-word unless still too long."""
+        s = str(s)
+        for a, b in (("Fibroblasts ", "fib. "), ("Endocardium ", "endoc. "), ("Epicardium ", "epic. "), ("Cardiomyocytes ", "CM "),
+                     ("(Ventricle)", "(vent.)"), ("(Atrium)", "(atr.)"), ("proliferating", "prolif."), ("Monocytes", "mono."),
+                     ("Smooth muscle cells", "smooth muscle"), ("Perivascular cells", "perivascular"), ("Valve fibroblasts", "valve fib."),
+                     ("Dendritic cells", "dendritic"), ("Undifferentiated", "undiff."), ("Megakaryocytes", "megakaryocytes")):
+            s = s.replace(a, b)
+        return s if len(s) <= n else s[: n - 1] + "."
+
     def save_table(self, key, t):
         self.tables[key] = t
         t.to_csv(self.out / "source_data" / f"{key}.tsv", sep="\t", index=False)
@@ -72,52 +114,56 @@ def design(sh, app, box, lines, title="Design (schematic)"):
 
 
 def umap_views(sh, app, box, jobs=None, letter="b", title=None):
-    """Three aligned views on one fixed embedding: state, condition, ConfidenceOT-UOT retained / rejected (primary unit)."""
+    """Three aligned views on one fixed embedding: state, condition, ConfidenceOT-UOT retained / rejected (primary unit).
+    Each view's key sits under it. The state key also serves d (directly below) and the arrows of c; the gate key also
+    serves e (directly below)."""
     x0, y0, x1, y1 = box
     sh.panel(letter, x0, y0, x1, y1, title or "Joint UMAP, one fixed embedding: state | condition | CoT-UOT gate")
     E = app.emb
     c = app.cells.drop_duplicates("cell").set_index("cell")
     pc = app.cells[app.cells.job == (jobs or app.primary)]
     w = (x1 - x0 - 0.15) / 3 - 0.08
-    out = []
+    cc = c.reindex(E.index)
+    has_other = bool((~c.state.isin(app.states)).any())
+    st_h = [dot_handle(app.keylabel(s), app.scolor(s)) for s in app.states[:12]] + ([dot_handle("other", GREY)] if has_other else [])
+    co_h = [dot_handle(app.keylabel(v), app.ccol.get(v, GREY)) for v in app.cond_order[:12]]
+    ga_h = [dot_handle("retained", RET), dot_handle("rejected", REJ), dot_handle("source", "white", "o", mec=fs.INK),
+            dot_handle("target", "white", "^", mec=fs.INK)]
+    nc = lambda hs: 2
+    rows = max(key_rows(len(st_h), nc(st_h)), key_rows(len(co_h), nc(co_h)), 2 + 2)
+    kh = 0.04 + 0.085 * rows
     for k, view in enumerate(("state", "condition", "gate")):
-        ax = sh.ax(x0 + 0.08 + k * (w + 0.08), y0 + 0.42, w, y1 - y0 - 0.80); ax.set_xticks([]); ax.set_yticks([])
+        xa = x0 + 0.08 + k * (w + 0.08)
+        ax = sh.ax(xa, y0 + kh + 0.04, w, y1 - y0 - kh - 0.42); ax.set_xticks([]); ax.set_yticks([])
         for s_ in ("top", "right", "left", "bottom"):
             ax.spines[s_].set_visible(False)
         ax.scatter(E.umap1, E.umap2, s=0.6, color="#EEEEEE", lw=0, rasterized=True)
         if view == "state":
-            cc = c.reindex(E.index)
-            col = [app.scolor(s) for s in cc.state]
-            ax.scatter(E.umap1, E.umap2, s=0.8, c=col, lw=0, rasterized=True)
-            for j, s in enumerate(app.states[:12]):
-                ax.text(0.0 + (j % 3) * 0.36, -0.04 - (j // 3) * 0.07, "● " + app.short(s, 12), color=app.scolor(s), transform=ax.transAxes, fontsize=4.5, va="top")
+            ax.scatter(E.umap1, E.umap2, s=0.8, c=[app.scolor(s) for s in cc.state], lw=0, rasterized=True)
+            key(sh, xa, y0 + 0.02, w, kh, st_h, ncol=nc(st_h))
             ax.set_title(app.state_label, fontsize=fs.FS_SMALL)
         elif view == "condition":
-            cc = c.reindex(E.index)
             ax.scatter(E.umap1, E.umap2, s=0.8, c=[app.ccol.get(v, GREY) for v in cc.condition], lw=0, rasterized=True)
-            for j, v in enumerate(app.cond_order[:12]):
-                ax.text(0.0 + (j % 3) * 0.36, -0.04 - (j // 3) * 0.07, "● " + str(v)[:11], color=app.ccol.get(v, GREY), transform=ax.transAxes, fontsize=4.5, va="top")
+            key(sh, xa, y0 + 0.02, w, kh, co_h, ncol=nc(co_h))
             ax.set_title(app.cond_label, fontsize=fs.FS_SMALL)
         else:
             for side, mk in (("source", "o"), ("target", "^")):
                 p = pc[pc.side == side]
                 ax.scatter(p.umap1, p.umap2, s=1.0, c=np.where(p.cot_retained, RET, REJ), marker=mk, lw=0, rasterized=True)
+            key(sh, xa, y0 + 0.02, w * 0.42, kh, ga_h, ncol=1)
             for j, side in enumerate(("source", "target")):
                 p = pc[pc.side == side]
-                ax.text(0.0, -0.04 - j * 0.075, f"{side}: {int(p.cot_retained.sum())} retained / {int((~p.cot_retained).sum())} rejected "
-                        f"({(~p.cot_retained).mean():.0%})", transform=ax.transAxes, fontsize=4.9, va="top")
-            ax.text(0.0, -0.20, "● retained", color=RET, transform=ax.transAxes, fontsize=4.9, va="top")
-            ax.text(0.40, -0.20, "● rejected", color=REJ, transform=ax.transAxes, fontsize=4.9, va="top")
+                sh.text(xa + w * 0.44, y0 + kh - 0.02 - j * 0.17, f"{side}: {int(p.cot_retained.sum())} retained /\n"
+                        f"{int((~p.cot_retained).sum())} rejected ({(~p.cot_retained).mean():.0%})", fontsize=KFS, va="top", color=fs.INK)
             ax.set_title(f"CoT-UOT gate, {app.primary}", fontsize=fs.FS_SMALL)
-        out.append(view)
-    app.save_table("b_umap_cells", c.reindex(E.index).reset_index().assign(umap1=E.umap1.to_numpy(), umap2=E.umap2.to_numpy()))
+    app.save_table("b_umap_cells", cc.reset_index().assign(umap1=E.umap1.to_numpy(), umap2=E.umap2.to_numpy()))
 
 
 def links_panel(sh, app, box, job=None, letter="c", n_top=150, n_flow=8):
     x0, y0, x1, y1 = box
     job = job or app.primary
     sh.panel(letter, x0, y0, x1, y1, "CoT-UOT links and state flows")
-    ax = sh.ax(x0 + 0.08, y0 + 0.30, x1 - x0 - 0.16, y1 - y0 - 0.62); ax.set_xticks([]); ax.set_yticks([])
+    ax = sh.ax(x0 + 0.08, y0 + 0.44, x1 - x0 - 0.16, y1 - y0 - 0.76); ax.set_xticks([]); ax.set_yticks([])
     for s_ in ax.spines.values():
         s_.set_visible(False)
     E = app.emb; pc = app.cells[app.cells.job == job]
@@ -142,7 +188,11 @@ def links_panel(sh, app, box, job=None, letter="c", n_top=150, n_flow=8):
                                          lw=0.4 + 2.0 * r.mass_ab / mmax, color=app.scolor(r.source_state), alpha=0.9,
                                          connectionstyle="arc3,rad=0.2", zorder=4))
     share = L.share_of_transported_mass.sum()
-    ax.text(0.0, -0.03, f"150 largest couplings ({share:.1%} of mass); arrows: {n_flow} largest\nstate flows. Source blue, target orange.", transform=ax.transAxes, fontsize=4.9, va="top")
+    from matplotlib.lines import Line2D
+    key(sh, x0 + 0.08, y0 + 0.30, x1 - x0 - 0.10, 0.10, [dot_handle("source cells", fs.SRC), dot_handle("target cells", fs.TGT)], ncol=2)
+    key(sh, x0 + 0.08, y0 + 0.02, x1 - x0 - 0.10, 0.27,
+        [Line2D([], [], color=fs.INK, lw=0.5, alpha=0.6, label=f"{n_top} largest couplings ({share:.1%} of mass)"),
+         Line2D([], [], color=fs.RULE, lw=1.6, label=f"{n_flow} largest state flows\n(colour: source state as in b; width: mass)")], ncol=1, labelspacing=0.3)
     app.save_table("c_links", L); app.save_table("c_state_flows", tr)
 
 
@@ -167,15 +217,16 @@ def composition(sh, app, box, letter="d", rep_col=None, title="Composition by co
     app.save_table("d1_composition", frac.reset_index())
 
 
-def retain_reject(sh, app, box, job=None, letter="e", title="Retained (green) / rejected (red) per state"):
+def retain_reject(sh, app, box, job=None, letter="e", title="Retained / rejected cells per state (colours as in b)"):
     x0, y0, x1, y1 = box
     job = job or app.primary
     sh.panel(letter, x0, y0, x1, y1, title)
     r = app.rej[app.rej.job == job]
     w = (x1 - x0 - 0.9) / 2
     out = []
+    sh.text(x0 + 0.22, y1 - 0.19, "bar labels: % rejected in the state; E = P(rejected | state) / P(rejected)", fontsize=KFS, va="top", color=fs.INK)
     for k, side in enumerate(("source", "target")):
-        ax = sh.ax(x0 + 0.75 + k * (w + 0.12), y0 + 0.40, w, y1 - y0 - 0.75); fs.tidy(ax)
+        ax = sh.ax(x0 + 0.75 + k * (w + 0.12), y0 + 0.40, w, y1 - y0 - 0.88); fs.tidy(ax)
         rr = r[r.side == side].set_index("state").reindex([s for s in app.states if s in set(r[r.side == side].state)])
         y = np.arange(len(rr))
         ax.barh(y, rr.retained, 0.7, color=RET); ax.barh(y, rr.rejected, 0.7, left=rr.retained, color=REJ)
@@ -218,8 +269,8 @@ def markers(sh, app, box, genes, letter="g", job=None, feature_genes=None, score
     pc = app.cells[app.cells.job == job]
     groups = [(s, side) for side in ("source", "target") for s in app.states if ((pc.side == side) & (pc.state == s)).sum() >= 5]
     groups = groups[:14]
-    ax = sh.ax(x0 + 0.62, y0 + 0.75, 1.55, y1 - y0 - 1.05)
-    vmax = np.nanmax([pc[f"gene_{g}"].mean() for g in genes if f"gene_{g}" in pc]) or 1
+    ax = sh.ax(x0 + 0.62, y0 + 0.75, 1.40, y1 - y0 - 1.05)
+    vmax = float(np.nanmax([pc[(pc.side == sd) & (pc.state == s)][f"gene_{g}"].mean() for g in genes if f"gene_{g}" in pc for s, sd in groups]) or 1)
     rows = []
     for i, g in enumerate(genes):
         if f"gene_{g}" not in pc:
@@ -234,17 +285,38 @@ def markers(sh, app, box, genes, letter="g", job=None, feature_genes=None, score
     for s_ in ("top", "right"):
         ax.spines[s_].set_visible(False)
     app.save_table("g_markers", pd.DataFrame(rows))
+    # dot-plot key, in the column between the dot plot and the feature UMAPs
+    kx = x0 + 2.10
+    cax = sh.ax(kx + 0.02, y0 + 1.18, 0.05, 0.58)
+    cax.imshow(np.linspace(vmax, 0, 100)[:, None], aspect="auto", cmap="Reds", vmin=0, vmax=vmax, extent=(0, 1, 0, vmax))
+    cax.set_xticks([]); cax.yaxis.tick_right(); cax.set_yticks([0, vmax]); cax.set_yticklabels(["0", f"{vmax:.1f}"])
+    cax.tick_params(length=1.0, labelsize=KFS, pad=0.8)
+    for s_ in cax.spines.values():
+        s_.set_linewidth(0.3)
+    sh.text(kx - 0.02, y0 + 1.82, "mean\nlog1p\nexpr.", fontsize=KFS, va="bottom", color=fs.INK, linespacing=1.0)
+    sz = sh.ax(kx, y0 + 0.25, 0.34, 0.62); sz.set_axis_off(); sz.set_xlim(0, 1); sz.set_ylim(0, 3.6)
+    for k, d in enumerate((1.0, 0.5, 0.25)):
+        sz.scatter(0.18, 0.5 + k * 0.95, s=1 + 20 * d, c="white", edgecolors=fs.INK, linewidths=0.3)
+        sz.text(0.42, 0.5 + k * 0.95, f"{int(d * 100)}%", va="center", fontsize=KFS, color=fs.INK)
+    sh.text(kx - 0.02, y0 + 0.90, "cells\ndetected", fontsize=KFS, va="bottom", color=fs.INK, linespacing=1.0)
     feats = (feature_genes or genes[:3])[:3] + ([score] if score else [])
     E = app.emb; c = app.cells.drop_duplicates("cell").set_index("cell").reindex(E.index)
     for k, f in enumerate(feats):
         col = f if f.startswith("score_") else f"gene_{f}"
-        a2 = sh.ax(x0 + 2.45 + (k % 2) * 0.95, y0 + 0.25 + (1 - k // 2) * (y1 - y0 - 0.4) / 2, 0.85, (y1 - y0 - 0.55) / 2)
+        yr = y0 + 0.20 + (1 - k // 2) * (y1 - y0 - 0.40) / 2
+        a2 = sh.ax(x0 + 2.58 + (k % 2) * 0.86, yr + 0.13, 0.80, (y1 - y0 - 0.55) / 2 - 0.26)
         a2.set_xticks([]); a2.set_yticks([])
         for s_ in a2.spines.values():
             s_.set_visible(False)
         v = c[col].to_numpy(float) if col in c else np.full(len(E), np.nan)
         o = np.argsort(np.nan_to_num(v, nan=-1))
-        a2.scatter(E.umap1.to_numpy()[o], E.umap2.to_numpy()[o], s=0.5, c=v[o], cmap="Reds" if not f.startswith("score_") else "viridis", lw=0, rasterized=True)
+        cm = "Reds" if not f.startswith("score_") else "viridis"
+        fin = v[np.isfinite(v)]
+        lo, hi = (0.0, float(np.percentile(fin, 99))) if not f.startswith("score_") else tuple(np.percentile(fin, [1, 99]).astype(float))
+        hi = hi if hi > lo else lo + 1e-6
+        a2.scatter(E.umap1.to_numpy()[o], E.umap2.to_numpy()[o], s=0.5, c=v[o], cmap=cm, vmin=lo, vmax=hi, lw=0, rasterized=True)
+        hbar(sh, x0 + 2.66 + (k % 2) * 0.86, yr + 0.06, 0.62, cm, lo, hi, None, [lo, hi],
+             [("0" if lo == 0 else f"≤{lo:.2f}"), (f"≥{hi:.1f}" if not f.startswith("score_") else f"≥{hi:.2f}")], h=0.03)
         a2.set_title(f.replace("score_", "").replace("_", " ").lower()[:24] if f.startswith("score_") else f, fontsize=4.9, style="normal" if f.startswith("score_") else "italic")
 
 
@@ -267,7 +339,12 @@ def volcano(sh, app, box, job=None, side="target", within="all", letter="h", lab
         ax.text(max(min(r.log2fc, 6), -6), -np.log10(max(r.padj, 1e-300)), r.gene, fontsize=4.6, style="italic")
     ax.set_xlabel("log2 fold change (rejected / retained)"); ax.set_ylabel("-log10 adjusted P")
     n = d.iloc[0]
-    ax.text(0.02, 0.98, f"{int(n.n_rejected)} rejected vs {int(n.n_retained)} retained\n{int(sig.sum())} genes FDR < 0.05", transform=ax.transAxes, va="top", fontsize=4.8)
+    ax.text(0.02, 0.98, f"{int(n.n_rejected)} rejected vs {int(n.n_retained)} retained", transform=ax.transAxes, va="top", fontsize=KFS)
+    ax.legend(handles=[dot_handle(f"higher in rejected ({int((sig & (d.log2fc > 0)).sum())})", REJ, ms=2.6),
+                       dot_handle(f"higher in retained ({int((sig & (d.log2fc < 0)).sum())})", RET, ms=2.6),
+                       dot_handle("FDR >= 0.05", fs.NEUTRAL, ms=2.6)],
+              loc="upper left", bbox_to_anchor=(0.0, 0.90), frameon=False, fontsize=KFS, handletextpad=0.2, labelspacing=0.25,
+              borderaxespad=0, handlelength=0.8, title="FDR < 0.05:", title_fontsize=KFS, alignment="left")
     app.save_table(f"h_deg_{side}_{within}", d.sort_values("padj").head(200))
 
 
@@ -280,17 +357,17 @@ def gsea_legend(sh, x, y):
     cax = sh.ax(x + 0.05, y + 0.52, 0.60, 0.045)
     cax.imshow(np.linspace(-3, 3, 100)[None, :], aspect="auto", cmap="RdBu_r", vmin=-3, vmax=3, extent=(-3, 3, 0, 1))
     cax.set_yticks([]); cax.set_xticks([-3, 0, 3]); cax.set_xticklabels(["≤−3", "0", "≥3"])
-    cax.tick_params(length=1.0, labelsize=4.6, pad=0.8)
+    cax.tick_params(length=1.0, labelsize=KFS, pad=0.8)
     for s_ in cax.spines.values():
         s_.set_linewidth(0.3)
-    cax.set_title("NES (red: higher in rejected)", fontsize=4.6, pad=1.2, color=fs.INK, loc="left")
+    cax.set_title("NES (red: higher in rejected)", fontsize=KFS, pad=1.2, color=fs.INK, loc="left")
     kax = sh.ax(x, y, 1.20, 0.30); kax.set_axis_off(); kax.set_xlim(0, 4.8); kax.set_ylim(0, 1)
-    kax.text(0.05, 0.98, "FDR (dot size)", ha="left", va="center", fontsize=4.6, color=fs.INK)
+    kax.text(0.05, 0.98, "FDR (dot size)", ha="left", va="center", fontsize=KFS, color=fs.INK)
     for k, (fdr, lab) in enumerate([(0.1, "0.1"), (0.01, "0.01"), (0.001, "≤0.001")]):
         kax.scatter(0.25 + 0.75 * k, 0.52, s=gsea_dot_size(fdr), c="white", edgecolors=fs.INK, linewidths=0.3)
-        kax.text(0.25 + 0.75 * k, 0.08, lab, ha="center", va="bottom", fontsize=4.6, color=fs.INK)
+        kax.text(0.25 + 0.75 * k, 0.08, lab, ha="center", va="bottom", fontsize=KFS, color=fs.INK)
     kax.scatter(2.55, 0.52, s=gsea_dot_size(0.01), c="#B0B5B9", edgecolors=fs.INK, linewidths=0.6)
-    kax.text(2.75, 0.52, "ring:\nFDR < 0.05", ha="left", va="center", fontsize=4.6, color=fs.INK, linespacing=1.0)
+    kax.text(2.75, 0.52, "ring:\nFDR < 0.05", ha="left", va="center", fontsize=KFS, color=fs.INK, linespacing=1.0)
 
 
 def gsea_dots(sh, app, box, sets, contrasts, letter="i", title="Hallmark GSEA, rejected vs retained"):
@@ -343,7 +420,8 @@ def delta_panel(sh, app, box, progs, job=None, letter="j", title="OT-weighted pr
         if k == 0:
             ax.set_ylabel("Δ score (matched target - source)")
     n_el = d.cell.nunique(); n_all = app.delta[(app.delta.job == job) & (app.delta.method == "ConfidenceOT-UOT")].cell.nunique()
-    sh.text(x0 + 0.45, y0 + 0.08, f"eligible source cells: {n_el} / {n_all}", fontsize=4.8, color=fs.INK)
+    sh.text(x0 + 0.45, y0 + 0.13, "● median; thick bar 25-75%, thin bar 10-90% of cells", fontsize=KFS, color=fs.INK)
+    sh.text(x0 + 0.45, y0 + 0.02, f"colour: state (b); eligible source cells: {n_el} / {n_all}", fontsize=KFS, color=fs.INK)
     app.save_table("j_ot_weighted_delta", pd.DataFrame(out))
 
 

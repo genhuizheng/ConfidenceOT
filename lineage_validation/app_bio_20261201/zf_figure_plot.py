@@ -540,7 +540,8 @@ SIZE_MAX = 22
 
 
 def figure_biology(out: Path, pdir: Path, emb_path: Path) -> dict:
-    W, H = 7.20, 6.90
+    W, H = 7.20, 7.32
+    Y = 0.42  # bottom key strip under the Myelin row (e-h); the Myelin section sits above it
     sh = st.Sheet(W, H)
     expr_cmap = LinearSegmentedColormap.from_list("expr", ["#F3F4F5", "#9FB8C9", "#2C6E9B", "#123B57"])
     info = {}
@@ -654,12 +655,12 @@ def figure_biology(out: Path, pdir: Path, emb_path: Path) -> dict:
                                                                                      sep="\t", index=False)
 
     # ================= Myelin / Schwann-like cells
-    sh.fig.add_artist(Line2D([0.02 / W, 7.15 / W], [3.00 / H, 3.00 / H], color=st.GUIDE, lw=0.6))
-    sh.text(0.02, 2.95, "Myelin (Schwann-like) cells", fontsize=st.FS_AXLAB + 0.6, color=COL["Myelin cells"], va="top")
+    sh.fig.add_artist(Line2D([0.02 / W, 7.15 / W], [(3.00 + Y) / H, (3.00 + Y) / H], color=st.GUIDE, lw=0.6))
+    sh.text(0.02, 2.95 + Y, "Myelin (Schwann-like) cells", fontsize=st.FS_AXLAB + 0.6, color=COL["Myelin cells"], va="top")
     ig = ["mbpa", "mbpb", "mpz", "plp1b", "sox10", "foxd3", "egr2b", "elavl3", "snap25a", "col1a1a", "kdrl", "mfap4"]
     idt = data_myelin_identity(pdir, ig)
-    sh.panel("e", 0.02, 2.72)
-    axe = sh.ax(0.50, 0.52, 0.92, 1.86)
+    sh.panel("e", 0.02, 2.72 + Y)
+    axe = sh.ax(0.50, 0.52 + Y, 0.92, 1.86)
     colsg = [("Myelin cells", s) for s in STAGES] + [("Neuronal cells", "untreated_7dpi"), ("all other cells", "untreated_7dpi")]
     mean = np.zeros((len(ig), len(colsg))); det = np.zeros_like(mean)
     for j, (grp, s) in enumerate(colsg):
@@ -685,9 +686,9 @@ def figure_biology(out: Path, pdir: Path, emb_path: Path) -> dict:
 
     # f: abundance per library (small)
     lib = data_myelin_library(pdir)
-    sh.panel("f", 1.88, 2.72)
-    axf = sh.ax(2.32, 1.86, 0.74, 0.58); st.tidy(axf)
-    mk = {"Wholeheart": ("o", COL["Myelin cells"]), "Atrium": ("^", "#0B4F4F"), "Ventricle": ("v", "#7CC2C2")}
+    sh.panel("f", 1.88, 2.72 + Y)
+    axf = sh.ax(2.32, 1.86 + Y, 0.74, 0.58); st.tidy(axf)
+    mk = {"Wholeheart": ("o", COL["Myelin cells"]), "Atrium": ("^", COL["Myelin cells"]), "Ventricle": ("v", COL["Myelin cells"])}
     for si, s in enumerate(STAGES):
         q = lib[lib["sample"] == s]
         jit = np.linspace(-0.2, 0.2, len(q)) if len(q) > 1 else np.zeros(len(q))
@@ -699,14 +700,14 @@ def figure_biology(out: Path, pdir: Path, emb_path: Path) -> dict:
     axf.tick_params(axis="y", labelsize=st.FS_SUB)
     ptitle(axf, "Abundance", pad=2)
     axf.legend(handles=[Line2D([], [], marker=mk[k][0], ls="", color=mk[k][1], ms=2.4, label=l) for k, l in
-                        (("Wholeheart", "whole heart"), ("Atrium", "atrium"), ("Ventricle", "ventricle"))],
+                        (("Wholeheart", "whole-heart"), ("Atrium", "atrial"), ("Ventricle", "ventricular library"))],
                loc="upper left", bbox_to_anchor=(1.0, 1.05), frameon=False, fontsize=st.FS_SUB, handletextpad=0.1,
                borderaxespad=0.1, labelspacing=0.3)
 
     # g: myelin-gene-positive fraction, retained vs rejected, every side of every pair
     core = data_myelin_core(pdir)
-    sh.panel("g", 1.88, 1.48)
-    axg = sh.ax(2.32, 0.40, 1.22, 0.86); st.tidy(axg)
+    sh.panel("g", 1.88, 1.48 + Y)
+    axg = sh.ax(2.32, 0.40 + Y, 1.22, 0.86); st.tidy(axg)
     comps = [(p, s) for p in PAIRS for s in ("source", "target")]
     for k, (step, side) in enumerate(comps):
         q = core[(core.unit == UNITS[step]) & (core.side == side)].set_index("retained")
@@ -738,8 +739,8 @@ def figure_biology(out: Path, pdir: Path, emb_path: Path) -> dict:
     h2 = data_genes(pdir, UNITS["7dpi->30dpi"], "source", "Myelin cells", hg, "fig2h_myelin_markers_7to30_source")
     qmax = np.maximum(h1.q_bh.to_numpy(), h2.q_bh.to_numpy())
     info["fig2h_qmax_of_two_comparisons"] = {g: float(f"{q:.3g}") for g, q in zip(hg, qmax)}
-    sh.panel("h", 3.98, 2.72)
-    axh = sh.ax(4.56, 0.40, 0.84, 2.06)
+    sh.panel("h", 3.98, 2.72 + Y)
+    axh = sh.ax(4.56, 0.40 + Y, 0.84, 2.06)
     dotplot(axh, hg, [f"ret.\n{int(h1.retained_cells.iloc[0])}", f"rej.\n{int(h1.rejected_cells.iloc[0])}",
                       f"ret.\n{int(h2.retained_cells.iloc[0])}", f"rej.\n{int(h2.rejected_cells.iloc[0])}"],
             np.c_[h1.mean_lognorm_retained, h1.mean_lognorm_rejected, h2.mean_lognorm_retained, h2.mean_lognorm_rejected],
@@ -762,8 +763,8 @@ def figure_biology(out: Path, pdir: Path, emb_path: Path) -> dict:
     # i: Myelin coupling: Myelin-to-Myelin vs all other target types
     fm = pd.concat([data_targets(pdir, s, ["Myelin cells"], f"fig2i_myelin_targets_{s.replace('->', '_to_')}")
                     for s in PAIRS])
-    sh.panel("i", 5.62, 2.72)
-    axi = sh.ax(6.30, 1.62, 0.82, 0.78)
+    sh.panel("i", 5.62, 2.72 + Y)
+    axi = sh.ax(6.30, 1.62 + Y, 0.82, 0.78)
     rows_i = []
     for s in PAIRS:
         x = fm[fm.step == s]
@@ -781,7 +782,7 @@ def figure_biology(out: Path, pdir: Path, emb_path: Path) -> dict:
     st.tidy(axi)
     axi.set_xlabel("share of retained\noutgoing coupling", labelpad=1, fontsize=st.FS_SUB)
     ptitle(axi, "Myelin → next stage", pad=3)
-    lgi = sh.ax(5.70, 0.86, 1.45, 0.22); lgi.set_axis_off()
+    lgi = sh.ax(5.70, 0.86 + Y, 1.45, 0.22); lgi.set_axis_off()
     lgi.legend(handles=[Rectangle((0, 0), 1, 1, color=COL["Myelin cells"], label="to Myelin cells"),
                         Rectangle((0, 0), 1, 1, color="#DADDDF", label="to other cell types")], ncol=1,
                loc="upper left", frameon=False, fontsize=st.FS_SUB, handlelength=0.9, handleheight=0.7,
@@ -789,10 +790,13 @@ def figure_biology(out: Path, pdir: Path, emb_path: Path) -> dict:
     pd.DataFrame([{"row": lab.replace("\n", " | "), "to_Myelin": m, "to_other_types": 1 - m} for lab, m in rows_i]) \
         .to_csv(pdir / "fig2i_bars_drawn.tsv", sep="\t", index=False)
 
-    # shared expression keys (c, e, h)
-    colorbar(sh, 5.74, 0.42, 0.62, 0.06, expr_cmap, VMAX, "mean log expr. (c, e, h)", ticks=[0, VMAX],
+    # expression keys: c has its own, beside it; e and h share one strip on the bottom edge of their row
+    colorbar(sh, 2.06, H - 2.86, 0.62, 0.06, expr_cmap, VMAX, "mean log expr.", ticks=[0, VMAX],
              ticklabels=["0", f"≥{VMAX:g}"])
-    size_key(sh, 6.50, 0.30, SIZE_MAX, w=0.66)
+    size_key(sh, 1.98, H - 3.42, SIZE_MAX, w=0.80)
+    colorbar(sh, 2.10, 0.12, 0.62, 0.06, expr_cmap, VMAX, "mean log expr. (e, h)", ticks=[0, VMAX],
+             ticklabels=["0", f"≥{VMAX:g}"])
+    size_key(sh, 3.00, 0.02, SIZE_MAX, w=0.80)
 
     stem = "Figure_Zebrafish_Biology"
     sh.fig.savefig(out / f"{stem}.svg", facecolor="white")

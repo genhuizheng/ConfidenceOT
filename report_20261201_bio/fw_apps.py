@@ -58,7 +58,8 @@ def programme_auroc(sh, app, box, letter="i", title="Programme scores, rejected 
     im = ax.imshow(M.to_numpy(float), cmap="RdBu_r", vmin=0, vmax=1, aspect="auto")
     ax.set_yticks(range(len(M.index))); ax.set_yticklabels([p.replace("_", " ") for p in M.index], fontsize=4.8)
     ax.set_xticks(range(len(M.columns))); ax.set_xticklabels(M.columns, rotation=70, ha="right", fontsize=4.6)
-    cax = sh.ax(x1 - 0.15, y0 + 1.10, 0.05, 0.60); cb = sh.fig.colorbar(im, cax=cax); cb.set_ticks([0, 0.5, 1]); cb.ax.tick_params(labelsize=4.6)
+    cax = sh.ax(x1 - 0.15, y0 + 1.10, 0.05, 0.60); cb = sh.fig.colorbar(im, cax=cax); cb.set_ticks([0, 0.5, 1]); cb.ax.tick_params(labelsize=fw.KFS)
+    cb.outline.set_linewidth(0.4); cb.set_label("AUROC (red: higher in rejected)", fontsize=fw.KFS)
     app.save_table("i_programme_auroc", R)
 
 
@@ -149,7 +150,8 @@ def iwr1():
         im = ax.imshow(M.to_numpy(float), cmap="Reds", vmin=0, vmax=1, aspect="auto")
         ax.set_yticks(range(len(M))); ax.set_yticklabels([app.short(s) for s in M.index], fontsize=4.8)
         ax.set_xticks(range(M.shape[1])); ax.set_xticklabels(M.columns, fontsize=4.8)
-        cax = sh.ax(x0 + 2.60, y0 + 0.70, 0.05, 0.70); sh.fig.colorbar(im, cax=cax).ax.tick_params(labelsize=4.6)
+        cax = sh.ax(x0 + 2.60, y0 + 0.70, 0.05, 0.70); cb = sh.fig.colorbar(im, cax=cax); cb.ax.tick_params(labelsize=fw.KFS)
+        cb.outline.set_linewidth(0.4); cb.set_label("rejected share", fontsize=fw.KFS)
         app.save_table("k_rejection_per_heart", ph)
 
     def L(sh, app, box):
@@ -161,6 +163,7 @@ def iwr1():
         from scipy.stats import spearmanr
         ax.text(0.97, 0.97, f"ρ = {spearmanr(ab.log2_depletion, ab.source_rejected).correlation:.2f}", transform=ax.transAxes, ha="right", va="top", fontsize=4.8)
         ax.axvline(0, **fs.REF_KW); ax.set_xlabel("log2 (target / source share)"); ax.set_ylabel("source rejected share")
+        ax.text(0.97, 0.86, "one dot per cell type;\ncolour: cell type (b)", transform=ax.transAxes, va="top", ha="right", fontsize=fw.KFS)
         app.save_table("l_depletion_vs_rejection", ab)
 
     sh = fs.Sheet(7.20, 11.65, "main_figure")
@@ -190,7 +193,10 @@ def kang():
             ax.scatter(np.full(len(r), k - 0.12), r.isg_auroc_orig, s=6, color=app.scolor(t), lw=0)
             ax.scatter(np.full(len(r), k + 0.12), r.isg_auroc_depth_quartile_median, s=6, marker="^", color=app.scolor(t), lw=0)
         ax.axhline(0.5, **fs.REF_KW); ax.set_ylim(0, 1); ax.set_xticks(range(len(types))); ax.set_xticklabels([app.short(t, 10) for t in types], rotation=45, ha="right", fontsize=4.8)
-        ax.set_ylabel("AUROC, ISG score"); ax.text(0.02, 0.05, "● original  ▲ within depth quartiles (one point per donor)", transform=ax.transAxes, fontsize=4.6)
+        ax.set_ylabel("AUROC, ISG score")
+        ax.legend(handles=[fw.dot_handle("all rejected vs retained", fs.RULE), fw.dot_handle("within depth quartiles", fs.RULE, "^")],
+                  loc="lower left", ncol=2, frameon=False, fontsize=fw.KFS, handletextpad=0.1, columnspacing=0.6, borderaxespad=0.2,
+                  handlelength=0.8, title="one dot per donor; colour: cell type (b)", title_fontsize=fw.KFS)
         app.save_table("k_donor_isg_auroc", h)
 
     def L(sh, app, box):
@@ -205,11 +211,12 @@ def kang():
             r = g[(g.side == s) & (g.cell_type == t)].set_index("Term")
             for i, term in enumerate(sets):
                 if term in r.index:
-                    ax.scatter(j, i, s=5 + 25 * min(-np.log10(max(r.at[term, "fdr"], 1e-3)), 3) / 3, c=[[r.at[term, "NES"]]], cmap="RdBu_r", vmin=-3, vmax=3,
+                    ax.scatter(j, i, s=fw.gsea_dot_size(r.at[term, "fdr"]), c=[[r.at[term, "NES"]]], cmap="RdBu_r", vmin=-3, vmax=3,
                                lw=0.6 if r.at[term, "fdr"] < 0.05 else 0, edgecolors=fs.INK)
         ax.set_yticks(range(len(sets))); ax.set_yticklabels([s.replace("HALLMARK_", "").replace("_", " ").lower()[:24] for s in sets], fontsize=4.8)
         ax.set_xticks(range(len(cols))); ax.set_xticklabels([f"{'stim' if s == 'target' else 'ctrl'} {app.short(t, 10)}" for s, t in cols], rotation=60, ha="right", fontsize=4.6)
         ax.set_ylim(len(sets) - 0.5, -0.5); ax.set_xlim(-0.6, len(cols) - 0.4)
+        sh.text(x0 + 0.08, y0 + 0.08, "NES colour, FDR dot size\nand ring as in i", fontsize=fw.KFS, color=fs.INK, va="bottom")
         app.save_table("l_pseudobulk_gsea", g)
 
     sh = fs.Sheet(7.20, 11.65, "main_figure")
@@ -255,16 +262,19 @@ def larry():
         mk = fw.tsv(Ld / "markers.tsv"); g = fw.tsv(Ld / "gate.tsv"); g = g[g.method == COT]
         genes = ["Elane", "Mpo", "Ctsg", "Gfi1", "Cebpe", "Irf8", "Ccr2", "Csf1r", "Mef2c"]
         M = mk.pivot_table(index="gene", columns="unit", values="z").reindex(genes)
-        ax = sh.ax(x0 + 0.55, y0 + 0.45, 1.10, y1 - y0 - 0.80)
+        ax = sh.ax(x0 + 0.55, y0 + 0.45, 1.10, y1 - y0 - 0.95)
         im = ax.imshow(M.to_numpy(float), cmap="RdBu_r", vmin=-8, vmax=8, aspect="auto")
         ax.set_yticks(range(len(genes))); ax.set_yticklabels(genes, style="italic", fontsize=4.8)
         ax.set_xticks(range(M.shape[1])); ax.set_xticklabels([u.replace("LARRY_", "").replace("_d2_to_", " ") for u in M.columns], rotation=45, ha="right", fontsize=4.6)
+        fw.hbar(sh, x0 + 0.55, y1 - 0.38, 0.80, "RdBu_r", -8, 8, "Wilcoxon z (red: Neu > Mono)", [-8, 0, 8], ["≤−8", "0", "≥8"], h=0.04)
         a2 = sh.ax(x0 + 2.25, y0 + 0.45, 1.10, y1 - y0 - 0.80); fs.tidy(a2)
         for k, r in g.reset_index().iterrows():
             a2.plot([k, k], [r.rejected_share_neu_majority, r.rejected_share_mono_majority], color=fs.INK, lw=0.6)
             a2.scatter(k, r.rejected_share_neu_majority, s=9, color="#B07AA1", lw=0); a2.scatter(k, r.rejected_share_mono_majority, s=9, color="#D08770", lw=0)
         a2.set_xticks(range(len(g))); a2.set_xticklabels([u.replace("LARRY_", "").replace("_d2_to_", " ") for u in g.unit], rotation=45, ha="right", fontsize=4.6)
-        a2.set_ylim(0, 1.05); a2.set_ylabel("rejected share"); a2.text(0.02, 0.98, "Neu-fated\nMono-fated", transform=a2.transAxes, fontsize=4.6, va="top")
+        a2.set_ylim(0, 1.05); a2.set_ylabel("rejected share")
+        a2.legend(handles=[fw.dot_handle("Neu-fated", "#B07AA1"), fw.dot_handle("Mono-fated", "#D08770")], loc="lower left", bbox_to_anchor=(0.0, 1.02),
+                  ncol=2, frameon=False, fontsize=fw.KFS, handletextpad=0.1, borderaxespad=0, handlelength=0.8, columnspacing=0.6)
         app.save_table("l_truth_markers", M.reset_index()); app.save_table("l_gate_vs_fate", g)
 
     sh = fs.Sheet(7.20, 11.65, "main_figure")
@@ -347,7 +357,9 @@ def franca_acute():
             ax.text(r1.target_retained + 0.02, r2.target_retained, c, fontsize=4.6, color=col)
             rows.append({"condition": c, "target_R1": r1.target_retained, "target_R2": r2.target_retained, "source_R1": r1.source_retained, "source_R2": r2.source_retained})
         ax.plot([0, 1], [0, 1], **fs.REF_KW); ax.set_xlim(0, 1); ax.set_ylim(0, 1); ax.set_xlabel("retained, pool R1"); ax.set_ylabel("retained, pool R2")
-        ax.text(0.02, 0.98, "● target  □ naive", transform=ax.transAxes, va="top", fontsize=4.6)
+        ax.legend(handles=[fw.dot_handle("target cells", fs.RULE), fw.dot_handle("naive cells", "white", "s", mec=fs.RULE)], loc="upper left",
+                  frameon=False, fontsize=fw.KFS, handletextpad=0.1, borderaxespad=0.1, handlelength=0.8, labelspacing=0.2,
+                  title="colour: condition (b)", title_fontsize=fw.KFS, alignment="left")
         app.save_table("k_replicate_pools", pd.DataFrame(rows))
 
     def L(sh, app, box):
@@ -365,7 +377,9 @@ def franca_acute():
         im = ax.imshow(M, cmap="RdBu_r", vmin=-10, vmax=10, aspect="auto")
         ax.set_yticks(range(len(genes))); ax.set_yticklabels(genes, style="italic", fontsize=4.6)
         ax.set_xticks(range(8)); ax.set_xticklabels(labs, rotation=60, ha="right", fontsize=4.6)
-        cax = sh.ax(x1 - 0.30, y0 + 0.70, 0.05, 0.70); sh.fig.colorbar(im, cax=cax).ax.tick_params(labelsize=4.6)
+        cax = sh.ax(x1 - 0.62, y0 + 0.70, 0.05, 0.70); cb = sh.fig.colorbar(im, cax=cax); cb.ax.tick_params(labelsize=fw.KFS)
+        cb.set_ticks([-10, 0, 10]); cb.set_ticklabels(["≤−10", "0", "≥10"]); cb.outline.set_linewidth(0.4)
+        cb.set_label("Wilcoxon z (red: higher in rejected)", fontsize=fw.KFS)
         app.save_table("l_gene_z_both_pools", pd.DataFrame(M, index=genes, columns=labs).reset_index())
 
     sh = fs.Sheet(7.20, 11.65, "main_figure")

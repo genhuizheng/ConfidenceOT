@@ -17,7 +17,7 @@ const THEME = { name: "Zebrafish figures", headFontFace: "Arial", bodyFontFace: 
     slideNumber: { x: 12.5, y: 7.05, w: 0.6, h: 0.3, fontSize: 10, color: C.text1 } });
   const figs = [
     ["Fig. 1 | Cell-state flow: global view (a) and fibroblast / Myelin focus (b)", "Figure_Zebrafish_Overview.png", 7.20, 5.86, "Main figures"],
-    ["Fig. 2 | Fibroblast remodelling (a-d) and Schwann-like heterogeneity (e-i)", "Figure_Zebrafish_Biology.png", 7.20, 6.90, "Main figures"],
+    ["Fig. 2 | Fibroblast remodelling (a-d) and Schwann-like heterogeneity (e-i)", "Figure_Zebrafish_Biology.png", 7.20, 7.32, "Main figures"],
     ["Supplementary Fig. 1 | Rejected fraction of every author cell type", "Figure_Zebrafish_S_Rejection.png", 5.40, 5.50, "Supplementary"],
   ];
   let sec = null;
