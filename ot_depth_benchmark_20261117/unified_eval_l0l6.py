@@ -10,8 +10,10 @@ Inputs (RES = results/ot_depth_benchmark_20261117):
   Exact BOT, BOT (entropic)          no per-cell masses stored; stored marginal_error = max_i |r_i - 1| bounds every r:
                                      if it is < 0.5 no cell has r < 0.5, so the decision is measured, not assumed
   Partial OT, moscot balanced / temporal, CINEMA-OT tutorial / default, WOT
-                                     F1: per-cell masses not stored -> 'not measured'; CMR from stored group mass
-                                     (WOT map / n, the existing common-scale conversion)
+                                     F1: r < 0.5 from the per-cell-mass refit (job 1249715, cell_mass_natives_20261218;
+                                     'not measured' until it is scored); CMR from stored group mass (WOT map / n, the
+                                     existing common-scale conversion); the refit's group mass is checked against it
+  ConfidenceOT F1 is the effective F1 (unified_metrics, gated=True); the native-gate F1 is a diagnostic column.
 Exclusion: fits flagged 'marginals not met' / 'not converged' in COMPARE_ALL_long.tsv (existing rule) -> value NaN.
 Writes OUT/UNIFIED_per_fit.tsv (TP/FP/FN, CMR numerator/denominator, every side), OUT/UNIFIED_groups.tsv (per-group
 capacity, correct mass, credited mass), OUT/UNIFIED_summary.tsv (primary readouts, mean / s.d. over replicates),
@@ -167,7 +169,29 @@ def main() -> None:
                                       "differs": bool(not np.isclose(r["f1"], eff[r["side"]], equal_nan=True))})
         add(rr, gg, mth)
 
-    # ---- Exact BOT, BOT: decision from the stored marginal bound; Partial OT: F1 not measured
+    # ---- per-cell masses refitted for the methods that never stored them (job 1249715, cell_mass_natives_20261218)
+    NAT = R / "cell_mass_natives_20261218"
+    nat = {}
+    if (NAT / "WORKLIST.tsv").exists():
+        for w in pd.read_csv(NAT / "WORKLIST.tsv", sep="\t").itertuples():
+            nat[(w.kind, w.level, um.case_key(w.case), int(w.replicate))] = NAT / "rows" / w.row_id
+
+    def refit_cells(kind, k, M, mth):
+        d = nat.get((kind, *k))
+        if d is None or not (d / "SUCCESS").exists() or not (d / "cell_mass.tsv.gz").exists():
+            return None, None
+        c = pd.read_csv(d / "cell_mass.tsv.gz", sep="\t")
+        c["rejected"] = c["mass"] < um.CUTOFF
+        ck = json.loads((d / "check.json").read_text())
+        rt = pd.read_csv(d / "transitions.tsv", sep="\t")
+        Mr = pivot(rt)
+        dm = float((Mr.reindex_like(M).fillna(0) - M).abs().values.max()) if M is not None else np.nan
+        checks.append(dict(zip(KEY, k)) | {"method": mth, "check": "native refit vs stored fit (metrics; group mass)",
+                                          "side": "", "native": dm, "old": np.nan, "max_abs_diff": ck["max_abs_diff"],
+                                          "differs": bool((ck["max_abs_diff"] or 0) > 1e-5 or (np.isfinite(dm) and dm > 1e-5))})
+        return c[c.side == "source"], c[c.side == "target"]
+
+    # ---- Exact BOT, BOT: decision from the stored marginal bound; Partial OT: refit per-cell masses
     for solver, mth in {**BOUND, **NOCELL_INT}.items():
         mm = met[met.solver == solver].set_index(KEY)
         for k, (s0, t0) in [(k, (v[v.side == "source"], v[v.side == "target"])) for k, v in truth.items()]:
@@ -182,13 +206,14 @@ def main() -> None:
                 else:
                     s, t, dec = None, None, "not measured"
             else:
-                s, t, dec = None, None, "not measured (per-cell masses not stored)"
+                s, t = refit_cells("internal_partial", k, M, mth)
+                dec = "r < 0.5 (per-cell masses refit, job 1249715)" if s is not None else "not measured (refit pending)"
             key = key0 | {"method": mth, "decision": dec, "mass_support": "whole coupling (TRANSITIONS_n5000.tsv)"}
             if s is None:
                 rr, gg = um.evaluate(k[1], s0.assign(rejected=False), t0.assign(rejected=False), M, key)
                 for r in rr:
                     if r["metric"] == "F1":
-                        for c in ("value", "f1", "tp", "fp", "fn", "tn", "rejected", "precision", "recall", "frr"):
+                        for c in ("value", "f1", "tp", "fp", "fn", "tn", "rejected", "precision", "recall", "frr", "f1_native", "tp_native", "fp_native", "fn_native", "rejected_native"):
                             r[c] = np.nan
                         if r["status"] != "N/A (case)":
                             r["status"] = "not measured"
@@ -211,12 +236,16 @@ def main() -> None:
             M = pivot(g)
             if meth == "wot":
                 M = M / len(s0)
-            key = dict(zip(KEY, k)) | {"method": mth, "decision": "not measured (per-cell masses not stored)",
+            s, t = refit_cells(meth, k, M, mth)
+            dec = "r < 0.5 (per-cell masses refit, job 1249715)" if s is not None else "not measured (refit pending)"
+            key = dict(zip(KEY, k)) | {"method": mth, "decision": dec,
                                        "mass_support": "whole coupling" + (" / n (growth-scaled map)" if meth == "wot" else "")}
+            if s is not None:
+                rr, gg = um.evaluate(k[1], s, t, M, key); add(rr, gg, mth); continue
             rr, gg = um.evaluate(k[1], s0.assign(rejected=False), t0.assign(rejected=False), M, key)
             for r in rr:
                 if r["metric"] == "F1":
-                    for c in ("value", "f1", "tp", "fp", "fn", "tn", "rejected", "precision", "recall", "frr"):
+                    for c in ("value", "f1", "tp", "fp", "fn", "tn", "rejected", "precision", "recall", "frr", "f1_native", "tp_native", "fp_native", "fn_native", "rejected_native"):
                         r[c] = np.nan
                     if r["status"] != "N/A (case)":
                         r["status"] = "not measured"
