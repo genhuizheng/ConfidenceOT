@@ -79,7 +79,7 @@ are checked against the stored metrics.
   - CINEMA-OTW: per-cell weights only, no coupling.
   - CellOT, OT-CFM, SB-CFM: maps, no coupling.
 
-## 3. Metrics (unified, user 2026-12-18)
+## 3. Metrics (unified, user 2026-12-18; ConfidenceOT effective F1 restored the same day)
 
 The L0-L6 benchmark has two primary metrics and no others:
 - Rejection F1 at the cell level.
@@ -95,15 +95,19 @@ There is one implementation, `ot_depth_benchmark_20261117/unified_metrics.py`. I
 ### Metric 1: Rejection F1
 
 - Initial marginals: a_i = 1/n and b_j = 1/m for every method.
-- Rejection decision, per cell:
-  - ConfidenceOT M4-E / M4-R: the final native binary gate (`rejected`, the same as `~retained`, after the budget
-    step). No mass thresholding.
-  - Methods without a native gate:
-    - r_i = (Σ_j π_ij) / a_i on the source and r_j = (Σ_i π_ij) / b_j on the target.
-    - A cell is rejected when r < 0.5.
-    - One cutoff for every method, level and side; never tuned.
-- Each side is labelled from its own decision only. The old "effective readout" is not used anywhere: it counted a
-  side as wholly rejected whenever the other side retained nothing.
+- ConfidenceOT M4-E / M4-R: effective rejection, which is the primary readout.
+  - The effective coupling is π^eff_ij = δ_i η_j π_ij, with δ (source) and η (target) the final binary retention
+    gates (`retained`, the same as `~rejected`, after the budget step).
+  - Both sides keep at least one cell: each cell's label is its own native gate.
+  - Either side keeps no cell: π^eff = 0, so there is no effective match, and every cell on both sides is effectively
+    rejected.
+  - One rule for every case. It never reads the truth or the case type.
+  - The native-gate F1 (each side's gate alone) is kept as a diagnostic column (`f1_native`, `tp_native`, ...).
+  - No mass thresholding.
+- Methods without a native gate:
+  - r_i = (Σ_j π_ij) / a_i on the source and r_j = (Σ_i π_ij) / b_j on the target.
+  - A cell is rejected when r < 0.5.
+  - One cutoff for every method, level and side; never tuned. No effective rule.
 - Positives are the cells that should be rejected (ground-truth unmatched):
   - F1 = 2TP / (2TP + FP + FN);
   - undefined (NaN) on a side with no positive, never set to 0 or 1;
@@ -140,10 +144,10 @@ There is one implementation, `ot_depth_benchmark_20261117/unified_metrics.py`. I
 
 | Method | Rejection decision | π for m_g |
 |---|---|---|
-| ConfidenceOT-UOT / -BOT (S1, C1) | Native gate, per cell. Refit job 1246645, `gates.tsv.gz`. | Retained × retained block (`group_mass.tsv`, support = block). |
+| ConfidenceOT-UOT / -BOT (S1, C1) | Effective gate, per cell; native gate as diagnostic. Refit job 1246645, `gates.tsv.gz`. | Retained × retained block (`group_mass.tsv`, support = block). |
 | UOT (entropic), moscot unbalanced | r < 0.5, per cell. Refit job 1246630, `cell_mass.tsv.gz`. | Whole coupling (`TRANSITIONS_n5000.tsv`; splatter_ext `transitions.tsv`). |
 | Exact BOT, BOT (entropic) | r < 0.5, settled by the stored max_i \|r_i − 1\| (≤ 1.7e-7): no cell has r < 0.5, so this is measured, not assumed. | Whole coupling (`TRANSITIONS_n5000.tsv`). |
-| moscot balanced / temporal, CINEMA-OT ×2, WOT, Partial OT | **Not measured.** No coupling or per-cell mass was stored, so r cannot be computed without a refit. | Whole coupling. WOT uses map / n, the existing common-scale conversion **[check]**. Partial OT is not in the Figure 2 method set. |
+| moscot balanced / temporal, CINEMA-OT ×2, WOT, Partial OT | r < 0.5. No coupling or per-cell mass was stored, so per-cell masses are refitted: job **1249715** (`cell_mass_natives_20261218`, 864 fits, checked against the stored metrics). Until scored: "not measured". | Whole coupling. WOT uses map / n, the existing common-scale conversion **[check]**. Partial OT is not in the Figure 2 method set. |
 
 Outputs:
 - Per replicate first, then mean / s.d. over the 3 replicates.
@@ -160,7 +164,7 @@ Outputs:
 | ConfidenceOT per-cell gates and retained-block group mass, both backbones (S1, C1) | Refit job 1246645 done, 144/144. It is not bitwise equal to the stored S1 fits: largest rejected-fraction difference 0.0068; primary F1 differs in 8 of 288 fits, by at most 0.0017. The refit gates are used. |
 | Per-cell masses, UOT and moscot unbalanced | Refit job 1246630 done, 288/288. Matches the stored metrics (largest difference 1e-16). |
 | Group × group mass, internal plans and native methods | Stored. |
-| Couplings or per-cell masses of the native balanced plans, WOT and Partial OT | Not stored. Their F1 is "not measured". |
+| Per-cell masses, partial OT, moscot balanced / temporal, CINEMA-OT ×2, WOT | Never stored. Refit job **1249715** (`cell_mass_natives_20261218`, 864 fits; benchmark code and seeds, read-only; check against stored metrics). CINEMA-OT tutorial rows rerun by `cinemaot_fallback_cap_20261217` are checked against that rerun. |
 
 ## 5. Fits not used (both metrics), reported as "not converged", never as 0
 
@@ -198,30 +202,15 @@ Source: `UNIFIED_checks.tsv`, plus the gate-diagnosis tables `unified_gate_vs_ef
 
 | Check | Result |
 |---|---|
-| Production `run_local_benchmark.score()` F1 vs unified F1 | Same rule (each side's own gate, 2TP / (2TP + FP + FN)). Equal to 2e-16 on 144 Case 2 gate-diagnosis fits and one TACC grid unit, for M4-E and M4-R. |
-| `decision_diag.group_mass_cmr` / `mass_recovery.py` vs unified CMR | Same definition. Equal to 6e-16, and on the TACC unit (0.560062). |
+| Restored effective F1 vs the earlier effective-readout code (`f1_by_scenario_n5000.py`, `decision_analysis.outcome` f1_eff / rec_*_eff), same gates | Identical: 288 / 288 ConfidenceOT S1 F1 values per backbone; 144 Case 2 and 72 Case 3 gate-diagnosis fits (difference ≤ 2e-16). The old rule flipped a side when the *other* side retained nothing; the new rule flips both sides. These are the same, because the empty side is already all rejected. |
+| Effective F1 on the refit gates vs the stored `F1_BY_SCENARIO_per_fit.tsv` (S1 gates) | 8 of 288 primary values differ, by at most 0.0017. This is refit-vs-S1 gate noise; see section 4. |
+| Effective vs native F1 (diagnostic) | Differ in 31 of 288 ConfidenceOT S1 F1 values per backbone. Case 3 target: 26 fits where the source rejects all (effective 1, native 0). Target emerged: 5 L6 source-keeps fits (effective 0.145-0.148, native 0). |
+| Production `run_local_benchmark.score()` F1 vs unified native F1 | Same rule; equal to 2e-16 (and on one TACC grid unit, M4-E and M4-R). |
+| `decision_diag.group_mass_cmr` / `mass_recovery.py` vs unified CMR | Same definition; equal to 6e-16, and on the TACC unit (0.560062). |
 | A_g from cell counts vs the independent coupling a ⊗ b | Equal to 4e-16. |
-| Cutoff label: stored u = clip(1 − r, 0, 1) > 0.5 vs r < 0.5 | Identical on all 288 fits. |
-| Old "effective readout" (`score_cutoff.py` f1 columns, `decision_analysis.outcome` f1_eff / rec_*_eff, the older F1 tables) vs native | **Different; replaced by native.** |
+| Cutoff label: stored u = clip(1 − r, 0, 1) > 0.5 vs r < 0.5 | Identical on all 288 UOT / moscot unbalanced fits. |
+| `score_cutoff.py` primary f1 columns (effective rule applied to UOT / moscot unbalanced) vs r < 0.5 | UOT identical. moscot unbalanced Case 3 target differs in 27 fits (by 0.006-0.037). The plain r < 0.5 F1 (`f1_raw`) is the one used, per the rule that methods without a gate keep the cutoff. |
 
-Where the effective readout differed from native:
-
-- ConfidenceOT S1, target emerged: 5 fits per backbone, all at L6 with the source keeping fewer cells. The source
-  rejects every cell, so effective F1 was 0.145-0.148; native F1 is 0.
-- ConfidenceOT S1, Case 3 target side: 26 fits per backbone. The source rejects all and the target none, so effective
-  F1 was 1; native F1 is 0.
-- moscot unbalanced, Case 3 target: 27 fits, differing by 0.006-0.037.
-- UOT: no differences.
-- Gate-diagnosis fits: 27 of 144 Case 2 fits differ, all target emerged with a closed gate (effective 0.135-0.148,
-  native 0). In Case 3, 61 of 72 target-side fits had native F1 = 0 where the effective recall was 1.
-
-Consequences of the native rule:
-- ConfidenceOT's Case 3 target F1 is 0 wherever the source rejects everything and the target rejects nothing:
-  - every Case 3 fit at L3, L4, L5 and every L6 arm except target keeps 25%;
-  - two of the three L1 simulations.
-- The exceptions are L0 (0.99), L2 (0.97) and L6 with the target keeping 25% (0.97). The 12-level mean is 0.27, the
-  same for both backbones.
-- The earlier rule "one-sided reject-all is correct in Case 3; score it by false asserted mass" is replaced by the
-  two-sided F1. False asserted mass is now diagnostic only.
-- Figure 2's `fig2_final.py` already reads the raw gate and `f1_raw`. Its balanced-plan F1 = 0 "by construction" is
-  replaced: measured for Exact BOT / BOT, not measured for the native balanced plans.
+Consequences:
+- With the effective rule, ConfidenceOT's Case 3 F1 is 1 on both sides wherever either side is wholly rejected.
+- CMR is unchanged. An empty effective coupling gives CMR = 0 in Case 1 and Case 2.
