@@ -14,7 +14,10 @@ Per unit (same cells, order and seed = 20260925 + manifest index as the grid):
   3. Open: the production mnncovlocal displacement of the target with the forward anchors (local kernel, or the global
      shift when < 5 anchors, as production with w = 1). Closed: nothing moves.
   4. Production fit on the corrected E (02_run_pair recalibrates c in E with the frozen within-side split null,
-     acceptance 0.99, UOT eps 0.1, lambda 1); production score(); retained-block group mass and CMR.
+     acceptance 0.99, UOT eps 0.1, lambda 1); production score() and dd.group_mass_cmr() as diagnostics.
+  5. Primary metrics with the unified evaluator (unified_metrics.py, user 2026-12-18), M4-E and M4-R: Rejection F1 from
+     the final native gate of each side on its own (TP / FP / FN kept), CMR from the retained x retained block with
+     a_i = 1/n, b_j = 1/m -> unified_per_fit.tsv, unified_groups.tsv. M4-E is the primary readout.
 Units: L0-L5 + six L6 levels x 4 cases x replicates 1-3 x gate_diag.CONFIGS (C1, base) = 288 fits.
 """
 from __future__ import annotations
@@ -36,7 +39,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # local layout: unified_metrics.py, mass_recovery.py
+sys.path.insert(0, str(Path(__file__).resolve().parent))          # TACC layout: everything in code/
 import gate_diag as gd  # noqa: E402
 import fixed_cost as fc  # noqa: E402
 import decision_diag as dd  # noqa: E402
@@ -115,6 +119,7 @@ def run_task(row: dict, fit_workers: int) -> None:
             "seconds": round(time.perf_counter() - t0, 2)}
     pd.DataFrame(lb.score(run, truth, base)).to_csv(out / "score.tsv", sep="\t", index=False)
     rec["mass"] = dd.group_mass_cmr(run, truth, out)
+    unified(run, truth, row, out)
     rec["run"] = json.loads((run / "run.json").read_text())
     for f in ("pair_metrics.csv", "run.json"):
         shutil.copy2(run / f, out / f)
@@ -124,6 +129,28 @@ def run_task(row: dict, fit_workers: int) -> None:
     shutil.rmtree(work, ignore_errors=True)
     (out / "record.json").write_text(json.dumps(rec, indent=1, default=float))
     (out / "DONE").write_text(json.dumps({"seconds": round(time.perf_counter() - t0, 1)}))
+
+
+def unified(run: Path, truth: pd.DataFrame, row: dict, out: Path) -> None:
+    """Unified primary metrics (unified_metrics.py) for M4-E and M4-R from the run's own gate and coupling."""
+    import unified_metrics as um
+    f = run / "cell_confidence.csv"
+    cells = pd.read_csv(f if f.exists() else run / "cell_confidence.csv.gz")
+    tr = truth[["side", "observation_id", "group", "should_reject"]]
+    rows, groups = [], []
+    for method in ("M4-E", "M4-R"):
+        c = cells[cells.method == method].merge(tr, on=["side", "observation_id"], how="left", validate="one_to_one")
+        assert c.group.notna().all() and (c.retained.astype(bool) == ~c.rejected.astype(bool)).all()
+        s, t = c[c.side == "source"], c[c.side == "target"]
+        P = np.load(run / f"coupling_{method.lower().replace('-', '')}.npz")["coupling"]
+        assert P.shape == (len(s), len(t))
+        M = um.block_group_mass(P, s.group.astype(str), t.group.astype(str), ~s.rejected.astype(bool), ~t.rejected.astype(bool))
+        key = {"level": row["level"], "replicate": int(row["replicate"]), "case": um.case_key(row["case"]),
+               "pair_id": row["pair_id"], "config_id": row["config_id"], "arm": "W_full_min", "method": method,
+               "decision": "native binary gate", "mass_support": "retained x retained block"}
+        r, g = um.evaluate(row["case"], s, t, M, key); rows += r; groups.append(g)
+    pd.DataFrame(rows).to_csv(out / "unified_per_fit.tsv", sep="\t", index=False)
+    pd.concat(groups, ignore_index=True).to_csv(out / "unified_groups.tsv", sep="\t", index=False)
 
 
 def _one(args):
