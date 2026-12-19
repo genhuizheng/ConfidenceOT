@@ -4,7 +4,8 @@
 
 Fits: out_repfit (prod_grid, W_full, B2_mass, A_full; L5 / S25 / T25 x 4 cases x 3 replicates x C1 / base) and the six
 forced-ON W_full fits of out_gatesym (units where the swap-symmetric min gate opens but the source-only gate stays shut).
-Rejection: M4-E final native gate (cell_confidence `rejected`), each side on its own. CMR: retained x retained block
+Rejection: M4-E effective labels (either side retains nothing -> both sides rejected; else the native gates);
+the native-gate F1 is a diagnostic column. CMR: retained x retained block
 (group_mass_m4e_block.tsv) with A_g = n_g / n, B_g = m_g / m.
 Writes RES/unified_gate_per_fit.tsv, RES/unified_gate_groups.tsv, RES/unified_gate_vs_effective.tsv.
 """
@@ -33,7 +34,7 @@ def score_dir(d: Path, truth: pd.DataFrame, case: str, key: dict):
     assert c.group.notna().all()
     s, t = c[c.side == "source"], c[c.side == "target"]
     M = pd.read_csv(d / "group_mass_m4e_block.tsv", sep="\t", index_col=0)
-    return um.evaluate(case, s, t, M, key)
+    return um.evaluate(case, s, t, M, key, gated=True)
 
 
 def main() -> None:

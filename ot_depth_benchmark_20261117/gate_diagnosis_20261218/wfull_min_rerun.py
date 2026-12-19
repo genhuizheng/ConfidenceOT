@@ -1,4 +1,4 @@
-"""Candidate frozen configuration for the L0-L6 rerun (NOT submitted; awaits the user's yes):
+"""Frozen configuration for the L0-L6 rerun (approved by the user 2026-12-18):
 W_full embedding + swap-symmetric 'min' MNN gate. Production code (247d0a6) read-only; isolated, versioned output.
 
     python wfull_min_rerun.py worklist --out OUT
@@ -15,8 +15,9 @@ Per unit (same cells, order and seed = 20260925 + manifest index as the grid):
      shift when < 5 anchors, as production with w = 1). Closed: nothing moves.
   4. Production fit on the corrected E (02_run_pair recalibrates c in E with the frozen within-side split null,
      acceptance 0.99, UOT eps 0.1, lambda 1); production score() and dd.group_mass_cmr() as diagnostics.
-  5. Primary metrics with the unified evaluator (unified_metrics.py, user 2026-12-18), M4-E and M4-R: Rejection F1 from
-     the final native gate of each side on its own (TP / FP / FN kept), CMR from the retained x retained block with
+  5. Primary metrics with the unified evaluator (unified_metrics.py, user 2026-12-18), M4-E and M4-R: primary Rejection F1
+     from the effective labels (either side retains nothing -> both sides rejected; else the native gates), native-gate
+     F1 kept as a diagnostic column (TP / FP / FN kept for both), CMR from the retained x retained block with
      a_i = 1/n, b_j = 1/m -> unified_per_fit.tsv, unified_groups.tsv. M4-E is the primary readout.
 Units: L0-L5 + six L6 levels x 4 cases x replicates 1-3 x gate_diag.CONFIGS (C1, base) = 288 fits.
 """
@@ -148,7 +149,7 @@ def unified(run: Path, truth: pd.DataFrame, row: dict, out: Path) -> None:
         key = {"level": row["level"], "replicate": int(row["replicate"]), "case": um.case_key(row["case"]),
                "pair_id": row["pair_id"], "config_id": row["config_id"], "arm": "W_full_min", "method": method,
                "decision": "native binary gate", "mass_support": "retained x retained block"}
-        r, g = um.evaluate(row["case"], s, t, M, key); rows += r; groups.append(g)
+        r, g = um.evaluate(row["case"], s, t, M, key, gated=True); rows += r; groups.append(g)
     pd.DataFrame(rows).to_csv(out / "unified_per_fit.tsv", sep="\t", index=False)
     pd.concat(groups, ignore_index=True).to_csv(out / "unified_groups.tsv", sep="\t", index=False)
 

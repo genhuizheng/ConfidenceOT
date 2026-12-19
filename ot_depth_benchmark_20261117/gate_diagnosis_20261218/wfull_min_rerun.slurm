@@ -6,7 +6,7 @@
 #SBATCH -c 144
 #SBATCH -t 03:00:00
 #SBATCH -A MCB26031
-# Candidate frozen L0-L6 rerun: W_full embedding + swap-symmetric min MNN gate (wfull_min_rerun.py), 288 fits. Submit only after the user says yes.
+# Frozen L0-L6 rerun: W_full embedding + swap-symmetric min MNN gate (wfull_min_rerun.py), 288 fits. Approved by the user 2026-12-18.
 # (commit 247d0a6), imported read-only. No set -e / -u / pipefail (TACC rules).
 module load gcc python3/3.11.8 2> /dev/null || module load python3
 export PATH=/scratch/10119/ghzheng/OT_project/envs/otdb_otbench/bin:$PATH

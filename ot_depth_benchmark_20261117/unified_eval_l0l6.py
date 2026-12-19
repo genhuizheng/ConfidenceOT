@@ -109,15 +109,18 @@ def main() -> None:
         for solver, mth in GATED.items():
             s, t = split(cells, f"rejected_{solver}")
             M = pivot(gm[(gm.solver == solver) & (gm.support == "block")])
-            key = key0 | {"method": mth, "decision": "native binary gate", "mass_support": "retained x retained block"}
-            rr, gg = um.evaluate(key0["case"], s, t, M, key)
+            key = key0 | {"method": mth, "decision": "effective gate (pi_eff = 0 -> both sides rejected)",
+                          "mass_support": "retained x retained block"}
+            rr, gg = um.evaluate(key0["case"], s, t, M, key, gated=True)
             eff = effective_f1(s, t)
             for r in rr:
                 if r["metric"] == "F1":
-                    checks.append(key0 | {"method": mth, "check": "native F1 vs old effective readout", "side": r["side"],
-                                          "native": r["f1"], "old": eff[r["side"]],
-                                          "differs": bool(not (np.isnan(r["f1"]) and np.isnan(eff[r["side"]]))
-                                                          and not np.isclose(r["f1"], eff[r["side"]], equal_nan=True))})
+                    checks.append(key0 | {"method": mth, "check": "effective F1 vs old effective-readout code (same gates)",
+                                          "side": r["side"], "native": r["f1"], "old": eff[r["side"]],
+                                          "differs": bool(not np.isclose(r["f1"], eff[r["side"]], equal_nan=True))})
+                    checks.append(key0 | {"method": mth, "check": "effective F1 vs native-gate F1 (diagnostic)",
+                                          "side": r["side"], "native": r["f1_native"], "old": r["f1"],
+                                          "differs": bool(not np.isclose(r["f1"], r["f1_native"], equal_nan=True))})
             stored = ck["solvers"][solver]["metrics"]
             for side in ("source", "target"):
                 dd = s if side == "source" else t
@@ -159,7 +162,7 @@ def main() -> None:
         eff = effective_f1(s, t)
         for r in rr:
             if r["metric"] == "F1":
-                checks.append(key0 | {"method": mth, "check": "native F1 vs old effective readout", "side": r["side"],
+                checks.append(key0 | {"method": mth, "check": "r < 0.5 F1 vs old score_cutoff effective columns", "side": r["side"],
                                       "native": r["f1"], "old": eff[r["side"]],
                                       "differs": bool(not np.isclose(r["f1"], eff[r["side"]], equal_nan=True))})
         add(rr, gg, mth)
@@ -220,6 +223,16 @@ def main() -> None:
             add(rr, gg, mth)
 
     per = pd.DataFrame(rows)
+    # the earlier implementation on the stored S1 fits (f1_by_scenario_n5000.py, effective readout)
+    old = pd.read_csv(N / "tables" / "F1_BY_SCENARIO_per_fit.tsv", sep="\t")
+    old = old[(old.cost == "C1") & old.method.isin(list(GATED.values()))]
+    for r in per[(per.metric == "F1") & per.method.isin(list(GATED.values())) & per.primary.fillna(False).astype(bool)].itertuples():
+        o = old[(old.level == r.level) & (old.case == r.case) & (old.replicate == r.replicate) & (old.method == r.method)]
+        if len(o) == 1:
+            v = float(o.iloc[0][f"f1_{r.side}"])
+            checks.append({"level": r.level, "case": r.case, "replicate": r.replicate, "method": r.method,
+                           "check": "effective F1 (refit gates) vs stored F1_BY_SCENARIO_per_fit (S1 gates)", "side": r.side,
+                           "native": r.value, "old": v, "differs": bool(not np.isclose(r.value, v, atol=1e-4, equal_nan=True))})
     per.to_csv(out / "UNIFIED_per_fit.tsv", sep="\t", index=False)
     pd.concat(groups, ignore_index=True).to_csv(out / "UNIFIED_groups.tsv", sep="\t", index=False)
     pd.DataFrame(checks).to_csv(out / "UNIFIED_checks.tsv", sep="\t", index=False)
