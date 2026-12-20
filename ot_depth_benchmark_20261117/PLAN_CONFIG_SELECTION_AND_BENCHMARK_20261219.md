@@ -88,3 +88,30 @@ Output: `SELECTION_per_config.tsv` (R, P, Q, their replicate SDs, the 12 + 24 + 
   - The three surviving configurations differ only in the tie rule.
 - **Independent check.** A Claude subagent applied the rule from this text and the raw tables, without the selection script. It got the same configuration and the same counts at every step.
   - Ambiguities it noted: "replicate-mean" is stated only for the Case 2 worst level, and the subagent used replicate means for all three; no tie occurred for P*, R* or Q*; 9 pairs on the front have identical scores (rank_value expected = midrank). None of these changes the outcome.
+
+## 6. Step 2 as revised by the user (2026-12-20); this replaces section 3 where they differ
+
+- **Preprocessing scope.** The selected preprocessing and MNN correction apply to ConfidenceOT-UOT and ConfidenceOT-BOT only: `ranknm512-expected|none|scale|cos|pca50`, W_full, the symmetric min gate, local MNN correction and within-side calibration.
+  - No other method inherits any of these. Decision D4 is withdrawn.
+  - Exact BOT, Entropic BOT and Entropic UOT use the standard preprocessing C2 of `PLAN.md`: normalize_total 1e4, log1p, 2,000 HVG (seurat, joint), scale max 10, PCA 50, squared Euclidean / median pair cost. This is `otdb_common.coordinates(..., "C2")`, the S1 C2 path.
+  - moscot, CINEMA-OT and WOT use their native pipelines (`run_external.py`).
+- **Methods.** 11 method configurations: ConfidenceOT-UOT, ConfidenceOT-BOT, Exact BOT, Entropic BOT, Entropic UOT, moscot balanced / temporal / unbalanced, CINEMA-OT tutorial / default, and WOT. Partial OT is not run.
+- **Data.** eval1-3 have replicate labels 101-103, so pair ids read `N5000_rep10r_...`, never the selection replicates. 144 units. Seeds:
+
+  | Step | Seed |
+  |---|---|
+  | Generation | 20261219 + 1000 r + 137 k |
+  | Conditions builder | 20260925 + 7919 × label + 104729 × level index |
+  | L6 subsampling | 20261216 + 1000 × label + case index + 10 × side index |
+
+  The builders run unchanged. The L6 seed base therefore differs from the 20271219 written in section 3; the seeds are still new and do not overlap any earlier seed.
+- **Metrics.** Frozen (`unified_metrics.py`): Rejection F1 (ConfidenceOT effective; others r < 0.5) and CMR. FRR, precision, recall and native F1 are diagnostics.
+- **Flags.** The Figure 2 flags are kept unchanged: the moscot convergence flag, and a balanced plan whose total or correct share shows the marginals were not met.
+  - The per-level summary gives values both without and with the flagged fits.
+  - Every failed, timed-out or flagged fit is listed in `ISSUES.tsv`.
+- **Outputs.**
+  - ConfidenceOT: gates and the M4-E coupling (on TACC).
+  - Every other method: per-cell relative mass r and group × group mass, no coupling.
+  - Everything: unified rows (TP / FP / FN, CMR numerator and denominator) and per-group CMR contributions.
+- **Code.** `phase2_eval_20261220/`. It was smoke-tested locally on one N = 200 unit (all 9 row kinds). The pre-submission check reruns one selection unit (L5 rep1 emerged) and compares it with the stored fits.
+- **Deliverables (user correction 2026-12-20).** No figures at this stage: per-fit and per-level tables are downloaded locally, and coupling paths on TACC are documented.
