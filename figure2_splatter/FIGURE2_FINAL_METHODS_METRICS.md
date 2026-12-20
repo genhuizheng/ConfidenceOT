@@ -147,7 +147,7 @@ There is one implementation, `ot_depth_benchmark_20261117/unified_metrics.py`. I
 | ConfidenceOT-UOT / -BOT (S1, C1) | Effective gate, per cell; native gate as diagnostic. Refit job 1246645, `gates.tsv.gz`. | Retained × retained block (`group_mass.tsv`, support = block). |
 | UOT (entropic), moscot unbalanced | r < 0.5, per cell. Refit job 1246630, `cell_mass.tsv.gz`. | Whole coupling (`TRANSITIONS_n5000.tsv`; splatter_ext `transitions.tsv`). |
 | Exact BOT, BOT (entropic) | r < 0.5, settled by the stored max_i \|r_i − 1\| (≤ 1.7e-7): no cell has r < 0.5, so this is measured, not assumed. | Whole coupling (`TRANSITIONS_n5000.tsv`). |
-| moscot balanced / temporal, CINEMA-OT ×2, WOT, Partial OT | r < 0.5. No coupling or per-cell mass was stored, so per-cell masses are refitted: job **1249715** (`cell_mass_natives_20261218`, 864 fits, checked against the stored metrics). Until scored: "not measured". | Whole coupling. WOT uses map / n, the existing common-scale conversion **[check]**. Partial OT is not in the Figure 2 method set. |
+| moscot balanced / temporal, CINEMA-OT ×2, WOT, Partial OT | r < 0.5. No coupling or per-cell mass was stored, so per-cell masses are refitted: job 1249715 (`cell_mass_natives_20261218`, 864 fits, checked against the stored metrics; section 4). | Whole coupling. WOT uses map / n, the existing common-scale conversion **[check]**. Partial OT is not in the Figure 2 method set. |
 
 Outputs:
 - Per replicate first, then mean / s.d. over the 3 replicates.
@@ -164,7 +164,7 @@ Outputs:
 | ConfidenceOT per-cell gates and retained-block group mass, both backbones (S1, C1) | Refit job 1246645 done, 144/144. It is not bitwise equal to the stored S1 fits: largest rejected-fraction difference 0.0068; primary F1 differs in 8 of 288 fits, by at most 0.0017. The refit gates are used. |
 | Per-cell masses, UOT and moscot unbalanced | Refit job 1246630 done, 288/288. Matches the stored metrics (largest difference 1e-16). |
 | Group × group mass, internal plans and native methods | Stored. |
-| Per-cell masses, partial OT, moscot balanced / temporal, CINEMA-OT ×2, WOT | Never stored. Refit job **1249715** (`cell_mass_natives_20261218`, 864 fits; benchmark code and seeds, read-only; check against stored metrics). CINEMA-OT tutorial rows rerun by `cinemaot_fallback_cap_20261217` are checked against that rerun. |
+| Per-cell masses, partial OT, moscot balanced / temporal, CINEMA-OT ×2, WOT | Never stored. Refit job 1249715 done, 864/864 (`cell_mass_natives_20261218`; benchmark code and seeds, read-only). Against the stored fits: moscot balanced / temporal and WOT ≤ 5e-13; CINEMA-OT ×2 ≤ 5e-5; Partial OT ≤ 4e-4 (30 of 144 fits above 1e-5, likely ties in the exact LP). CINEMA-OT tutorial rows rerun by `cinemaot_fallback_cap_20261217` are checked against that rerun. |
 
 ## 5. Fits not used (both metrics), reported as "not converged", never as 0
 
@@ -214,3 +214,13 @@ Source: `UNIFIED_checks.tsv`, plus the gate-diagnosis tables `unified_gate_vs_ef
 Consequences:
 - With the effective rule, ConfidenceOT's Case 3 F1 is 1 on both sides wherever either side is wholly rejected.
 - CMR is unchanged. An empty effective coupling gives CMR = 0 in Case 1 and Case 2.
+
+### Main table (2026-12-19)
+
+- Location: `unified_metrics_20261218/MAIN_table.tsv` (per fit: `MAIN_per_fit.tsv`), written by `unified_main_table.py`.
+- It holds the two primary metrics only:
+  - every Figure 2 method;
+  - the frozen ConfidenceOT-UOT W_full + min configuration (job 1249708, M4-E, C1 and base);
+  - ConfidenceOT S1 fits, kept as a reference.
+- Every baseline F1 is now measured. With r < 0.5, the balanced natives (moscot balanced / temporal, CINEMA-OT ×2)
+  reject nothing, so their F1 is 0 where positives exist. WOT and Partial OT reject some cells.
