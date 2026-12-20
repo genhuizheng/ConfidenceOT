@@ -1,0 +1,71 @@
+# Preprocessing selection under W_full + min, then the Splatter benchmark (PLAN, 2026-12-19, draft for the user)
+
+Written before any selection result exists. Nothing in Step 1 or Step 2 has been run.
+
+## 0. Frozen (not changed by either step)
+
+| Item | Value |
+|---|---|
+| Algorithm | ConfidenceOT-UOT, M4-E, acceptance 0.99, ε 0.1, λ 1, within-side split null, c recalibrated in the embedding (`02_run_pair`) |
+| Embedding | W_full: `rep_balance.weighted_coordinates`, side weights 1/(2 n_S), 1/(2 n_T) for HVG choice, centring, scaling and PCA |
+| MNN gate | mnncovlocal arithmetic, symmetric min gate (ref = min(ref_S, ref_T), dis = min(dis_S, dis_T)); open: local kernel shift |
+| Metrics | Rejection F1 (ConfidenceOT effective; others r < 0.5) and CMR, `unified_metrics.py` |
+| Not done | Growth-aware (cancelled); no change to ground truth |
+| Code | `gate_diagnosis_20261218/wfull_min_rerun.py` (job 1249708), production snapshot `v3_grid_l0l6_20261217/code` (247d0a6) |
+
+## 1. The earlier screening, recovered
+
+| Question | Answer (source) |
+|---|---|
+| Candidates | 296 configurations: 37 encoding keys (logcpm; ranknm / rank_value K ∈ {128, 256, 512, 1024, 2048} × ties production / expected / midrank; rankhvg H ∈ {2000, 3000} × ties) × scale / noscale × cos / sqeuc × PCA 30 / 50; no DS (`realdata_benchmark/v3_grid/README.md`, `factorial_common.grid()`) |
+| Range | Splatter N = 5,000, L1-L5 × 4 cases × replicates 1-3 = 60 units (TACC v3 grid 2026-11-04). L0 and L6 were added on 2026-12-16/17, after C1 was chosen |
+| Readout | Effective Case 1 FRR, Case 2 Rejection F1 (mean of lost and emerged), Case 3 unmatched recall (`summarize_local.py`) |
+| Pre-registered rule | `SELECTION_RULES.md` (2026-11-04): per level, rank by Case 2 F1; best set = within one replicate SD of the top; no composite, no single winner. The Pareto → F1 → SD → FRR rule there is for the calibration stage (L−1), not the grid |
+| How C1 was chosen | 2026-11-05, post hoc: rank 1 by **L5** Case 2 F1 (0.675), ties by the L1-L5 mean F1 (C1 also first, 0.902) (`build_deck_20261105.py`). Under the pre-registered rule C1 is one of **99** configurations within one SD (0.127) of the L5 top; it is not in the L1-L3 best sets and is on the Pareto front only at L5 |
+| C1 on the later L0 / L6 grid (old algorithm) | rank 177 / 296 at L0; at L6 S75 / S50 / S25 rank 92 / 217 / 191, T75 / T50 / T25 rank 3 / 15 / 66 |
+| Did the W_full + min run screen? | **No.** Job 1249708 ran only `gate_diag.CONFIGS` = C1 and base (288 fits = 144 units × 2) |
+| Does the new algorithm void the old ranking? | Yes for every unit with n_S ≠ n_T: all Case 2 / 3 units at every level and all L6 units. There the weighting changes the HVG set, the scaling SD and the PCA axes, so a configuration no longer gives the same coordinates; c is recalibrated in the new space; the min gate changes open / closed decisions. Only Case 1 at L0-L5 has the same embedding (uniform weights), and even there the gate can differ. The old ranking was also not settled at L5 (99 within one SD) and was never run on L0 / L6. So C1 has no standing under W_full + min |
+
+## 2. Step 1: preprocessing configuration selection
+
+**Selection set.** The existing Splatter N = 5,000 replicates 1-3, L0-L5 + six L6 levels × 4 cases = 144 units (the units of job 1249708). They are the selection replicates and are never called a test set.
+
+**Fits.** All 296 configurations × 144 units = 42,624 W_full + min fits, each exactly the `wfull_min_rerun.py` path with the configuration id swapped (`gate_diag.spec_of` accepts every grid id). New versioned directory `config_selection_20261219/`; the frozen script is imported, not edited. Saved per fit: `unified_per_fit.tsv` rows (M4-E and M4-R), per-group CMR contributions, per-cell gates, gate open / closed with ref / dis / obs. Couplings are not saved (about 1.6 TB); the selected configuration's couplings come from Step 2.
+
+**Pilot first (1 node).** 296 configurations × 2 units (L5 rep1 target emerged, L6 S25 rep1 source lost) = 592 fits. Pass conditions: C1 and base rows equal job 1249708 exactly; no crash; measured time per fit sets the node count. Then the full array on about 20 gg nodes (estimate 74 node-hours, about 4 h).
+
+**Selection rule** (user 2026-12-19, second revision: three-objective Pareto screening on Case 1 FRR, Case 2 F1 and Case 3 F1; among Pareto-optimal configurations Case 2 F1 first, with Case 1 FRR, Case 3 F1 and stability across difficulty and replicates also weighed; CMR not used). M4-E, effective readout (one side all rejected → both sides all rejected), the same rule for F1 and FRR. Fixed here, applied once, to whatever configuration wins. The 12 levels are L0, L1, ..., L5, L6 S75 / S50 / S25 / T75 / T50 / T25, each separately, never pooled.
+1. **Case 1 score R** (minimise). Per configuration and replicate r, at each of the 12 levels the Case 1 FRR = mean of the source-side and target-side false rejection rates. R_r = mean over the 12 levels; R = mean of R_1..R_3.
+2. **Case 2 score P** (maximise). Per replicate, the 24 Case 2 values: F1 of the source-lost unit (source side) and of the target-emerged unit (target side) at each level. P_r = their mean; P = mean of P_1..P_3.
+3. **Case 3 score Q** (maximise). Per replicate, the 24 Case 3 values: source-side and target-side F1 of the disjoint unit at each level. Q_r = their mean; Q = mean of Q_1..Q_3.
+4. **Pareto screening.** Keep the configurations that no other configuration dominates on (R, P, Q): dominated = another configuration is no worse on all three and strictly better on one. One front on the aggregated scores, not a count of per-level fronts.
+5. **Case 2 first.** Within the front, keep P ≥ P* − sd(P*), where P* is the highest P on the front and sd(P*) the replicate SD of that configuration's P_r. This is the "within one replicate SD" rule of `SELECTION_RULES.md`, so replicate noise decides what counts as a tie.
+6. **Case 1 and Case 3 weighed.** In that set, keep R ≤ R* + sd(R*) (R* = lowest R in the set), then Q ≥ Q* − sd(Q*) (Q* = highest Q in what is left). Each filter keeps at least its best configuration.
+7. **Stability across difficulty.** In what is left, the highest worst-level Case 2 value, i.e. the minimum over the 24 replicate-mean Case 2 values. Ties: the lowest worst-level Case 1 FRR (maximum over the 12 levels), then the highest worst-level Case 3 value (minimum over its 24).
+8. **Stability across replicates.** Remaining ties: the smallest replicate SD of P_r, then of R_r, then of Q_r.
+9. Case 1 / 2 CMR and the M4-R readouts are reported for every configuration and not used.
+10. A fit that crashes is rerun once; a configuration with a persisting crash is not eligible and is listed with the failing units. An iteration cap is a result, not a failure.
+
+Output: `SELECTION_per_config.tsv` (R, P, Q, their replicate SDs, the 12 + 24 + 24 values, front membership, the step at which each configuration drops out, worst-level values, CMR, failures for all 296), and the selected configuration id written to `SELECTED_CONFIG.json`. A Claude subagent recomputes the rule from the per-fit table without seeing my result.
+
+**Smaller alternative (decision D3).** Stage A: 296 × L1-L5 (60 units, 17,760 fits, about 31 node-hours), the original screening range; stage B: only the stage-A candidate set on L0 + L6. Not recommended: on the old grid the L6 leaders differ from the L1-L5 leaders (C1 drops to rank 191-217 at S25 / S50), so a shortlist made without L6 could drop the configurations that survive L6.
+
+## 3. Step 2: benchmark on new seeds
+
+**Evaluation data.** New Splatter N = 5,000 replicates eval1-eval3, same generator and parameters (`realdata_benchmark/splatter_n5000/20_generate_n5000.R`, `21_build_conditions_n5000.py`, `splatter_default`, paired; L6 by `l6_cellnumber_20261216` code), seeds 20261219 + 1000 r + 137 k (k as `seed_of`; no overlap with any earlier seed), L6 subsampling seeds 20271219 + 1000 r + case index + 10 × side index. New root `splatter_n5000_eval_20261219`. 144 units. Generated after Step 1 has fixed the configuration.
+
+**Methods** (the Figure 2 method set, `FIGURE2_FINAL_METHODS_METRICS.md` section 2):
+- ConfidenceOT-UOT (main) and ConfidenceOT-BOT, W_full + min, the selected configuration.
+- Controlled-cost baselines refit on the selected configuration: Exact BOT, BOT (entropic), UOT (entropic). They receive the same cost matrix as ConfidenceOT-UOT (W_full coordinates, corrected when the min gate opens) so that only the solver differs (decision D4).
+- Native pipelines with their authors' preprocessing, unchanged: moscot balanced / temporal / unbalanced, CINEMA-OT tutorial / default, WOT. Per-cell masses saved in the same run (no later refit).
+- Partial OT is removed (user 2026-12-19) and not run.
+
+**Scoring.** `unified_metrics.py` as frozen: Rejection F1 + CMR per fit and per replicate, then the mean over eval1-eval3. Failed or not-converged fits stay in the tables as such.
+
+**Figure 2.** Main: L0-L5 and L6 S75 / S50 / S25, each level on its own (never an L6 average). Supplementary: L6 T75 / T50 / T25 and the complete tables, including the 296-configuration selection table from Step 1 (labelled as selection replicates). A Claude subagent checks the tables against the per-fit files before the figure is drawn.
+
+## 4. Decisions for the user
+
+- D1 / D2 settled by the user 2026-12-19: Case 1 FRR, Case 2 F1 and Case 3 F1 all enter the rule (three-objective Pareto); CMR does not.
+- **D3:** full Step 1 (42,624 fits, about 4 h on 20 nodes), or the staged A / B version?
+- **D4:** controlled-cost baselines on the ConfidenceOT corrected cost (as now) or on the uncorrected W_full coordinates?
