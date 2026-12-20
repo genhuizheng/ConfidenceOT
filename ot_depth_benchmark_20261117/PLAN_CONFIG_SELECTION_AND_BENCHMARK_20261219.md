@@ -69,3 +69,22 @@ Output: `SELECTION_per_config.tsv` (R, P, Q, their replicate SDs, the 12 + 24 + 
 - D1 / D2 settled by the user 2026-12-19: Case 1 FRR, Case 2 F1 and Case 3 F1 all enter the rule (three-objective Pareto); CMR does not.
 - **D3:** full Step 1 (42,624 fits, about 4 h on 20 nodes), or the staged A / B version?
 - **D4:** controlled-cost baselines on the ConfidenceOT corrected cost (as now) or on the uncorrected W_full coordinates?
+
+## 5. Step 1 result (2026-12-20, post hoc; nothing above was changed)
+
+- **Runs.** TACC pilot 1251789: 592 of 592 fits done; C1 and base are identical to job 1249708 on both units. Full array 1251983: 42,624 of 42,624 fits done, 0 errors, 20 nodes, 3.3-4.1 h. Collect and selection: job 1252003. Code 9cc0856.
+- **Outputs.** In `results/ot_depth_benchmark_20261117/config_selection_20261219/out_full/` (gitignored): `selection/SELECTED_CONFIG.json`, `SELECTION_per_config.tsv`, `SELECTION_values_by_level.tsv`, `UNIFIED_per_fit.tsv` and `GATES.tsv`.
+- **Funnel.**
+  - 296 configurations are eligible, and 50 are on the Pareto front.
+  - Case 2 within 1 SD keeps 3. The front top is ranknm512-production scale cos pca50, P 0.795, SD 0.025, so the cut is 0.770. C1 has P 0.769 and misses the cut by 0.0008.
+  - Case 1 FRR within 1 SD keeps 2: ranknm512-production drops with R 0.127 against a cut of 0.122.
+  - Case 3 within 1 SD keeps 2.
+  - Worst-level Case 2 decides: 0.324 against 0.313.
+- **Selected: `ranknm512-expected|none|scale|cos|pca50`.**
+  - R 0.109 ± 0.015.
+  - P 0.786 ± 0.029.
+  - Q 0.997 ± 0.004.
+  - Worst levels: Case 2 0.324 (L6 S25 emerged), Case 1 FRR 0.206 (L6 S50), Case 3 0.947 (L0 target).
+  - The three surviving configurations differ only in the tie rule.
+- **Independent check.** A Claude subagent applied the rule from this text and the raw tables, without the selection script. It got the same configuration and the same counts at every step.
+  - Ambiguities it noted: "replicate-mean" is stated only for the Case 2 worst level, and the subagent used replicate means for all three; no tie occurred for P*, R* or Q*; 9 pairs on the front have identical scores (rank_value expected = midrank). None of these changes the outcome.
