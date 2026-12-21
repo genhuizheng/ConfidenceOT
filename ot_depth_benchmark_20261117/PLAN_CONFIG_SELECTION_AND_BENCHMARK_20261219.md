@@ -227,3 +227,61 @@ Output: `SELECTION_per_config.tsv` (R, P, Q, their replicate SDs, the 12 + 24 + 
 - **Main sheet layout.** Panel a is the redesigned schematic (`panel_a_design.draw_R2`). The method key is its own strip, and panels b-h follow.
   - The output is `figure2_splatter/out_phase2_v3_20261221/`. Earlier versions are archived in `out_phase2_massf1_20261221/` and `out_phase2_20261221/`.
   - The main sheet is 7.2 x 11.1 in. It is taller than one page (9.72 in) and needs a layout decision.
+
+## 10. Local pilot: why ConfidenceOT-BOT's Mass-F1 falls below a standard BOT (2026-12-21; N = 200, mechanism only, not benchmark results)
+
+Scope: the user asked for local N = 200 data only, so the units are local Splatter replicate 1 (results/splatter_local_20261103). They cover L0, L5 and L6 (source keeps 0.25, built with `build_l6.nested_subsets`), each in Case 1, Case 2 lost and Case 2 emerged.
+
+Fixed across experiments:
+- the production ConfidenceOT-BOT fit, run unchanged;
+- the base cost (W_full + min-gate coordinates, cosine / stored scale, checked against the stored median);
+- eps and c.
+
+Scripts: `phase2_eval_20261220/pilot_bot_mass_20261221.py` and `pilot_bot_m4r_20261221.py`.
+TSVs: `results/.../pilot_bot_mass_20261221/PILOT_bot_mass.tsv` and `PILOT_m4e_m4r.tsv`.
+
+**Checks.**
+- Standard BOT run through confidenceot with all gates = 1 equals POT `sinkhorn_log`: max |diff| 6e-12.
+- The in-process M4-E reproduces the stored coupling (3e-9) and gates. The in-process M4-R reproduces the stored M4-R gates.
+- The final coupling equals a fixed-gate BOT solve with the final gates, for both M4-E and M4-R: max |diff| 6e-7. The code re-solves when the gates change at the end (`_cpu_balanced.py` 460-480), so the final gates and the final coupling agree.
+
+**A-D: Mass-F1, with M_RR / M_RJ / M_JR / M_JJ under B's gates.**
+
+| unit | MNN gate | A standard BOT | B ConfidenceOT-BOT | C = A masked by B's gates | D fixed-gate BOT |
+|---|---|---|---|---|---|
+| L0 shared / lost / emerged | open | 0.844 / 0.771 / 0.769 | 0.845 / 0.775 / 0.779 | = B | = B |
+| L5 shared / lost / emerged | **closed** | 0.631 / 0.606 / 0.658 | 0.120 / 0.157 / 0.086 | 0.208 / 0.259 / 0.160 | = B |
+| L6 S0.25 shared / lost / emerged | open | 0.625 / 0.634 / 0.656 | identical to A (no cell rejected) | = A | = A |
+
+- **Where B falls below A.** Only in the three L5 units, where the MNN gate is closed. B rejects 144-178 of 200 source cells and 113-148 of 200 target cells.
+  - **A vs C, false rejection.** About 0.40-0.50 of Mass-F1 is lost by masking alone. M_RR of A under B's gates is only 0.06-0.10.
+  - **C vs B, re-optimisation under the modified cost.** A further 0.07-0.10 is lost. M_RR falls from 0.063-0.099 (C) to 0.033-0.058 (B), and mass moves into RJ: 0.026-0.031 becomes 0.061-0.072.
+  - **B vs D.** Identical: there is no gate / coupling inconsistency.
+- **Where B matches A.** In the gate-open units B is equal to or slightly above A. In L6 S0.25 at N = 200 no cell is rejected at all, so Case 2 Rejection F1 is 0.
+- **Preprocessing.** It is excluded as a cause here, because A uses the same base cost.
+- **Limit of this pilot.** It does not reproduce the N = 5000 regime, where the MNN gate is open and the BOT leak to rejected cells is 0.064-0.082 (section 8 decomposition). At N = 200 the open units reject almost nothing, so there is no leak to measure.
+
+**Original M4-E vs original M4-R** (same cost, c, eps, budgets):
+
+| units | result |
+|---|---|
+| Gate-open units (L0, L6) | Gates, Mass-F1, blocks and Case 1 FRR are identical (L0 Case 1 FRR 0.005). One target re-entry at L0 emerged. |
+| L5 (gate closed), M4-R vs M4-E | Mass-F1 0.17-0.19 vs 0.09-0.16. Rejection F1 lost 0.441 vs 0.381; emerged 0.193 vs 0.183. Case 1 FRR 0.730 vs 0.768. |
+| L5, M4-R behaviour | 107-145 source cells rejected. 32-41 source and 10-16 target cells re-enter. In 2 of 3 units it does not converge (30 outer iterations, cycle detected). M_RJ is larger (0.20-0.25 vs 0.06-0.07). |
+
+Both variants stay far below standard BOT, because the closed MNN gate dominates.
+
+**Retained-only M4-E / M4-R: feasibility from the code (not implemented).**
+- **Block-only OT.** Possible as a stand-alone wrapper using `solve_fixed_bidirectional_*` on `C[ret_s][:, ret_t]` with the original weights and `normalize_weights=False`. No production change is needed.
+- **Re-entry under the current coefficients.** Both depend on rejected cells still holding mass in pi. M4-E uses `sum_j pi_ij eta_j (C_ij - c)`; M4-R uses `partner_mass_i * (cf_i - c)` and also uses partner_mass as its tie scale. Once a cell has no row, its coefficient is 0, which is treated as a tie that keeps the old gate. Rejection then becomes absorbing in both variants.
+  - M4-R's counterfactual cost cf_i can still be computed from the retained-block duals.
+  - But re-entry needs a new weight for rejected cells (for example the nominal mass a_i). That is a change of rule, not a reuse.
+- **c.** It is reusable only as a gate threshold. It was calibrated (within-side null, 0.99) under the original model, in which rejected cells pair at c. The calibration would have to be re-run under the wrapper (same procedure, no new parameter).
+- **BOT.** Retained masses are unequal, so a balanced block problem is infeasible with the original masses. It needs an explicit mass rule; renormalising to 1 would inflate M_eff and is excluded. There is no rule-free option.
+- **UOT.** It can use the truncated original marginals directly.
+- **Monotone descent.** Retained-only M4-E no longer minimises the original objective, because the block plan is infeasible for the original marginals. Descent of the original objective therefore cannot be claimed.
+- **Behaviour.**
+  - Without re-entry, the gates only ever reject: there is no oscillation, but early mistakes are irreversible.
+  - With a counterfactual re-entry rule, M4-R-style cycling is expected. Original M4-R already cycles in the closed-gate L5 units.
+  - All-rejected is prevented by the existing budget floor (at least 5% accepted per side).
+- **What it could remove.** Retained-only can remove the RJ / JR leak by construction, but not the closed-gate failure. In this N = 200 pilot the open units show no leak, so the pilot cannot show a benefit.
