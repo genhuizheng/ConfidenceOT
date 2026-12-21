@@ -115,3 +115,60 @@ Output: `SELECTION_per_config.tsv` (R, P, Q, their replicate SDs, the 12 + 24 + 
   - Everything: unified rows (TP / FP / FN, CMR numerator and denominator) and per-group CMR contributions.
 - **Code.** `phase2_eval_20261220/`. It was smoke-tested locally on one N = 200 unit (all 9 row kinds). The pre-submission check reruns one selection unit (L5 rep1 emerged) and compares it with the stored fits.
 - **Deliverables (user correction 2026-12-20).** No figures at this stage: per-fit and per-level tables are downloaded locally, and coupling paths on TACC are documented.
+
+## 7. Step 2 run record (2026-12-21; nothing in sections 0-6 was changed after seeing these results)
+
+**Execution**
+
+| Job | What | Outcome |
+|---|---|---|
+| 1254415 | Pre-submission check on selection unit L5 rep1 emerged | Passed. ConfidenceOT-UOT: 17,966 cell gates and every unified value identical to the selection run. ConfidenceOT-BOT: balanced backbone. Classical C2 vs S1: max difference 1.4e-7. The 6 natives: per-cell mass difference 0. |
+| 1254414 | Data generation | Failed. The R step was fine; the builder failed on `import anndata`. Conda env `worldmodel_withconfidenceot` had bin/ and stdlib purged from scratch on 2026-11-21, so `conda activate` fell through to /usr/bin/python. Logs in `data/logs/failed_1254414/`. |
+| 1256004 | Data generation, rerun (0eacd77) | Done. Builder under `confidenceot_20261123` (same anndata / numpy / pandas / scipy / h5py versions). Rebuilding selection rep1 L0_matched under it gives 39 of 39 files identical to the stored build (`data/envcheck/`). 144 units; seeds as section 6. |
+| 1256015 | Run, array 0-19 | 1,296 of 1,296 rows DONE (9 kinds x 144), 4-11 min per shard; no failure, no timeout. |
+| 1256016 | Collect | Done. |
+
+**Flags (Figure 2 rules, unchanged).**
+- 81 fits flagged, 127 primary readouts excluded from the main summary:
+  - moscot balanced 27 and moscot temporal 27: moscot convergence flag, 15 of them also above the balanced ceiling;
+  - CINEMA-OT tutorial 26 and CINEMA-OT default 1: fallback solver at its iteration cap, plan mass near 1e-7, mostly Case 3.
+- Every one is listed in `ISSUES.tsv`; SUMMARY gives values both with and without them.
+- 20 summary cells have no unflagged fit:
+  - moscot balanced / temporal Case 1 CMR at L0-L4;
+  - CINEMA-OT tutorial Case 3 at L5 and at four L6 levels.
+- 28 cells rest on one fit.
+- `p2_run.py` applies the balanced-marginal check to Exact BOT and Entropic BOT as well; it never triggered (largest |total - 1| = 4.8e-14).
+
+**Anomalies kept under the rules (not excluded).**
+- ConfidenceOT-UOT and -BOT, rep102 population_emerged at L6 cells0p25_source, cells0p5_target and cells0p25_target:
+  - the symmetric min gate stays closed (`open` False) and every source cell is rejected;
+  - target F1 is about 0.14 and CMR 0;
+  - both backbones share the gate, so the values are identical;
+  - this is the closed-gate failure seen at S25 in the 2026-12-18 gate study.
+- moscot unbalanced (converged 144/144): from L3 on, r < 0.5 rejects about 98 % of source and 89 % of target cells, so its F1 and CMR sit on a plateau (lost F1 0.34, emerged F1 0.16).
+
+**Independent verification (Claude subagent, read-only, 2026-12-21): PASS.**
+- Completeness: 1,296 / 1,296 rows; 2,772 primary values with no NaN.
+- Configuration fidelity from RECORDS.
+- F1 recomputed for all 3,744 side-level fits from the per-cell tables: 0 count mismatches, maximum difference 1.1e-16.
+- CMR recomputed for 1,872 fits: maximum difference 5.6e-16.
+- Flags re-derived: 0 mismatches. No silent exclusion: n + excluded + no value = 3 in all 924 summary rows.
+- Summary recomputed: maximum difference 1.1e-16.
+- Only replicates 101-103 present.
+- Not checkable locally: group masses, which need the couplings. A bound check holds.
+
+**Stability of the selected configuration (diagnostic only, no decision taken from it).** ConfidenceOT-UOT, mean +- replicate SD:
+
+| | R | P | Q |
+|---|---|---|---|
+| eval1-3 | 0.105 +- 0.010 | 0.779 +- 0.059 | 0.995 +- 0.004 |
+| selection rep1-3 | 0.109 +- 0.015 | 0.786 +- 0.029 | 0.997 +- 0.004 |
+
+**Locations**
+- Local, gitignored: `results/ot_depth_benchmark_20261117/phase2_eval_20261220/out_v1/`. md5 verified against TACC. Files:
+  - STATUS, WORKLIST, RECORDS, FROZEN_CONFIG;
+  - UNIFIED_per_fit, UNIFIED_groups, PRIMARY_per_fit, SUMMARY_by_level, ISSUES;
+  - CELLS_<kind>.tsv.gz (per-cell r / gates / labels);
+  - logs/.
+- TACC: `/scratch/10119/ghzheng/OT_project/ot_depth_benchmark_20261117/phase2_eval_20261220/out_v1/rows/<level>__rep<r>__<case>/cot_{uot,bot}/coupling_m4e.npz`. That is 288 couplings, 11 GB. Every row's raw outputs (record.json, cell_mass / cell_confidence, group masses) are in the same tree.
+- Eval data: `.../phase2_eval_20261220/data/{generated,conditions}/N5000/rep10{1,2,3}/`.
