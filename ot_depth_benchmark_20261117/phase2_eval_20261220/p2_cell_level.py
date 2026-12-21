@@ -37,6 +37,9 @@ if os.environ.get("PROD_CODE"):
     sys.path.insert(0, str(Path(os.environ["PROD_CODE"]) / "realdata_benchmark" / "v3_grid"))
 
 
+VARIANTS = ((1.0, 2.0), (2.0, 4.0))   # (min_dist, spread) display-only UMAP layouts besides the default
+
+
 def prf(d: pd.DataFrame) -> dict:
     tp = int((d.rejected & d.should_reject).sum()); fp = int((d.rejected & ~d.should_reject).sum())
     fn = int((~d.rejected & d.should_reject).sum()); pos = int(d.should_reject.sum()); neg = len(d) - pos
@@ -79,12 +82,19 @@ def one(row: pd.Series, out_root: Path) -> None:
     if not all(check.values()):
         sys.exit(f"{row.pair_id}: recomputed coordinates differ from the stored fit: {check}")
 
+    Z = np.vstack([XE, Yf]).astype(np.float32)
     emb = umap.UMAP(n_neighbors=30, min_dist=0.3, metric="cosine" if cos else "euclidean",
-                    random_state=20261217).fit_transform(np.vstack([XE, Yf]).astype(np.float32))
+                    random_state=20261217).fit_transform(Z)
+    # display variants (user 2026-12-21: the clusters were too compact): same input, looser layouts
+    variants = {f"md{md:g}_sp{sp:g}": umap.UMAP(n_neighbors=30, min_dist=md, spread=sp, metric="cosine" if cos else
+                                                  "euclidean", random_state=20261217).fit_transform(Z)
+                for md, sp in VARIANTS}
     pre = lambda smp, n: n if str(n).startswith(f"{smp}:") else f"{smp}:{n}"  # noqa: E731
     ids = [pre(r.source_sample, n) for n in S.obs_names] + [pre(r.target_sample, n) for n in T.obs_names]
     cells = pd.DataFrame({"side": ["source"] * S.n_obs + ["target"] * T.n_obs, "observation_id": ids,
                           "umap1": emb[:, 0], "umap2": emb[:, 1]})
+    for k, e in variants.items():
+        cells[f"umap1_{k}"], cells[f"umap2_{k}"] = e[:, 0], e[:, 1]
     truth = pd.read_csv(row.truth, sep="\t")
     cc = pd.read_csv(rd / "cell_confidence.csv.gz"); cc = cc[cc.method == "M4-E"]
     cells = cells.merge(truth[["side", "observation_id", "group", "shared", "should_reject"]], on=["side", "observation_id"],
@@ -102,6 +112,7 @@ def one(row: pd.Series, out_root: Path) -> None:
     out = out_root / f"{row.level}__rep{int(row.replicate)}__{row.biological_case}"
     out.mkdir(parents=True, exist_ok=False)
     cells.to_csv(out / "cells.tsv", sep="\t", index=False)
+    np.savez_compressed(out / "coordinates.npz", source=XE.astype(np.float32), target_corrected=Yf.astype(np.float32))
     pp = cells.groupby(["side", "group", "shared"]).agg(cells=("rejected", "size"), rejected=("rejected", "sum")).reset_index()
     pp["rejected_fraction"] = pp.rejected / pp.cells
     pp.to_csv(out / "per_population.tsv", sep="\t", index=False)
@@ -109,6 +120,8 @@ def one(row: pd.Series, out_root: Path) -> None:
             "config": row.config_id, "method": "ConfidenceOT-UOT M4-E", "row": str(rd), "seed": seed,
             "coordinates_check": check, "gate_open": is_open,
             "sides": {s: prf(cells[cells.side == s]) for s in ("source", "target")},
+            "umap_display_variants": {k: {"min_dist": md, "spread": sp} for k, (md, sp) in
+                                      zip(variants, VARIANTS)},
             "umap": {"n_neighbors": 30, "min_dist": 0.3, "metric": "cosine" if cos else "euclidean", "random_state": 20261217,
                      "input": "joint W_full source + corrected target coordinates (the coordinates the gate was fitted on)"}}
     (out / "summary.json").write_text(json.dumps(summ, indent=1, default=float))

@@ -229,7 +229,7 @@ def cells_sheet():
         pp.to_csv(SRC / f"cells_per_population_{unit}.tsv", sep="\t", index=False)
         data[unit] = (c, sm, pp)
 
-    SZ, ROW = 1.05, 1.05 + 0.24         # UMAP square and row height (inches)
+    SZ, ROW = 1.18, 1.18 + 0.24         # UMAP square and row height (inches)
     H = 0.62 + 2 * ROW + 0.08
     sh = fs.Sheet(7.2, H, "Figure2_phase2_cells")
     sh.panel("i", 0.0, 0.0, 7.2, H, "Cell level: ConfidenceOT-UOT gate against the known truth (selected preprocessing; "
@@ -251,29 +251,29 @@ def cells_sheet():
         xl = (c.umap1.min(), c.umap1.max()); yl = (c.umap2.min(), c.umap2.max())
         pad = 0.04 * (xl[1] - xl[0]), 0.04 * (yl[1] - yl[0])
         for j, (side, kind) in enumerate((("source", "truth"), ("target", "truth"), ("source", "gate"), ("target", "gate"))):
-            ax = sh.ax(0.34 + j * (sz + 0.08), yb, sz, sz); fs.blank(ax); ax.set_axis_on()
+            ax = sh.ax(0.34 + j * (sz + 0.06), yb, sz, sz); fs.blank(ax); ax.set_axis_on()
             ax.set_xticks([]); ax.set_yticks([])
             ax.set_xlim(xl[0] - pad[0], xl[1] + pad[0]); ax.set_ylim(yl[0] - pad[1], yl[1] + pad[1])
             for sp in ax.spines.values():
                 sp.set_color(fs.GUIDE); sp.set_linewidth(0.5)
-            ax.scatter(c.umap1, c.umap2, s=0.5, c=fs.PALE, lw=0, rasterized=True, zorder=1)
+            ax.scatter(c.umap1, c.umap2, s=2.0, c=fs.PALE, lw=0, rasterized=True, zorder=1)
             d = c[c.side == side]
             if kind == "truth":
                 for gi in range(5):
                     q = d[d.group == f"Group{gi + 1}"]
-                    ax.scatter(q.umap1, q.umap2, s=0.8, c=fs.POP[gi], lw=0, rasterized=True, zorder=2)
+                    ax.scatter(q.umap1, q.umap2, s=3.0, c=fs.POP[gi], lw=0, rasterized=True, zorder=2)
             else:
                 for o in OUTCOME:
                     q = d[d.outcome == o]
-                    ax.scatter(q.umap1, q.umap2, s=0.8 if o == "correct retention" else 1.3, c=OUTCOME[o], lw=0,
+                    ax.scatter(q.umap1, q.umap2, s=3.0 if o == "correct retention" else 4.5, c=OUTCOME[o], lw=0,
                                rasterized=True, zorder=2 if o == "correct retention" else 3)
             if k == 0:
                 ax.set_title(f"{side.capitalize()}: " + ("true population" if kind == "truth" else "gate vs truth"),
                              pad=1.5, fontsize=fs.FS_ANNOT)
             ax.text(0.03, 0.03, f"n = {len(d):,}", transform=ax.transAxes, fontsize=fs.FS_SMALL - 0.3, color=fs.INK,
                     ha="left", va="bottom")
-        xa = 0.34 + 4 * (sz + 0.08) + 0.32
-        ax = sh.ax(xa, yb + 0.12, 0.80, sz - 0.12); fs.tidy(ax)
+        xa = 0.34 + 4 * (sz + 0.06) + 0.30
+        ax = sh.ax(xa, yb + 0.12, 0.62, sz - 0.12); fs.tidy(ax)
         grp = [f"Group{i}" for i in range(1, 6)]
         for si, (s, col) in enumerate((("source", fs.SRC), ("target", fs.TGT))):
             q = pp[pp.side == s].set_index("group").reindex(grp)
@@ -294,11 +294,11 @@ def cells_sheet():
                       handlelength=0.6, handletextpad=0.2, columnspacing=0.5, borderaxespad=0.0)
         oside = "target" if qside == "source" else "source"
         q, o = summ[qside], summ[oside]
-        txt = (f"{qside.capitalize()} side, {q['cells']:,} cells\n{q['should_reject']:,} without counterpart\n"
-               f"rejected {q['rejected']:,}: TP {q['tp']:,}, FP {q['fp']:,}\nFN {q['fn']:,}\n"
-               f"precision {q['precision']:.3f}, recall {q['recall']:.3f}\nRejection F1 {q['f1']:.3f}\n"
-               f"{oside.capitalize()} side, {o['cells']:,} cells\nfalsely rejected {o['fp']:,} ({o['false_rejection_rate']:.3f})")
-        sh.text(xa + 0.88, yb + sz + 0.02, txt, fontsize=fs.FS_SMALL, va="top", ha="left", color=fs.INK, linespacing=1.15)
+        txt = (f"{qside.capitalize()}: {q['cells']:,} cells\n{q['should_reject']:,} without counterpart\n"
+               f"rejected {q['rejected']:,}\nTP {q['tp']:,}, FP {q['fp']:,}, FN {q['fn']:,}\n"
+               f"precision {q['precision']:.3f}\nrecall {q['recall']:.3f}\nRejection F1 {q['f1']:.3f}\n"
+               f"{oside.capitalize()}: {o['cells']:,} cells\nfalsely rejected {o['fp']:,}\n(rate {o['false_rejection_rate']:.3f})")
+        sh.text(xa + 0.68, yb + sz + 0.02, txt, fontsize=fs.FS_SMALL, va="top", ha="left", color=fs.INK, linespacing=1.15)
     sh.save(OUT)
 
 
