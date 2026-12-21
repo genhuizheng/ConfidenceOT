@@ -36,6 +36,8 @@ def write_side(A, idx, unit, side, path, extra=None):
     for c in o.columns:
         if str(o[c].dtype) == "category":
             o[c] = o[c].astype(str)
+    # an author column already named sample_id / malignant is kept, renamed author_<name> (job 1254485 failed on it)
+    o = o.rename(columns={c: f"author_{c}" for c in ("sample_id", "malignant") if c in o.columns})
     o.insert(0, "malignant", "malignant"); o.insert(0, "sample_id", f"{unit}__{side}")
     if extra:
         for k, v in extra.items():
