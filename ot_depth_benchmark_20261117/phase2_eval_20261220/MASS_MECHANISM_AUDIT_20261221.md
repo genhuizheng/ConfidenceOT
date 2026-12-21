@@ -88,6 +88,13 @@ What the pilot shows:
 **Q4. Can rejection and effective matching be separated inside the same joint optimisation, with no post-selection refit?**
 Yes. Replace "pairs touching a rejected cell cost c" with explicit rejection mass (dustbins / slacks) and a support constraint:
 
+> **Correction (same day, `DUSTBIN_THEORY_20261221.md`).** The statements above that "the gate step keeps its current form" and that the leak to the dustbin scales as e^{-(c-C)/eps} are wrong:
+> - With explicit slacks, the exact gate update has a different coefficient. It also needs kappa > alpha, otherwise all-accepted is optimal.
+> - The exact re-acceptance has an absorbing state.
+> - With a linear slack price, slack appears only at a capped dual potential.
+>
+> See that document, sections 2-5.
+
     min  sum_ij pi_ij C_ij + c_S sum_i s_i + c_T sum_j t_j + eps H(pi)
     s.t. sum_j pi_ij + s_i = a_i,   sum_i pi_ij + t_j = b_j,   pi, s, t >= 0
          pi_ij = 0 unless delta_i = eta_j = 1      (support constraint)
