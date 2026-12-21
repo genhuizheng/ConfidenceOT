@@ -41,7 +41,7 @@ from matplotlib.patches import Rectangle  # noqa: E402
 RES0 = ROOT / "results/ot_depth_benchmark_20261117/phase2_eval_20261220"
 ap = argparse.ArgumentParser()
 ap.add_argument("--res", default=str(RES0 / "out_v1"))
-ap.add_argument("--cells", default=str(RES0 / "cell_level_v1"))
+ap.add_argument("--cells", default=str(RES0 / "cell_level_v2"))
 ap.add_argument("--out", default=str(HERE / "out_phase2_20261221"))
 args = ap.parse_args()
 RES, CELLS, OUT = Path(args.res), Path(args.cells), Path(args.out)
@@ -183,13 +183,160 @@ def bars_panel(sh, t, readout, letter, y0, title, ylab, levels):
 PH = 1.12                              # height of one bar panel (inches)
 
 
-def bar_sheet(t, name, levels, letters):
+def panel_a(sh, y0, h, w=4.40):
+    """Benchmark design, checked against the Phase 2 generation records (generation.json of rep101, 2026-12-21) and the
+    unit sizes in RECORDS.tsv: 5 groups, 10,000 genes, 5,000 cells per side generated; a case removes whole groups from
+    one side (no resampling). L1 target library size lowered (median nCount target / source 0.50); L2 + dropout on both
+    sides; L3 + batch effect; L4 + Group 1 perturbed on the target (1,007 of 10,000 genes); L5 + target proportions
+    0.40 / 0.25 / 0.15 / 0.12 / 0.08 (source 0.2 each); L6 = L5 with one side keeping 0.75 / 0.5 / 0.25 of its cells."""
+    import glyphs as g
+    from matplotlib.patches import Circle
+    sh.panel("a", 0.0, y0, w, y0 + h, "Benchmark design (Splatter, known truth; schematic)")
+    ah = h - 0.24
+    ax = sh.ax(0.04, y0 + 0.02, w - 0.06, ah); ax.set_xlim(0, w - 0.06); ax.set_ylim(0, ah); fs.blank(ax)
+    sz = fs.FS_ANNOT
+    # ---------------- cases: which groups each side holds; red ring = no counterpart (must be rejected)
+    xs0, xt0, dx, r, xr = 1.00, 1.42, 0.068, 0.023, 1.84
+    top = ah - 0.07
+    g.label(ax, xs0 + 2 * dx, top, "Source", color=fs.SRC, size=sz)
+    g.label(ax, xt0 + 2 * dx, top, "Target", color=fs.TGT, size=sz)
+    g.label(ax, xr, top, "Readouts", ha="left", size=sz)
+    cases = [("Case 1", "all shared", [1, 2, 3, 4, 5], [1, 2, 3, 4, 5], ["CMR"]),
+             ("Case 2", "source population lost", [1, 2, 3, 4, 5], [1, 2, 3, 4], ["F1 (source side)", "CMR"]),
+             ("Case 2", "target population emerged", [1, 2, 3, 4], [1, 2, 3, 4, 5], ["F1 (target side)", "CMR"]),
+             ("Case 3", "no population shared", [1, 2], [3, 4, 5], ["F1 (source side)", "F1 (target side)"])]
+    step = 0.27
+    lead = sz * 1.32 / 72
+    for i, (c, sub, s_, t_, ro) in enumerate(cases):
+        y = top - 0.20 - i * step
+        g.label(ax, 0.0, y + 0.05, c, ha="left", size=sz)
+        g.label(ax, 0.0, y - 0.06, sub, ha="left", color=fs.INK)
+        for x_, mine, other in ((xs0, s_, t_), (xt0, t_, s_)):
+            for k in range(1, 6):
+                cx = x_ + (k - 1) * dx
+                if k in mine:
+                    g.cell(ax, cx, y, r, fs.POP[k - 1], nucleus=False)
+                    if k not in other:
+                        ax.add_patch(Circle((cx, y), r + 0.007, fc="none", ec=fs.REJECT, lw=0.75, zorder=5))
+                else:
+                    ax.add_patch(Circle((cx, y), r, fc="white", ec=fs.NEUTRAL, lw=0.5, ls=(0, (1.2, 1.0)), zorder=4))
+        for j, line in enumerate(ro):
+            g.label(ax, xr, y + (len(ro) - 1) * lead / 2 - j * lead, line, ha="left")
+        if i < 3:
+            g.rule(ax, 0.0, 2.56, y - step / 2)
+    yk = top - 0.20 - 3 * step - 0.22
+    for k in range(5):
+        g.cell(ax, 0.03 + k * 0.20, yk, 0.022, fs.POP[k], nucleus=False)
+        g.label(ax, 0.065 + k * 0.20, yk, f"G{k + 1}", ha="left")
+    yk2 = yk - 0.15
+    g.cell(ax, 0.03, yk2, 0.022, fs.POP[4], nucleus=False)
+    ax.add_patch(Circle((0.03, yk2), 0.030, fc="none", ec=fs.REJECT, lw=0.8, zorder=5))
+    g.label(ax, 0.075, yk2, "no counterpart: should be rejected", ha="left")
+    ax.add_patch(Circle((1.33, yk2), 0.022, fc="white", ec=fs.NEUTRAL, lw=0.5, ls=(0, (1.2, 1.0)), zorder=4))
+    g.label(ax, 1.375, yk2, "group removed from this side", ha="left")
+    # ---------------- difficulty settings (cumulative)
+    xl, xi, xt = 2.70, 2.96, 3.11
+    g.label(ax, xl, top, "Difficulty settings (cumulative)", ha="left", size=sz)
+    rows = [("L0", ["no technical difference"]), ("L1", ["target depth × 0.5"]), ("L2", ["+ dropout (both sides)"]),
+            ("L3", ["+ batch effect"]), ("L4", ["+ Group 1 perturbed on the", "target (10% of genes)"]),
+            ("L5", ["+ target proportions", "40 / 25 / 15 / 12 / 8%"]),
+            ("L6", ["+ one side keeps 75 / 50 / 25%", "of its cells"])]
+    ys = np.linspace(top - 0.20, 0.30, len(rows))
+    s = 0.058
+    for (l, txt), y in zip(rows, ys):
+        g.label(ax, xl, y, l, ha="left", size=sz)
+        if l in ("L0", "L1"):
+            ht = 2 * s if l == "L0" else s
+            ax.add_patch(Rectangle((xi - 0.06, y - s), 0.05, 2 * s, fc=g.tint(fs.SRC, 0.8), ec="none"))
+            ax.add_patch(Rectangle((xi + 0.01, y - s), 0.05, ht, fc=g.tint(fs.TGT, 0.8), ec="none"))
+            ax.plot([xi - 0.08, xi + 0.08], [y - s, y - s], color=fs.INK, lw=0.45)
+        elif l == "L2":
+            g.matrix_icon(ax, xi, y, s, fs.TGT, rows=4, cols=5, seed=4, holes=0.4)
+        elif l == "L3":
+            rng = np.random.default_rng(3)
+            ax.scatter(xi - 0.035 + rng.normal(0, 0.016, 10), y + 0.022 + rng.normal(0, 0.014, 10), s=2.2, color=fs.SRC, lw=0)
+            ax.scatter(xi + 0.035 + rng.normal(0, 0.016, 10), y - 0.022 + rng.normal(0, 0.014, 10), s=2.2, color=fs.TGT, lw=0)
+        elif l == "L4":
+            g.cell(ax, xi - 0.045, y, 0.024, fs.POP[0], nucleus=False)
+            g.arrow(ax, xi - 0.014, y, xi + 0.020, y, color=fs.POP[0], lw=0.6, ms=4)
+            g.cell(ax, xi + 0.053, y, 0.024, fs.POP[0], nucleus=False)
+        elif l == "L5":   # proportions to scale: source 0.2 each (top), target 0.40 / 0.25 / 0.15 / 0.12 / 0.08 (bottom)
+            for row_y, props, col in ((y + 0.036, [0.2] * 5, fs.SRC), (y - 0.036, [0.40, 0.25, 0.15, 0.12, 0.08], fs.TGT)):
+                ax.plot([xi - 0.10, xi - 0.10], [row_y - 0.022, row_y + 0.022], color=col, lw=1.4, solid_capstyle="butt")
+                xx = xi - 0.075
+                for k, f in enumerate(props):
+                    ax.add_patch(Rectangle((xx, row_y - 0.022), 0.15 * f, 0.044, fc=fs.POP[k], ec="white", lw=0.3))
+                    xx += 0.15 * f
+        else:   # L6: one side with fewer cells
+            for k in range(4):
+                for r_ in range(2):
+                    ax.scatter(xi - 0.075 + 0.022 * k, y + 0.025 - 0.05 * r_, s=2.4, color=fs.SRC, lw=0)
+            ax.scatter([xi + 0.04, xi + 0.06], [y, y], s=2.4, color=fs.TGT, lw=0)
+        for j, line in enumerate(txt):
+            g.label(ax, xt, y + (len(txt) - 1) * lead / 2 - j * lead, line, ha="left")
+    g.label(ax, xl, 0.08, "3 replicates per setting (101-103)", ha="left")
+
+
+def side_key(sh, x0, y0, w, h):
+    """The method key beside panel a: one key for every bar panel (they share all encodings)."""
+    ax = sh.ax(x0, y0, w, h); ax.set_xlim(0, w); ax.set_ylim(0, h); fs.blank(ax)
+    f = fs.FS_LEGEND - 0.4
+    lead = f * 1.32 / 72
+    y = h - 0.04
+    ax.text(0.0, y, "ConfidenceOT\n(selected preprocessing,\nW_full, min MNN gate)", fontsize=f, color=fs.INK, va="top",
+            linespacing=1.2)
+    y -= 3 * lead + 0.10
+    for mth in COT[::-1]:
+        bar_swatch(ax, 0.0, y, mth, w=0.16, h=0.09)
+        ax.text(0.22, y, mth + (" (main)" if mth == UOTV else ""), fontsize=f, va="center", color=fs.INK)
+        y -= 0.125
+    y -= 0.06
+    ax.text(0.0, y + 0.06, "Standard OT (C2 preprocessing)", fontsize=f, color=fs.INK, va="top")
+    y -= 0.14
+    for mth in SELECTED:
+        bar_swatch(ax, 0.0, y, mth, w=0.16, h=0.09)
+        ax.text(0.22, y, mth + (" (ε = 0)" if mth == "Exact BOT" else ""), fontsize=f, va="center", color=fs.INK)
+        y -= 0.125
+    y_left_end = y
+    x2 = w * 0.52
+    y = h - 0.04
+    ax.text(x2, y, "Native pipelines\n(authors' preprocessing)", fontsize=f, color=fs.INK, va="top", linespacing=1.2)
+    y -= 2 * lead + 0.10
+    for mth in EXTERNAL:
+        bar_swatch(ax, x2, y, mth, w=0.16, h=0.09)
+        ax.text(x2 + 0.22, y, mth, fontsize=f, va="center", color=fs.INK)
+        y -= 0.125
+    y = min(y, y_left_end) - 0.02
+    ax.add_patch(Rectangle((0.0, y - 0.045), 0.16, 0.09, fc=COL["moscot balanced"], ec=fs.INK, lw=0.4, hatch="xxxx"))
+    ax.text(0.22, y, "1-2 replicates excluded (not converged or", fontsize=f, va="center", color=fs.INK)
+    ax.text(0.22, y - lead, "marginals not met); bar = the remaining ones", fontsize=f, va="center", color=fs.INK)
+    y -= lead + 0.14
+    ax.plot(0.08, y, marker="x", ms=3.0, mew=0.8, color=fs.INK, ls="none")
+    ax.text(0.22, y, "all 3 replicates excluded (method colour)", fontsize=f, va="center", color=fs.INK)
+    y -= 0.13
+    ax.plot([0.0, 0.16], [y, y], color=fs.INK, lw=0.9, solid_capstyle="butt")
+    ax.text(0.22, y, "value 0 (zero-height bar)", fontsize=f, va="center", color=fs.INK)
+    y -= 0.13
+    ax.errorbar(0.08, y, yerr=0.045, color=fs.INK, lw=0.45, capsize=0.8)
+    ax.text(0.22, y, "mean ± s.d. over the replicates used", fontsize=f, va="center", color=fs.INK)
+    return y
+
+
+def bar_sheet(t, name, levels, letters, with_a=False):
+    global PH
     n = len(PANELS)
-    key_h = 1.00                       # main sheet: panel a reserved (the user is revising it); no space drawn for it yet
-    H = key_h + 0.10 + n * PH + 0.10
+    if with_a:                         # main sheet: panel a + the method key beside it
+        PH, top_h = 1.02, 2.30
+    else:                              # supplementary: the method key as a strip
+        PH, top_h = 1.12, 1.00
+    H = top_h + 0.10 + n * PH + 0.10
     sh = fs.Sheet(7.2, H, name)
-    method_key(sh, H - key_h - 0.05, key_h)
-    y = H - key_h - 0.15
+    if with_a:
+        panel_a(sh, H - top_h - 0.05, top_h)
+        side_key(sh, 4.50, H - top_h - 0.05, 2.70, top_h - 0.02)
+    else:
+        method_key(sh, H - top_h - 0.05, top_h)
+    y = H - top_h - 0.15
     for letter, (_, ro, title, ylab) in zip(letters, PANELS):
         y -= PH
         bars_panel(sh, t, ro, letter, y, title, ylab, levels)
@@ -205,6 +352,7 @@ def prf(d):
             "f1": 2 * tp / (2 * tp + fp + fn) if pos else np.nan, "false_rejection_rate": fp / neg if neg else np.nan}
 
 
+UMAP_LAYOUT = "md2_sp4"
 UNITS = (("L5_batch_perturb_imbalance__rep101__population_lost", "source", "Source population lost\nL5, replicate 101"),
          ("L5_batch_perturb_imbalance__rep101__population_emerged", "target", "Target population emerged\nL5, replicate 101"))
 
@@ -213,6 +361,8 @@ def cells_sheet():
     data = {}
     for unit, qside, _ in UNITS:
         c = pd.read_csv(CELLS / unit / "cells.tsv", sep="\t")
+        # display layout (user 2026-12-21: clusters too compact): UMAP min_dist 2, spread 4 of the same checked coordinates
+        c["umap1"], c["umap2"] = c[f"umap1_{UMAP_LAYOUT}"], c[f"umap2_{UMAP_LAYOUT}"]
         summ = json.loads((CELLS / unit / "summary.json").read_text())
         assert all(summ["coordinates_check"].values())
         for col in ("should_reject", "rejected"):
@@ -270,8 +420,6 @@ def cells_sheet():
             if k == 0:
                 ax.set_title(f"{side.capitalize()}: " + ("true population" if kind == "truth" else "gate vs truth"),
                              pad=1.5, fontsize=fs.FS_ANNOT)
-            ax.text(0.03, 0.03, f"n = {len(d):,}", transform=ax.transAxes, fontsize=fs.FS_SMALL - 0.3, color=fs.INK,
-                    ha="left", va="bottom")
         xa = 0.34 + 4 * (sz + 0.06) + 0.30
         ax = sh.ax(xa, yb + 0.12, 0.62, sz - 0.12); fs.tidy(ax)
         grp = [f"Group{i}" for i in range(1, 6)]
@@ -294,10 +442,8 @@ def cells_sheet():
                       handlelength=0.6, handletextpad=0.2, columnspacing=0.5, borderaxespad=0.0)
         oside = "target" if qside == "source" else "source"
         q, o = summ[qside], summ[oside]
-        txt = (f"{qside.capitalize()}: {q['cells']:,} cells\n{q['should_reject']:,} without counterpart\n"
-               f"rejected {q['rejected']:,}\nTP {q['tp']:,}, FP {q['fp']:,}, FN {q['fn']:,}\n"
-               f"precision {q['precision']:.3f}\nrecall {q['recall']:.3f}\nRejection F1 {q['f1']:.3f}\n"
-               f"{oside.capitalize()}: {o['cells']:,} cells\nfalsely rejected {o['fp']:,}\n(rate {o['false_rejection_rate']:.3f})")
+        txt = (f"{qside.capitalize()} side\nprecision {q['precision']:.3f}\nrecall {q['recall']:.3f}\n"
+               f"Rejection F1 {q['f1']:.3f}\n\n{oside.capitalize()} side\nfalse rejection\nrate {o['false_rejection_rate']:.3f}")
         sh.text(xa + 0.68, yb + sz + 0.02, txt, fontsize=fs.FS_SMALL, va="top", ha="left", color=fs.INK, linespacing=1.15)
     sh.save(OUT)
 
@@ -307,7 +453,7 @@ def main():
     SRC.mkdir(parents=True, exist_ok=True)
     t = bar_table()
     t.to_csv(SRC / "bars_phase2.tsv", sep="\t", index=False)
-    bar_sheet(t, "Figure2_phase2", LV9, "bcdefgh")
+    bar_sheet(t, "Figure2_phase2", LV9, "bcdefgh", with_a=True)
     bar_sheet(t, "Figure2_phase2_supplementary", LV, "abcdefg")
     if (CELLS / UNITS[0][0] / "cells.tsv").exists():
         cells_sheet()
