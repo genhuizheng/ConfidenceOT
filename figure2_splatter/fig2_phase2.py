@@ -7,15 +7,20 @@ method, the same method colours, the ConfidenceOT-BOT white bar with diagonal ha
 error-bar style (ink, 0.45 pt, cap 0.8). Nothing numerical is taken from the earlier figures: every value comes from
 the Phase 2 tables (PLAN_CONFIG_SELECTION_AND_BENCHMARK_20261219.md sections 6-7), and no reference line is drawn.
 
-Values (frozen metrics, unified_metrics.py, read from PRIMARY_per_fit.tsv):
+Values (Rejection F1: unified_metrics.py via PRIMARY_per_fit.tsv; Mass-F1: p2_mass_f1.py via massf1/PRIMARY_massf1.tsv):
   Rejection F1   ConfidenceOT: effective gate; every other method: relative transported mass r < 0.5.
-  CMR            Correct-group Mass Recovery, should-retain denominator; ConfidenceOT on the retained x retained block.
+  Mass-F1        (user 2026-12-21, replaces CMR) over the shared populations S, with A_g / B_g the group masses of the
+                 independent coupling and m_g the coupling's mass from group g to group g:
+                 M* = sum_S min(A_g, B_g); TP_m = sum_S min(m_g, A_g, B_g); M_eff = total mass of the effective coupling;
+                 FP_m = M_eff - TP_m; FN_m = M* - TP_m; Mass-F1 = 2 TP_m / (2 TP_m + FP_m + FN_m) = 2 TP_m / (M_eff + M*).
+                 Effective coupling: ConfidenceOT the retained x retained block, every other method its whole coupling;
+                 no 0.5 cutoff. The CMR version of this figure is archived in out_phase2_20261221/.
   Each bar: mean over the replicates (101-103) of that setting whose fit is not flagged; error bar: s.d. over them
   (drawn when at least two). A bar with cross-hatching has at least one replicate excluded (moscot not converged,
   or a balanced plan that did not meet its marginals: the Figure 2 flag rules); a setting with no usable replicate is
   marked "excluded". Unfiltered values (every replicate) are in the source data.
 Main sheet (Figure2_phase2): a reserved (the user is revising it); b-e Rejection F1 (Case 2 lost source side, Case 2
-emerged target side, Case 3 source side, Case 3 target side); f-h CMR (Case 1, Case 2 lost, Case 2 emerged); settings
+emerged target side, Case 3 source side, Case 3 target side); f-h Mass-F1 (Case 1, Case 2 lost, Case 2 emerged); settings
 L0-L5 and L6 source keeps 0.75 / 0.5 / 0.25 (user 2026-12-21: the L6 target-keeps settings go to the supplement).
 Supplementary sheet (Figure2_phase2_supplementary): the same seven quantities over all 12 settings.
 Cell-level sheet (Figure2_phase2_cells): ConfidenceOT-UOT gate against the truth on L5 rep 101, both Case 2 directions
@@ -42,7 +47,7 @@ RES0 = ROOT / "results/ot_depth_benchmark_20261117/phase2_eval_20261220"
 ap = argparse.ArgumentParser()
 ap.add_argument("--res", default=str(RES0 / "out_v1"))
 ap.add_argument("--cells", default=str(RES0 / "cell_level_v2"))
-ap.add_argument("--out", default=str(HERE / "out_phase2_20261221"))
+ap.add_argument("--out", default=str(HERE / "out_phase2_massf1_20261221"))
 args = ap.parse_args()
 RES, CELLS, OUT = Path(args.res), Path(args.cells), Path(args.out)
 SRC = OUT / "source_data"
@@ -65,15 +70,15 @@ COL = {"Exact BOT": "#7A6A53", "Entropic BOT": fs.METHOD["Balanced OT"], "Entrop
        BOTV: fs.METHOD["ConfidenceOT"], UOTV: fs.METHOD["ConfidenceOT"],
        "WOT": "#8FB0C6", "moscot balanced": "#6E8E7D", "moscot temporal": "#A9C4A0", "moscot unbalanced": "#3E6B55",
        "CINEMA-OT tutorial": "#BCA177", "CINEMA-OT default": "#E3D3A8"}
-CMR_LAB = "CMR"
+MF1_LAB = "Mass-F1"
 PANELS = [  # letter, readout in PRIMARY_per_fit, title, y label
     ("b", "Case 2 lost F1 (source)", "Rejection F1, Case 2 source population lost (source side)", "Rejection F1"),
     ("c", "Case 2 emerged F1 (target)", "Rejection F1, Case 2 target population emerged (target side)", "Rejection F1"),
     ("d", "Case 3 F1 (source)", "Rejection F1, Case 3 no population shared (source side)", "Rejection F1"),
     ("e", "Case 3 F1 (target)", "Rejection F1, Case 3 no population shared (target side)", "Rejection F1"),
-    ("f", "Case 1 CMR", "Correct-group Mass Recovery (CMR), Case 1 all populations shared", CMR_LAB),
-    ("g", "Case 2 lost CMR", "Correct-group Mass Recovery (CMR), Case 2 source population lost", CMR_LAB),
-    ("h", "Case 2 emerged CMR", "Correct-group Mass Recovery (CMR), Case 2 target population emerged", CMR_LAB),
+    ("f", "Case 1 Mass-F1", "Mass-F1, Case 1 all populations shared", MF1_LAB),
+    ("g", "Case 2 lost Mass-F1", "Mass-F1, Case 2 source population lost", MF1_LAB),
+    ("h", "Case 2 emerged Mass-F1", "Mass-F1, Case 2 target population emerged", MF1_LAB),
 ]
 OUTCOME = {"correct retention": fs.NEUTRAL, "missed rejection": fs.FALSE_RET, "correct rejection": fs.REJECT,
            "false rejection": fs.FALSE_REJ}
@@ -81,7 +86,8 @@ OUTCOME = {"correct retention": fs.NEUTRAL, "missed rejection": fs.FALSE_RET, "c
 
 # ------------------------------------------------------------------------------------------------------------ data
 def bar_table() -> pd.DataFrame:
-    p = pd.read_csv(RES / "PRIMARY_per_fit.tsv", sep="\t")
+    p = pd.concat([pd.read_csv(RES / "PRIMARY_per_fit.tsv", sep="\t"),
+                   pd.read_csv(RES / "massf1" / "PRIMARY_massf1.tsv", sep="\t")], ignore_index=True)
     rows = []
     for _, ro, _, _ in PANELS:
         for m in METHODS:
@@ -99,7 +105,9 @@ def bar_table() -> pd.DataFrame:
                                                               for r, v, e in zip(d.replicate, d.value, d.excluded))})
     t = pd.DataFrame(rows)
     # cross-check against the collector's own summary (same filter rule)
-    s = pd.read_csv(RES / "SUMMARY_by_level.tsv", sep="\t").rename(columns={"mean": "mean_s"})
+    s = pd.concat([pd.read_csv(RES / "SUMMARY_by_level.tsv", sep="\t"),
+                   pd.read_csv(RES / "massf1" / "SUMMARY_massf1_by_level.tsv", sep="\t")],
+                  ignore_index=True).rename(columns={"mean": "mean_s"})
     c = t.merge(s[["method", "level", "readout", "mean_s", "mean_all"]], on=["method", "level", "readout"], how="left")
     assert np.allclose(c["mean"].fillna(-9), c.mean_s.fillna(-9), atol=1e-12)
     assert np.allclose(c.mean_unfiltered.fillna(-9), c.mean_all.fillna(-9), atol=1e-12)
@@ -201,9 +209,9 @@ def panel_a(sh, y0, h, w=4.40):
     g.label(ax, xs0 + 2 * dx, top, "Source", color=fs.SRC, size=sz)
     g.label(ax, xt0 + 2 * dx, top, "Target", color=fs.TGT, size=sz)
     g.label(ax, xr, top, "Readouts", ha="left", size=sz)
-    cases = [("Case 1", "all shared", [1, 2, 3, 4, 5], [1, 2, 3, 4, 5], ["CMR"]),
-             ("Case 2", "source population lost", [1, 2, 3, 4, 5], [1, 2, 3, 4], ["F1 (source side)", "CMR"]),
-             ("Case 2", "target population emerged", [1, 2, 3, 4], [1, 2, 3, 4, 5], ["F1 (target side)", "CMR"]),
+    cases = [("Case 1", "all shared", [1, 2, 3, 4, 5], [1, 2, 3, 4, 5], ["Mass-F1"]),
+             ("Case 2", "source population lost", [1, 2, 3, 4, 5], [1, 2, 3, 4], ["F1 (source side)", "Mass-F1"]),
+             ("Case 2", "target population emerged", [1, 2, 3, 4], [1, 2, 3, 4, 5], ["F1 (target side)", "Mass-F1"]),
              ("Case 3", "no population shared", [1, 2], [3, 4, 5], ["F1 (source side)", "F1 (target side)"])]
     step = 0.27
     lead = sz * 1.32 / 72

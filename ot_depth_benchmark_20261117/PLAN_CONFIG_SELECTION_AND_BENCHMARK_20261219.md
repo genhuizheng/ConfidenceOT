@@ -172,3 +172,36 @@ Output: `SELECTION_per_config.tsv` (R, P, Q, their replicate SDs, the 12 + 24 + 
   - logs/.
 - TACC: `/scratch/10119/ghzheng/OT_project/ot_depth_benchmark_20261117/phase2_eval_20261220/out_v1/rows/<level>__rep<r>__<case>/cot_{uot,bot}/coupling_m4e.npz`. That is 288 couplings, 11 GB. Every row's raw outputs (record.json, cell_mass / cell_confidence, group masses) are in the same tree.
 - Eval data: `.../phase2_eval_20261220/data/{generated,conditions}/N5000/rep10{1,2,3}/`.
+
+## 8. Quality metric changed: Mass-F1 replaces CMR (user 2026-12-21; nothing else changed)
+
+**Definition.** Over the shared populations S of a unit:
+- A_g and B_g are the group masses of the independent coupling (a_i = 1/n, b_j = 1/m); m_g is the effective coupling's mass from group g (source) to group g (target).
+- M* = sum_S min(A_g, B_g).
+- TP_m = sum_S min(m_g, A_g, B_g).
+- M_eff = the total mass of the effective coupling.
+- FP_m = M_eff - TP_m, and FN_m = M* - TP_m.
+
+  Mass-F1 = 2 TP_m / (2 TP_m + FP_m + FN_m) = 2 TP_m / (M_eff + M*)
+
+**Which coupling.**
+- ConfidenceOT: only the retained x retained effective coupling (the M4-E block).
+- Every other method: its actual coupling (natives on the common scale; WOT as pi / n).
+- There is no 0.5 cutoff.
+
+**Readouts and exclusions.** The readouts are those CMR had: Case 1, Case 2 lost, Case 2 emerged. Case 3 has no shared population. Exclusions are the same fits as for CMR (Figure 2 flags): 62 readouts.
+
+**Computation.**
+- `phase2_eval_20261220/p2_mass_f1.py`, run on the TACC login node, single-threaded and read-only. No OT was refitted.
+- TP_m and M* are the stored CMR numerator and denominator; TP_m / M* reproduces the stored CMR.
+- M_eff is the sum of the stored group x group mass matrix, whose diagonal equals the stored m_g (max difference 3e-24).
+- 1,188 fits: 11 methods x 36 level-replicates x 3 cases.
+
+**Outputs.**
+- `results/.../phase2_eval_20261220/out_v1/massf1/{MASSF1_per_fit, PRIMARY_massf1, SUMMARY_massf1_by_level}.tsv`, md5 checked against TACC.
+- The CMR tables (`PRIMARY_per_fit`, `SUMMARY_by_level`, `UNIFIED_*`) are kept unchanged for the archive.
+
+**Figure 2.**
+- f-h (and supplementary e-g) now show Mass-F1, in `figure2_splatter/out_phase2_massf1_20261221/`.
+- The CMR version is archived in `figure2_splatter/out_phase2_20261221/`.
+- Rejection F1, cell level, style and the screening heatmaps are unchanged.
