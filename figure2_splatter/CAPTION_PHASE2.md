@@ -34,14 +34,15 @@
 
 **Methods.**
 - *ConfidenceOT-UOT (main) and ConfidenceOT-BOT:* the selected preprocessing (rank-normalised top-512 genes, expected ties, scaled, cosine, 50 PCs), the side-balanced W_full embedding and the symmetric minimum MNN gate.
-- *Standard OT (Exact BOT, Entropic BOT, Entropic UOT):* standard preprocessing (log-normalised counts, 2,000 HVG, scaled, 50 PCs, squared Euclidean cost).
 - *moscot, CINEMA-OT and WOT:* their authors' pipelines.
 
 **Bars.**
-- Shown for L0–L5 and the three L6 settings in which the source keeps fewer cells. All 12 settings, including the three in which the target keeps fewer cells, are in the Supplementary Figure.
-- Each bar is the mean ± s.d. over the replicates used.
-- Fits that did not converge (moscot) or whose balanced plan did not meet its marginals (CINEMA-OT) are excluded. Cross-hatching marks bars with one or two replicates excluded; × marks settings where all three were excluded. Unfiltered values are in the source data.
+- L0–L5 and the three L6 settings in which the source keeps fewer cells are shown. All 12 settings, including the three in which the target keeps fewer cells, are in the Supplementary Figure.
+- Each bar is the mean ± s.d. over the three replicate simulations. No replicate is removed.
+- Cross-hatching marks bars that include at least one replicate whose fit did not converge (moscot) or whose plan did not meet its marginals (CINEMA-OT). These values are included in the mean; means without them are in the source data.
 - A thick baseline marks a value of 0.
+
+Methods shown: ConfidenceOT-UOT, ConfidenceOT-BOT, and the external benchmark (moscot balanced, temporal and unbalanced; CINEMA-OT tutorial and default; WOT).
 
 **i (Supplementary), cell level.**
 - ConfidenceOT-UOT gate against the known truth for L5 replicate 101, both Case 2 directions. The replicate was chosen as the one with the median Rejection F1 of the three.

@@ -15,11 +15,14 @@ Values (Rejection F1: unified_metrics.py via PRIMARY_per_fit.tsv; Mass-F1: p2_ma
                  FP_m = M_eff - TP_m; FN_m = M* - TP_m; Mass-F1 = 2 TP_m / (2 TP_m + FP_m + FN_m) = 2 TP_m / (M_eff + M*).
                  Effective coupling: ConfidenceOT the retained x retained block, every other method its whole coupling;
                  no 0.5 cutoff. The CMR version of this figure is archived in out_phase2_20261221/.
-  Each bar: mean over the replicates (101-103) of that setting whose fit is not flagged; error bar: s.d. over them
-  (drawn when at least two). A bar with cross-hatching has at least one replicate excluded (moscot not converged,
-  or a balanced plan that did not meet its marginals: the Figure 2 flag rules); a setting with no usable replicate is
-  marked "excluded". Unfiltered values (every replicate) are in the source data.
-Main sheet (Figure2_phase2): a reserved (the user is revising it); b-e Rejection F1 (Case 2 lost source side, Case 2
+  Each bar: mean over ALL replicates (101-103) of that setting, error bar s.d. over them (user 2026-12-21: a replicate
+  that did not converge is never dropped by assumption). Cross-hatching marks a bar with at least one flagged replicate
+  (moscot reported non-convergence, or a CINEMA-OT plan that did not meet its marginals); the flagged values are in
+  the mean. The means without the flagged replicates are kept in the source data (mean_without_flagged).
+Methods (user 2026-12-21): ConfidenceOT-UOT / -BOT and the external benchmark (moscot x3, CINEMA-OT x2, WOT); the
+  internal BOT / UOT baselines (Exact BOT, Entropic BOT, Entropic UOT) are not drawn (their values stay in the tables).
+Main sheet (Figure2_phase2): a = the redesigned schematic (panel_a_design.draw_R2), then the method key as its own
+strip; b-e Rejection F1 (Case 2 lost source side, Case 2
 emerged target side, Case 3 source side, Case 3 target side); f-h Mass-F1 (Case 1, Case 2 lost, Case 2 emerged); settings
 L0-L5 and L6 source keeps 0.75 / 0.5 / 0.25 (user 2026-12-21: the L6 target-keeps settings go to the supplement).
 Supplementary sheet (Figure2_phase2_supplementary): the same seven quantities over all 12 settings.
@@ -39,6 +42,7 @@ import pandas as pd
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(ROOT / "report_20261118"))
+sys.path.insert(0, str(HERE))
 import figstyle as fs  # noqa: E402
 from matplotlib.lines import Line2D  # noqa: E402
 from matplotlib.patches import Rectangle  # noqa: E402
@@ -47,7 +51,7 @@ RES0 = ROOT / "results/ot_depth_benchmark_20261117/phase2_eval_20261220"
 ap = argparse.ArgumentParser()
 ap.add_argument("--res", default=str(RES0 / "out_v1"))
 ap.add_argument("--cells", default=str(RES0 / "cell_level_v2"))
-ap.add_argument("--out", default=str(HERE / "out_phase2_massf1_20261221"))
+ap.add_argument("--out", default=str(HERE / "out_phase2_v3_20261221"))
 args = ap.parse_args()
 RES, CELLS, OUT = Path(args.res), Path(args.cells), Path(args.out)
 SRC = OUT / "source_data"
@@ -61,7 +65,7 @@ LVS = {v: v.split("_")[0] if not v.startswith("L6") else f"L6\n{v.split('_')[2][
 UOTV, BOTV = "ConfidenceOT-UOT", "ConfidenceOT-BOT"
 SELECTED = ["Exact BOT", "Entropic BOT", "Entropic UOT"]
 COT = [BOTV, UOTV]
-INTERNAL = SELECTED + COT
+INTERNAL = COT                   # internal BOT / UOT baselines (SELECTED) not drawn (user 2026-12-21)
 EXTERNAL = ["WOT", "moscot balanced", "moscot temporal", "moscot unbalanced", "CINEMA-OT tutorial", "CINEMA-OT default"]
 METHODS = INTERNAL + EXTERNAL
 # the template's colours (fig2_splatter.COL / fig2_v2_n5000.MCOL), renamed: BOT (entropic) -> Entropic BOT,
@@ -95,22 +99,24 @@ def bar_table() -> pd.DataFrame:
                 d = p[(p.readout == ro) & (p.method == m) & (p.level == lv)].sort_values("replicate")
                 assert len(d) == 3, (ro, m, lv, len(d))
                 ok = d[~d.excluded & d.value.notna()]
-                rows.append({"readout": ro, "method": m, "level": lv, "replicates": len(d), "valid_replicates": len(ok),
-                             "excluded_replicates": int(d.excluded.sum()),
-                             "mean": ok.value.mean() if len(ok) else np.nan,
-                             "sd": ok.value.std() if len(ok) >= 2 else np.nan,
-                             "mean_unfiltered": d.value.mean(), "sd_unfiltered": d.value.std(),
+                v = d[d.value.notna()]
+                rows.append({"readout": ro, "method": m, "level": lv, "replicates": len(d), "with_value": len(v),
+                             "flagged_replicates": int(d.excluded.sum()),
+                             "mean": v.value.mean() if len(v) else np.nan,
+                             "sd": v.value.std() if len(v) >= 2 else np.nan,
+                             "mean_without_flagged": ok.value.mean() if len(ok) else np.nan,
+                             "sd_without_flagged": ok.value.std() if len(ok) >= 2 else np.nan,
                              "flags": " | ".join(sorted(set(d.flag.dropna().astype(str)))),
-                             "values_by_replicate": "; ".join(f"{int(r)}:{v:.6f}{' (excluded)' if e else ''}"
-                                                              for r, v, e in zip(d.replicate, d.value, d.excluded))})
+                             "values_by_replicate": "; ".join(f"{int(r)}:{v_:.6f}{' (flagged)' if e else ''}"
+                                                              for r, v_, e in zip(d.replicate, d.value, d.excluded))})
     t = pd.DataFrame(rows)
     # cross-check against the collector's own summary (same filter rule)
     s = pd.concat([pd.read_csv(RES / "SUMMARY_by_level.tsv", sep="\t"),
                    pd.read_csv(RES / "massf1" / "SUMMARY_massf1_by_level.tsv", sep="\t")],
                   ignore_index=True).rename(columns={"mean": "mean_s"})
     c = t.merge(s[["method", "level", "readout", "mean_s", "mean_all"]], on=["method", "level", "readout"], how="left")
-    assert np.allclose(c["mean"].fillna(-9), c.mean_s.fillna(-9), atol=1e-12)
-    assert np.allclose(c.mean_unfiltered.fillna(-9), c.mean_all.fillna(-9), atol=1e-12)
+    assert np.allclose(c["mean"].fillna(-9), c.mean_all.fillna(-9), atol=1e-12)
+    assert np.allclose(c.mean_without_flagged.fillna(-9), c.mean_s.fillna(-9), atol=1e-12)
     return t
 
 
@@ -126,29 +132,24 @@ def bar_swatch(ax, x, y, mth, w=0.18, h=0.1):
 def method_key(sh, y0, h=1.00):
     """One key for every bar panel (they share all encodings)."""
     ax = sh.ax(0.0, y0, 7.2, h); ax.set_xlim(0, 7.2); ax.set_ylim(0, h); fs.blank(ax)
+    f = fs.FS_LEGEND
     cols = ((0.30, "ConfidenceOT (selected preprocessing, W_full, min MNN gate)", COT[::-1]),
-            (2.62, "Standard OT (C2 preprocessing)", SELECTED),
-            (4.70, "Native pipelines (authors' preprocessing)", EXTERNAL))
+            (2.85, "External benchmark (authors' pipelines)", EXTERNAL))
     for cx, head, ms in cols:
         ax.text(cx, h - 0.04, head, fontsize=fs.FS_ANNOT, color=fs.INK, va="top")
         for i, mth in enumerate(ms):
-            y = h - 0.24 - (i % 3) * 0.14
-            xx = cx + (i // 3) * 1.25
+            y = h - 0.26 - (i % 2) * 0.16
+            xx = cx + (i // 2) * 1.40
             bar_swatch(ax, xx, y, mth)
-            ax.text(xx + 0.25, y, mth + {UOTV: " (main)", "Exact BOT": " (ε = 0)"}.get(mth, ""),
-                    fontsize=fs.FS_LEGEND - 0.3, va="center", color=fs.INK)
-    yb = h - 0.24 - 3 * 0.14 - 0.05
+            ax.text(xx + 0.25, y, mth + {UOTV: " (main)"}.get(mth, ""), fontsize=f, va="center", color=fs.INK)
+    yb = h - 0.26 - 2 * 0.16 - 0.04
     ax.add_patch(Rectangle((0.30, yb - 0.05), 0.18, 0.1, fc=COL["moscot balanced"], ec=fs.INK, lw=0.4, hatch="xxxx"))
-    ax.text(0.55, yb, "1-2 replicates excluded (not converged, or marginals not met); bar = the rest",
-            fontsize=fs.FS_LEGEND - 0.3, va="center", color=fs.INK)
-    ax.plot(4.78, yb, marker="x", ms=3.0, mew=0.8, color=fs.INK, ls="none")
-    ax.text(4.95, yb, "all 3 replicates excluded (method colour)", fontsize=fs.FS_LEGEND - 0.3, va="center", color=fs.INK)
-    yb2 = yb - 0.15
-    ax.plot([0.30, 0.48], [yb2, yb2], color=fs.INK, lw=0.9, solid_capstyle="butt")
-    ax.text(0.55, yb2, "value 0 (zero-height bar)", fontsize=fs.FS_LEGEND - 0.3, va="center", color=fs.INK)
-    ax.errorbar(2.70, yb2, yerr=0.05, color=fs.INK, lw=0.45, capsize=0.8)
-    ax.text(2.80, yb2, "mean ± s.d. over the replicates (101-103) used", fontsize=fs.FS_LEGEND - 0.3, va="center",
-            color=fs.INK)
+    ax.text(0.55, yb, "≥ 1 replicate flagged (did not converge, or marginals not met); kept in the mean",
+            fontsize=f, va="center", color=fs.INK)
+    ax.plot([4.85, 5.03], [yb, yb], color=fs.INK, lw=0.9, solid_capstyle="butt")
+    ax.text(5.10, yb, "value 0", fontsize=f, va="center", color=fs.INK)
+    ax.errorbar(5.85, yb, yerr=0.05, color=fs.INK, lw=0.45, capsize=0.8)
+    ax.text(5.95, yb, "mean ± s.d., 3 replicates", fontsize=f, va="center", color=fs.INK)
 
 
 def bars_panel(sh, t, readout, letter, y0, title, ylab, levels):
@@ -163,11 +164,8 @@ def bars_panel(sh, t, readout, letter, y0, title, ylab, levels):
             x = i + (j - (nm - 1) / 2) * w
             r = d.loc[(lv, mth)]
             c = COL[mth]
-            if r.valid_replicates == 0:   # every replicate excluded: a cross in the method colour at the baseline
-                ax.plot(x, 0.045, marker="x", ms=2.6, mew=0.8, color=c,
-                        zorder=4, clip_on=False)
-                continue
-            part = r.excluded_replicates > 0
+            assert r.with_value == 3, (readout, lv, mth)   # every replicate has a value; none is dropped
+            part = r.flagged_replicates > 0
             hatch = "//////" if mth == BOTV else ("xxxx" if part else None)
             fc = "white" if mth == BOTV else c
             ec = c if mth == BOTV else (fs.INK if part else c)
@@ -333,17 +331,18 @@ def side_key(sh, x0, y0, w, h):
 def bar_sheet(t, name, levels, letters, with_a=False):
     global PH
     n = len(PANELS)
-    if with_a:                         # main sheet: panel a + the method key beside it
-        PH, top_h = 1.02, 2.30
-    else:                              # supplementary: the method key as a strip
-        PH, top_h = 1.12, 1.00
+    key_h, a_h = 0.72, 3.00
+    PH = 1.02 if with_a else 1.12
+    top_h = (a_h + 0.06 + key_h) if with_a else key_h
     H = top_h + 0.10 + n * PH + 0.10
     sh = fs.Sheet(7.2, H, name)
-    if with_a:
-        panel_a(sh, H - top_h - 0.05, top_h)
-        side_key(sh, 4.50, H - top_h - 0.05, 2.70, top_h - 0.02)
-    else:
-        method_key(sh, H - top_h - 0.05, top_h)
+    if with_a:                         # the redesigned schematic (panel_a_design.draw_R2), then the key as its own strip
+        import panel_a_design as pad
+        ya = H - a_h
+        ax = sh.ax(0, ya, 7.2, a_h); ax.set_xlim(0, 7.2); ax.set_ylim(0, a_h); ax.axis("off")
+        pad.draw_R2(ax, 7.2, a_h)
+        sh.panels["a"] = (0.0, ya, 7.2, H)
+    method_key(sh, H - top_h - 0.05, key_h)
     y = H - top_h - 0.15
     for letter, (_, ro, title, ylab) in zip(letters, PANELS):
         y -= PH

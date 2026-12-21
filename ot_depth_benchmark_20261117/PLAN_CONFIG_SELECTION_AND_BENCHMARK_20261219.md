@@ -214,3 +214,16 @@ Output: `SELECTION_per_config.tsv` (R, P, Q, their replicate SDs, the 12 + 24 + 
 - Check: for M4-E, the stored block sum equals that column (max difference 1.7e-15).
 - TP_m and M* come from the M4-R rows of `unified_groups`. They equal the stored CMR numerator and denominator.
 - 216 fits. Output in `out_v1/massf1_m4r/`, md5 checked.
+
+## 9. Figure 2 drawing rules revised (user 2026-12-21)
+
+- **Flagged replicates are not dropped.** This covers replicates that moscot reported as not converged and CINEMA-OT plans that did not meet their marginals; the user said not to remove them by assumption.
+  - Every bar is the mean +- s.d. over all three replicates.
+  - Cross-hatching marks a bar that contains at least one flagged replicate.
+  - The means without the flagged replicates stay in the source data (`mean_without_flagged`), and so does the collector's SUMMARY (`mean` = without flagged, `mean_all` = all).
+  - This supersedes, for the figure, the exclusion described in sections 6-8.
+- **Methods drawn.** ConfidenceOT-UOT and ConfidenceOT-BOT, plus the external benchmark (moscot balanced / temporal / unbalanced, CINEMA-OT tutorial / default, WOT).
+  - The internal BOT / UOT baselines (Exact BOT, Entropic BOT, Entropic UOT; C2 preprocessing) are not drawn. Their values remain in every table.
+- **Main sheet layout.** Panel a is the redesigned schematic (`panel_a_design.draw_R2`). The method key is its own strip, and panels b-h follow.
+  - The output is `figure2_splatter/out_phase2_v3_20261221/`. Earlier versions are archived in `out_phase2_massf1_20261221/` and `out_phase2_20261221/`.
+  - The main sheet is 7.2 x 11.1 in. It is taller than one page (9.72 in) and needs a layout decision.
