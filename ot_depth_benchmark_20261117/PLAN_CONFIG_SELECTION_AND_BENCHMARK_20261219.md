@@ -359,3 +359,38 @@ The A-D comparison on a shared cost, and the hypothesis that a flat c draws mass
 - Where an avoidable leak exists, it removes most of it. In this pilot that only happens in the closed-gate L5 units, a gate-failure regime.
 - With correct (oracle) rejection at N = 200 there is no avoidable leak to remove, so the floor changes nothing there.
 - The regime that matters is the N = 5000 gate-open fits, with an unforced leak of about 0.08 for BOT (section 11). It is not represented at N = 200, so the floor's effect there is untested.
+
+## 13. Local pilot: cost floor inside the iterative ConfidenceOT-BOT (2026-12-21; N = 200, BOT only, experimental wrapper)
+
+**Wrapper.** `pilot_floor_iter_20261221.py` reproduces the library outer loop line for line. Each transport solve uses Ctilde = delta eta C + (1 - delta eta) max(C, c). The gate coefficients keep the library formulas on C and the calibrated c. No descent is claimed.
+
+**Check.** With the original filtered cost, the wrapper reproduces the library M4-E and M4-R in all 9 units: gates identical, coupling difference 0.0.
+
+**Output.** TSV `results/.../pilot_bot_mass_20261221/PILOT_floor_iter.tsv`.
+
+**Units with the MNN gate open (L0, L6 S0.25).**
+- Cost floor gives the same gates and Mass-F1 as the original for both M4-E and M4-R.
+- In L6 S0.25 no cell is rejected by any method, so every method equals Standard BOT. In L0, all ConfidenceOT variants have Mass-F1 at or slightly above Standard BOT (0.845 / 0.775 / 0.779 vs 0.844 / 0.771 / 0.769), with Rejection F1 only 0.10-0.15.
+- Exception: cost-floor M4-R in L0 emerged starts a one-cell gate cycle (30 outer iterations, not converged). The original converges in 3 iterations. The metrics are unchanged.
+
+**Units with the MNN gate closed (L5): gate-failure regime.**
+
+| | Case 1 | lost | emerged |
+|---|---|---|---|
+| Standard BOT Mass-F1 | 0.631 | 0.606 | 0.658 |
+| Original M4-E: Mass-F1 / source rejected | 0.120 / 178 | 0.157 / 174 | 0.086 / 144 |
+| Cost-floor M4-E: Mass-F1 / source rejected / re-entered | 0.322 / 158 / 20 | 0.345 / 163 / 11 | 0.304 / 126 / 18 |
+| Original M4-R: Mass-F1 / re-entered / converged | 0.171 / 40 / no (cycle) | 0.187 / 32 / no | 0.186 / 41 / yes |
+| Cost-floor M4-R: Mass-F1 / re-entered / converged | 0.180 / 15 / no (cycle) | 0.167 / 5 / no | 0.146 / 11 / yes |
+
+- Cost-floor M4-E: Case 1 FRR 0.768 -> 0.738; Rejection F1 lost 0.381 -> 0.402, emerged 0.183 -> 0.186; slightly more target cells rejected.
+- Cost-floor M4-R: Case 1 FRR 0.730 -> 0.818; Rejection F1 lost 0.441 -> 0.389.
+
+**Answers (N = 200, pilot).**
+- **Coupling or rejection accuracy?** Cost-floor M4-E changes mainly the coupling. Fewer early source rejections (10-18 cells re-enter) raise M_RR, while rejection accuracy changes little. Cost-floor M4-R does not help: more cells are rejected and Mass-F1 does not rise.
+- **Fewer early M4-E rejections?** Yes, partly, in L5: 11-20 source cells are re-accepted. The units remain grossly over-rejected because the MNN gate is closed.
+- **M4-R oscillation.** Re-entries fall (from 32-41 to 5-15 source cells), but the L5 cycles remain. Cost floor also starts a new one-cell cycle at L0 emerged.
+- **Above Standard BOT on the same cost while keeping rejection?** Not shown.
+  - In gate-open units the methods are equal (L6, no rejection) or about +0.003-0.010 (L0, where Rejection F1 is only 0.10-0.15).
+  - In L5 every ConfidenceOT variant stays far below Standard BOT.
+- **Bottom line.** At N = 200 the cost floor helps only in the gate-failure regime. There is no N = 200 unit where the gate is open and rejection is accurate, so it cannot be shown to help where it matters.
