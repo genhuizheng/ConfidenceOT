@@ -121,3 +121,180 @@ Production units never pooled two conditions. Each side is one (treatment, time)
 units step in time within a treatment; three compare treatments at a fixed time (untreated -> morphine at 3 dpi,
 morphine -> morphine + IWR-1 at 3 and 7 dpi). The cell-type x time table given in chat on 2026-12-16 pooled the
 treatments within a time point; the table above replaces it.
+
+## 6. Full rerun under the selected configuration (2026-12-20 / 21)
+
+User 2026-12-20: rerun every application with the benchmark-selected preprocessing, all cells. This section is the
+record of that run.
+- Scope: fits, the input audit, numerical validation and summary tables only; no figures and no biological reading.
+- C1 is superseded. Sections 1-5 describe the C1 production and figure fits; their outputs stay in their old
+  directories (`app_search_20261117/*/ot_20261123`, `app_bio_20261201/four_methods`,
+  `cancer_pilots_20261201/four_methods`, zebrafish `full_20261216`).
+  - They are archived, not deleted, and are not mixed with the outputs below.
+
+**Configuration (frozen, from config selection Step 1, `config_selection_20261219`):**
+- Preprocessing and cost: `ranknm512-expected|none|scale|cos|pca50`.
+- W_full weighted embedding: side weights 1/(2n) in the HVG choice, the scaling and the PCA.
+- Symmetric min MNN gate, then the correction:
+  - open gate: local MNN shift;
+  - fewer than 5 anchors: global shift;
+  - closed gate: no correction.
+- Fit: ConfidenceOT-UOT with M4-E, ε 0.1, λ 1.
+- Calibration: within-side split null on min(2,000, N, M) cells per side, acceptance 0.99.
+- Implementation: the benchmark code itself, not a reimplementation. `rep_balance.weighted_coordinates` and
+  `gate_diag.gate_copy` / `local_shift` from `ot_depth_benchmark_20261117`, called by
+  `lineage_validation/app_full_20261220/02_ot.py`.
+- Seeds: PCA 20261112 + i, fit 20260831.
+
+**Code and jobs:** commits ed5a8c7, ce6e5f8, 1328628.
+- Provenance: job 1254484.
+- Input preparation: job 1254485 failed, then 1256056 succeeded.
+  - 1254485 failed on `01_prepare.py`: Watermelon's obs already has an author `sample_id` column (sample number 1-11),
+    and pandas refuses a duplicate insert.
+  - Fix (1328628): the author column is kept as `author_sample_id`. No cells changed.
+- OT jobs (gh, GH200):
+  - zebrafish 1254428 and LTL331 1254429;
+  - the other 14 datasets 1256057-1256070.
+
+```
+ authors' QC-passed cells (no cap, no subsample, no label prefilter)
+     |  06_prepare_tacc.py --cap 0 --rules 20261220 | 01_prepare.py | zebrafish / LTL331 manifests
+     v
+ one h5ad per unit side  --03_audit_inputs-->  OT input cells == sample cells: 154 / 154 units, 0 differ
+     |
+     |  coords: W_full + min gate (+ local shift if open)             [CPU, otdb_otbench]
+     |  fit:    calibration (2,000-cell null) -> M4-E UOT, CUDA float64
+     |          dense when N x M <= 1.25e9 (152 units), blockwise always (154 units)
+     v
+ cells.tsv.gz (gates, margins, masses), potentials.npz (coupling rebuildable), flows_<label>.tsv, fit.json
+```
+
+### 6.1 Datasets, inputs and filters
+
+Every input is integer raw counts; the check reads the first 500 cells of every input file, and every file passes.
+
+| Dataset | Source / version | Units (done / formed) | Input filters and basis |
+|---|---|---|---|
+| sciPlex2 | Srivatsan 2020, pertpy `srivatsan_2020_sciplex2` (24,262 cells) | 28 / 28 | Vehicle -> dose per drug, all cells |
+| Kang IFN-β | GSE96583 batch 2 | 9 / 9 (8 donors + pooled) | Authors' singlet call only. The 6 singlets with no cell-type label are kept (missing annotation is not an author QC exclusion): stim 12,364, ctrl 12,315 |
+| Schiebinger | pertpy `schiebinger_2019_16day` (68,339 x 27,998) | 14 / 14 | **Upstream subset of GSE122662**, kept per the user; never described as the full dataset |
+| C. elegans | GSE126954 | 11 / 11 | Every adjacent pair of the 12 time bins, all cells (458-17,437 per bin) |
+| Pancreas | GSE132188 | 3 / 3 | All cells per day |
+| SPLINTR | GSE186305 | 16 / 16 | Every Cell Ranger GEX cell. The pool mouse comes from the HTO top hashtag; barcodes are labels only. The HTO call agrees with the sheet sample in 99.1-100% of barcoded cells. **Not in any unit:** 100 POOL_1 cells and 41 POOL_2 cells (10 / 33 with no HTO counts, 90 / 8 whose top hashtag is not one of the pool's mice), counted in `prep/hto_assignment.tsv` |
+| LARRY in vivo | Weinreb 2020 | 3 / 3 | All cells. LK d2 -> d16 not formed: 0 LK cells at d16 |
+| LARRY in vitro | Weinreb 2020, `counts_recovered.h5ad` | 4 / 4 | All cells: LSK d2 20,456, d4 29,451, d6 23,039; LK d2 7,793, d4 19,047, d6 31,101 |
+| Zebrafish | Hu 2022 via moslin, manifest `full_20261216` | 8 / 8 | All cells (section 5): 3 untreated time steps, 3 morphine (Ctrl -> 3 dpi -> 7 dpi -> 30 dpi), 2 IWR-1 (Ctrl -> 3 dpi -> 7 dpi). The 3 cross-treatment units of stage A are not in this manifest |
+| LTL331 | GSE297328 | 7 / 7 | **Authors' QC, 51,726 cells** (user 2026-12-20, `manifest_raw.csv`). The earlier 50,492 was project QC (≥1,000 UMI, ≥500 genes, ≤20% mito) plus depth equalisation; neither is applied here |
+| França Kuramochi | GSE206125 | 11 / 11 | All cells per stage |
+| Kuramochi acute / adapted | GSE247688 | 8 / 8 | All cells per sample |
+| França A375 / PC9 | França 2024 | 8 / 8, 10 / 10 | All cells per stage |
+| Watermelon | GSE150949 | 6 / 6 | All cells. d14 takes every sample whose name starts with `14_rep<r>` (12,291 / 14,699), as in the pilot |
+| CLL | GSE111014 deposited matrix | 8 / 8 | **Every PBMC of the sample.** The B-cell call (`03_annotate_cll`) is a label only. Unit sides 965-7,172 cells |
+
+Per unit and per sample counts: `audit/INPUT_AUDIT_units.tsv` and `audit/INPUT_AUDIT_samples.tsv`.
+
+### 6.2 Provenance against the benchmark (job 1254484)
+
+The check refits 5 config-selection rows (cs_run, job 1251983) with `02_ot.py`, using the benchmark seeds (20260925)
+and single-threaded coordinates.
+
+| Row | Gate | Anchors | Coordinates (sha) | Gate decision | Gate statistics (obs / ref / dis / score, both directions) | Per-cell M4-E gates differing |
+|---|---|---|---|---|---|---|
+| L0_matched rep1 all_shared | open | 14,882 | identical | identical | 0 difference | 0 / 10,000 |
+| L5 rep1 population_emerged | open | 86 | identical | identical | 0 | 0 / 8,983 |
+| L6_cells0p25_source rep1 all_shared | open | 256 | identical | identical | 0 | 0 / 6,250 |
+| L5 rep1 populations_disjoint | closed | 4 | identical | identical | 0 | 0 / 3,753 |
+| L6_cells0p25_source rep2 population_emerged | closed | 277 | identical | identical | 0 | 0 / 5,995 |
+
+- The global-shift fallback (fewer than 5 anchors with the gate open) occurs in none of the 144 benchmark fits of this
+  configuration (107 open, 37 closed). It has no benchmark row and is not checked here.
+- It also occurs in none of the 154 application units.
+- CPU vs GPU: the coordinates and the gate are computed on CPU in both the benchmark and here; only the OT fit runs on
+  the GPU.
+
+### 6.3 Dense vs blockwise
+
+Both solvers run on every unit that fits dense: 152 application units plus the 5 provenance rows. Values are maxima
+over the 152 application units. No acceptance threshold is applied; the numbers are reported as they are.
+
+| Quantity | Max over units |
+|---|---|
+| Binary gates differing (source + target), final and raw | 0 |
+| Coupling, max absolute entry difference | 1.8e-18 |
+| Coupling, L1 difference / total mass | 2.1e-15 |
+| Objective, relative difference | 2.3e-15 |
+| Source marginal, max absolute difference | 1.3e-17 |
+| Target marginal, max absolute difference | 3.4e-16 |
+| Outer and inner iterations | identical in every unit |
+
+**Blockwise only (dense does not fit, N x M > 1.25e9):**
+- `Zebrafish_untreated_3dpi_to_7dpi`: 27,164 x 73,827 cells.
+- `LARRYvivo_LSK_d2_to_d16`: 18,823 x 82,514 cells.
+
+Both are converged (3 outer / 99-108 inner iterations, no cycle), with peak GPU memory 17.3 GiB. Both are the full
+problem, with no subsampling. Their validation basis is the agreement above: the blockwise solver gives the dense
+solution to float64 rounding in all 157 units where both ran, and the code path is the same.
+
+### 6.4 Unit status, convergence and anomalies
+
+- **Status:** 154 / 154 units done. Outer and inner loops converged in every unit, with no cycles.
+- **No NaN in any OT output.** The `retained`, score, margin and mass columns are complete. NaN in `cells.tsv.gz` occurs
+  only in copied author label columns, where the metadata are missing for some cells:
+  - C. elegans `lineage` / `cell_type`;
+  - SPLINTR `clones` for unbarcoded cells;
+  - Watermelon lineage barcode;
+  - LTL331 phase / latent time (413 cells);
+  - França PC9 `cum_day`;
+  - LARRY in vivo `recipient`;
+  - zebrafish `inhib`.
+- **Gate open:** the count of units per dataset.
+
+  | Dataset | Gate open |
+  |---|---|
+  | Zebrafish | 8 / 8 |
+  | Kang | 9 / 9 |
+  | LARRY in vitro | 4 / 4 |
+  | Pancreas | 3 / 3 |
+  | França Kuramochi | 10 / 11 |
+  | C. elegans | 9 / 11 |
+  | CLL | 7 / 8 |
+  | França PC9 | 7 / 10 |
+  | França A375 | 6 / 8 |
+  | sciPlex2 | 19 / 28 |
+  | Schiebinger | 9 / 14 |
+  | SPLINTR | 6 / 16 |
+  | LTL331 | 1 / 7 |
+  | LARRY in vivo | 0 / 3 |
+  | Kuramochi acute / adapted | 0 / 8 |
+  | Watermelon | 0 / 6 |
+
+- **Calibration flags:**
+  - `m4e_calibration_clean` and `feasible_cost_found` are true in all 154 units.
+  - `m4e_inference_valid` is false in 58 / 154. Every one of them has the same cause: the aggregate held-out M4-R
+    raw acceptance falls short of 0.99 (lowest 0.979, median 0.989).
+  - `calibration_valid` is false in all 154. It is a strict conjunction that any terminal warning of an M4-R
+    validation fit zeroes, and 153 / 154 units carry that warning.
+  - The benchmark fits of the same configuration show the same pattern: `m4e_inference_valid` false in 43 / 144, and
+    `calibration_valid` false in 143 / 144. The benchmark scored all of its fits regardless of these flags.
+  - The flags are reported per unit in `summary_all_units.tsv`; no unit is dropped on them.
+
+### 6.5 Paths
+
+- **TACC root:** `/scratch/10119/ghzheng/OT_project/app_full_20261220/`.
+  - `inputs/<dataset>/` holds the inputs, `manifest.csv` and `prep/`.
+  - `ot/<dataset>/<unit>/` holds `coords.npz`, `cells_meta.tsv.gz`, `cells.tsv.gz`, `potentials.npz`,
+    `partner_<label>.npz`, `flows_<label>.tsv` and `fit.json`.
+  - `ot/<dataset>/summary/units.tsv`.
+  - `provenance/<row>/PROVENANCE.json`.
+  - `audit/`, `logs/` and `SUBMITTED.txt`.
+- **Large files stay on TACC.**
+  - `potentials.npz`, 435 MB in total: log u, log v, the coordinates, scale and ε. The coupling is rebuilt from it block
+    by block, never materialised.
+  - `partner_*.npz`, 334 MB.
+  - `coords.npz`, 390 MB.
+- **Local copy** (157 MB, gitignored): `results/app_full_20261220/`. It holds:
+  - `cells.tsv.gz`, `flows_*.tsv`, `fit.json` and the summaries for every unit;
+  - the provenance JSON;
+  - the input manifests and `prep/` tables;
+  - the audit;
+  - `summary_all_units.tsv` and `summary_datasets.tsv`.
