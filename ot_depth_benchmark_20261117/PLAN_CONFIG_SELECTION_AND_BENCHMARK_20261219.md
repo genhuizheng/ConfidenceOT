@@ -205,3 +205,12 @@ Output: `SELECTION_per_config.tsv` (R, P, Q, their replicate SDs, the 12 + 24 + 
 - f-h (and supplementary e-g) now show Mass-F1, in `figure2_splatter/out_phase2_massf1_20261221/`.
 - The CMR version is archived in `figure2_splatter/out_phase2_20261221/`.
 - Rejection F1, cell level, style and the screening heatmaps are unchanged.
+
+**Choices confirmed by the user (2026-12-21).** Readouts are Case 1, Case 2 lost and Case 2 emerged. Exclusions are the same fits as for CMR. A_g / B_g are the independent-coupling marginals, with natives on the common scale. Mass-F1 is undefined when M_eff + M* = 0; this never occurred.
+
+**M4-R (diagnostic), added the same day.**
+- Run as `p2_mass_f1.py --m4r`.
+- Its group-mass matrix was not written to disk. M_eff therefore comes from the stored total of the scored retained x retained block: the `transported_mass_common_scale` column of the CMR row, written by `unified_metrics.py` line 144.
+- Check: for M4-E, the stored block sum equals that column (max difference 1.7e-15).
+- TP_m and M* come from the M4-R rows of `unified_groups`. They equal the stored CMR numerator and denominator.
+- 216 fits. Output in `out_v1/massf1_m4r/`, md5 checked.
