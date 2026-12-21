@@ -188,6 +188,38 @@ def side_table(res, side: str) -> dict:
             "gate_coefficient": conf.gate_coefficient, "budget_overridden": conf.budget_overridden}
 
 
+BLOCKWISE_ONLY_BASIS = ("dense does not fit in GPU memory (N x M > 1.25e9); the blockwise solver is the dense solver on row "
+                        "blocks (confidenceot/blockwise.py, same Sinkhorn updates, full OT problem, no subsampling). Equality "
+                        "with dense: float64 to 1e-15 on the MOSTA checks (24_check_blockwise_equivalence.py), criterion A on 4 "
+                        "zebrafish units in job 1240893, and every dense + blockwise unit of this run (coupling, marginals, "
+                        "objective, gates in fit.json 'dense_vs_blockwise').")
+
+
+def coupling_compare(cost, block, dense) -> dict:
+    """Every coupling entry of the blockwise fit (rebuilt block by block from its potentials) against the dense fit's
+    coupling, and both marginals and total masses. Reported as numbers; no tolerance is applied here."""
+    from confidenceot.blockwise import _full_precision_matmul, _rebuild
+    torch, _, blocks, pot = _rebuild(cost, block, None)[:4]
+    P = np.asarray(dense.coupling, dtype=np.float64)
+    n, m = P.shape
+    rs_b = np.zeros(n); cs_b = np.zeros(m); mx = 0.0; l1 = 0.0
+    with _full_precision_matmul(torch):
+        for start, stop in blocks.ranges:
+            _, cb = blocks.coupling_block(start, stop, pot.log_u, pot.log_v)
+            cb = cb.detach().cpu().double().numpy()
+            d = np.abs(cb - P[start:stop])
+            mx = max(mx, float(d.max())); l1 += float(d.sum())
+            rs_b[start:stop] = cb.sum(1); cs_b += cb.sum(0)
+    rs_d, cs_d = P.sum(1), P.sum(0)
+    tot_d, tot_b = float(rs_d.sum()), float(rs_b.sum())
+    return {"coupling_max_abs_difference": mx, "coupling_max_entry_dense": float(P.max()),
+            "coupling_l1_difference": l1, "coupling_l1_difference_over_total_mass": l1 / max(tot_d, 1e-300),
+            "total_mass_dense": tot_d, "total_mass_blockwise": tot_b,
+            "source_marginal_max_abs_difference": float(np.abs(rs_b - rs_d).max()),
+            "target_marginal_max_abs_difference": float(np.abs(cs_b - cs_d).max()),
+            "source_marginal_max_dense": float(rs_d.max()), "target_marginal_max_dense": float(cs_d.max())}
+
+
 def stage_fit(a) -> None:
     import torch
     from confidenceot.blockwise import CoordinateCost, transport_reductions
@@ -232,10 +264,13 @@ def stage_fit(a) -> None:
             rec["dense"] = flags(dense); rec["dense_peak_gpu_gib"] = round(torch.cuda.max_memory_allocated() / 2**30, 2)
             cmp = check24.compare(dense, block)
             rec["criterion_a"] = {"problems": check24.criterion_a(cmp), **cmp}
+            rec["dense_vs_blockwise"] = {**cmp, **coupling_compare(cost, block, dense),
+                                         "criterion_a_problems_reported_not_enforced": check24.criterion_a(cmp)}
             rec["gates_from"] = "dense"
             primary = dense
         else:
             rec["gates_from"] = "blockwise (dense does not fit)"
+            rec["blockwise_only_validation_basis"] = BLOCKWISE_ONLY_BASIS
         cells = pd.read_csv(d / "cells_meta.tsv.gz", sep="\t", dtype=str, keep_default_na=False)
         src = cells[cells.side == "source"].reset_index(drop=True); tgt = cells[cells.side == "target"].reset_index(drop=True)
         assert len(src) == n and len(tgt) == mm
@@ -298,7 +333,14 @@ def stage_summary(a) -> None:
         r = json.loads(f.read_text()); p = r.get("dense") or r["blockwise"]; c = r["coordinates"]
         rows.append({"unit": u, "status": "done", "source_cells": r["source_cells"], "target_cells": r["target_cells"],
                      "gate_open": c["open"], "anchors": c["anchors"], "gates_from": r["gates_from"],
-                     "criterion_a": ("PASS" if not r["criterion_a"]["problems"] else "; ".join(r["criterion_a"]["problems"])) if "criterion_a" in r else "dense not run",
+                     "criterion_a_problems": ("none" if not r["criterion_a"]["problems"] else "; ".join(r["criterion_a"]["problems"])) if "criterion_a" in r else "dense not run",
+                     **({f"dvb_{k}": r["dense_vs_blockwise"][k] for k in (
+                         "source_gate_differences", "target_gate_differences", "source_differing_max_abs_relative_margin",
+                         "target_differing_max_abs_relative_margin", "objective_relative_difference",
+                         "coupling_max_abs_difference", "coupling_max_entry_dense", "coupling_l1_difference_over_total_mass",
+                         "source_marginal_max_abs_difference", "target_marginal_max_abs_difference")}
+                        if "dense_vs_blockwise" in r else {}),
+                     "global_fallback": c.get("global_fallback"),
                      "rejection_cost": r["rejection_cost"], "calibration_valid": r["calibration"].get("calibration_valid"),
                      "m4e_inference_valid": r["calibration"].get("m4e_inference_valid"),
                      "outer_converged": p["outer_converged"], "inner_converged": p["inner_converged"], "cycle": p["cycle"],
@@ -326,6 +368,12 @@ def stage_provenance(a) -> None:
         prod = prod[prod.method == "M4-E"]
         j = cells.merge(prod, left_on=["side", "obs_name"], right_on=["side", "observation_id"], how="inner")
         differ = j.retained.astype(str).str.lower().eq("true") == j.rejected.astype(str).str.lower().eq("true")
+        for side in ("source", "target"):
+            ms = (j.side == side).to_numpy()
+            cmp[f"{side}_gate_differences"] = int(differ[ms].sum()); cmp[f"{side}_cells"] = int(ms.sum())
+        for k in ("obs", "ref", "dis", "score"):
+            for o_ in ("gate_forward", "gate_swapped"):
+                cmp[f"{o_}_{k}_abs_difference"] = abs(mine[o_][k] - bench[o_][k])
         cmp.update({"cells": len(cells), "matched": len(j), "gate_differences": int(differ.sum()),
                     "max_abs_relative_margin_of_differences": float(j.relative_rejection_margin[differ].abs().max()) if differ.any() else 0.0,
                     "coordinates_identical": mine["E_X_sha"] == bench["E_X_sha"] and mine["E_Y_sha"] == bench["E_Y_sha"],

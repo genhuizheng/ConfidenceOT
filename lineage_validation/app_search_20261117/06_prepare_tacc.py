@@ -68,8 +68,9 @@ def is_integer(X) -> bool:
 
 
 class Writer:
-    def __init__(self, out: Path, dataset: str, cap: int = CAP, zebrafish_units: str = "production"):
+    def __init__(self, out: Path, dataset: str, cap: int = CAP, zebrafish_units: str = "production", rules: str = "20261127"):
         self.cap = cap  # cells per side; 0 = every cell of the side (no cap, so no priority order either)
+        self.rules = rules  # 20261220: Kang keeps unannotated singlets; SPLINTR uses every GEX cell (splintr_all)
         self.zebrafish_units = zebrafish_units
         self.root = (out / dataset).resolve()  # manifest paths must be absolute for the worker
         (self.root / "inputs").mkdir(parents=True, exist_ok=True); (self.root / "prep").mkdir(exist_ok=True)
@@ -186,9 +187,13 @@ def kang(d: Path, W: Writer):
     parts = []
     for name, X, keys in (("ctrl", Xc, bc_c), ("stim", Xs, key_s)):
         L = lab.reindex(keys)
-        ok = (L.stim == name).to_numpy() & (L.multiplets == "singlet").to_numpy() & L.cell.notna().to_numpy()
+        # authors' QC = the cells of their table with demuxlet 'singlet'; a missing cell-type label (6 stim singlets) is
+        # not a QC exclusion, so rules 20261220 keep those cells as 'unannotated'
+        ok = (L.stim == name).to_numpy() & (L.multiplets == "singlet").to_numpy()
+        if W.rules == "20261127":
+            ok &= L.cell.notna().to_numpy()
         parts.append(ad.AnnData(X=sp.csr_matrix(X[ok], dtype=np.float32),
-                                obs=pd.DataFrame({"cell_type": L.cell[ok].astype(str).to_numpy(), "donor": L.ind[ok].astype(str).to_numpy(),
+                                obs=pd.DataFrame({"cell_type": L.cell[ok].fillna("unannotated").astype(str).to_numpy(), "donor": L.ind[ok].astype(str).to_numpy(),
                                                   "condition": name}, index=[f"{name}_{x}" for x in keys[ok]]), var=pd.DataFrame(index=sym)))
     A = ad.concat(parts); A.var_names = sym
     pd.crosstab([A.obs.condition, A.obs.donor], A.obs.cell_type).to_csv(W.root / "prep" / "condition_donor_celltype.tsv", sep="\t")
@@ -323,6 +328,100 @@ SPLINTR_HTO = {"POOL1": "GSM5643584_KF16_POOL_1_HTO", "POOL2": "GSM5643585_KF16_
 
 
 def splintr(d: Path, W: Writer):
+    if W.rules == "20261220":
+        return splintr_all(d, W)
+    return splintr_barcoded(d, W)
+
+
+def splintr_all(d: Path, W: Writer):
+    """Rules 20261220 (user): every GEX cell of each library (the deposited Cell Ranger cell calls; GEO has no other
+    cell QC for these libraries), barcoded or not. The singletCode barcode sheet is a label only (obs.clones, '' when
+    the cell has no barcode). Baseline libraries hold one sample each. Pool libraries: the mouse of every cell is its
+    hashtag with the most HTO counts among all hashtag features (the rule the 2026-11-27 preparation recorded as
+    hto_top, which agrees with the sheet sample for 99-100% of barcoded cells); a cell whose top hashtag is not one of
+    the pool's four mice, or with no HTO counts, or absent from the HTO matrix, belongs to no mouse and is counted in
+    prep/hto_assignment.tsv (no threshold of ours)."""
+    import anndata as ad
+    import scipy.io
+    sheet = pd.read_csv(d / "splintr_singletcode_figshare/extracted/allBarcodeSheets/SPLINTR/stepFourStarcodeShavedReads50.csv", dtype=str)
+    sheet = sheet[sheet["sample"].isin(list(SPLINTR_SAMPLES))]
+    sheet["library"] = sheet["sample"].map(lambda s: SPLINTR_SAMPLES[s][0])
+    lab = sheet.groupby(["library", "cellID"]).agg(clones=("barcode", lambda x: ";".join(sorted(set(x)))),
+                                                   sheet_sample=("sample", lambda x: ";".join(sorted(set(x)))))
+    parts, var0, hto = {}, None, {}
+    with tarfile.open(d / "splintr_gse186305/GSE186305_RAW.tar") as tf:
+        for pool, gsm in SPLINTR_HTO.items():
+            M = scipy.io.mmread(tar_bytes(tf, f"{gsm}_matrix.mtx.gz")).tocsc()
+            bc = pd.read_csv(tar_bytes(tf, f"{gsm}_barcodes.tsv.gz"), header=None)[0].astype(str).str.replace("-1$", "", regex=True)
+            ft = pd.read_csv(tar_bytes(tf, f"{gsm}_features.tsv.gz"), sep="\t", header=None)
+            names = ft[1].astype(str).to_numpy() if ft.shape[1] > 1 else ft[0].astype(str).to_numpy()
+            if M.shape[0] != len(names):
+                M = M.T.tocsc()
+            tot = np.asarray(M.sum(axis=0)).ravel()
+            top = names[np.asarray(M.argmax(axis=0)).ravel()]
+            hto[pool] = pd.DataFrame({"hto_top": top, "hto_total": tot}, index=bc.to_numpy())
+        for lib in sorted({v[0] for v in SPLINTR_SAMPLES.values()}):
+            ft = pd.read_csv(tar_bytes(tf, f"{lib}_features.tsv.gz"), sep="\t", header=None)
+            bc = pd.read_csv(tar_bytes(tf, f"{lib}_barcodes.tsv.gz"), header=None)[0].astype(str).str.replace("-1$", "", regex=True)
+            X = read_mtx(tar_text(tf, f"{lib}_matrix.mtx.gz"), transpose=True)
+            assert X.shape == (len(bc), len(ft)), (lib, X.shape, len(bc), len(ft))
+            if ft.shape[1] > 2:
+                gex = (ft[2].astype(str) == "Gene Expression").to_numpy()
+                X, ft = X[:, np.flatnonzero(gex)], ft[gex]
+            var0 = ft if var0 is None else var0
+            assert (ft[0].to_numpy() == var0[0].to_numpy()).all(), f"{lib}: gene order differs"
+            parts[lib] = (X.tocsr(), bc.to_numpy())
+            print(lib, "GEX cells", X.shape[0], flush=True)
+    sym = pd.Index(ad.utils.make_index_unique(pd.Index(var0[1].astype(str).to_numpy())))
+    libs = {}
+    for s, (lib, pool, hto_code, cond) in SPLINTR_SAMPLES.items():
+        libs.setdefault(lib, (pool, []))[1].append((s, hto_code, cond))
+    blocks, obs, rep = [], [], []
+    for lib, (pool, samples) in libs.items():
+        X, bc = parts[lib]
+        o = pd.DataFrame({"library": lib, "pool": pool, "barcode_cell": bc})
+        key = pd.MultiIndex.from_arrays([np.full(len(bc), lib), bc])
+        L = lab.reindex(key)
+        o["clones"] = L.clones.fillna("").to_numpy(); o["sheet_sample"] = L.sheet_sample.fillna("").to_numpy()
+        o["n_barcodes"] = [0 if c == "" else c.count(";") + 1 for c in o.clones]
+        if pool in hto:
+            h = hto[pool].reindex(bc)
+            o["hto_top"] = h.hto_top.fillna("").astype(str).to_numpy(); o["hto_total"] = h.hto_total.fillna(0).to_numpy()
+            mouse = np.full(len(bc), "", dtype=object); cond = np.full(len(bc), "", dtype=object); hc = np.full(len(bc), "", dtype=object)
+            for s, code, c in samples:
+                m = np.array([code in t for t in o.hto_top]) & (o.hto_total.to_numpy() > 0)
+                mouse[m] = f"{pool}_{code}"; cond[m] = c; hc[m] = code
+            o["mouse"], o["condition"], o["hashtag"] = mouse, cond, hc
+            for code_, g in o.assign(m=mouse).groupby("m"):
+                rep.append({"library": lib, "mouse": code_ or "unassigned", "gex_cells": len(g),
+                            "barcoded": int((g.n_barcodes > 0).sum()),
+                            "sheet_sample_agrees": float(np.mean([code_.split("_")[-1] in "".join(
+                                SPLINTR_SAMPLES[x][2] for x in ss.split(";") if x) for ss in g.sheet_sample[g.n_barcodes > 0]])) if code_ and (g.n_barcodes > 0).any() else np.nan})
+            un = o[mouse == ""]
+            rep.append({"library": lib, "mouse": "unassigned: no HTO counts or absent from HTO", "gex_cells": int((un.hto_total <= 0).sum())})
+            rep.append({"library": lib, "mouse": "unassigned: top hashtag not one of the pool's mice", "gex_cells": int((un.hto_total > 0).sum()),
+                        "top_hashtags": un[un.hto_total > 0].hto_top.value_counts().to_dict()})
+        else:
+            (s, code, c), = samples
+            o["hto_top"] = ""; o["hto_total"] = 0; o["mouse"] = pool; o["condition"] = c; o["hashtag"] = ""
+            rep.append({"library": lib, "mouse": pool, "gex_cells": len(o), "barcoded": int((o.n_barcodes > 0).sum())})
+        blocks.append(X); obs.append(o)
+    pd.DataFrame(rep).to_csv(W.root / "prep" / "hto_assignment.tsv", sep="\t", index=False)
+    print(pd.DataFrame(rep).to_string(), flush=True)
+    o = pd.concat(obs, ignore_index=True); o.index = [f"c{i}" for i in range(len(o))]
+    A = ad.AnnData(sp.vstack(blocks).tocsr().astype(np.float32), obs=o, var=pd.DataFrame(index=sym))
+    cols = ["library", "barcode_cell", "pool", "hashtag", "condition", "mouse", "clones", "n_barcodes", "sheet_sample",
+            "hto_top", "hto_total"]
+    targets = [s for s, v in SPLINTR_SAMPLES.items() if v[3] != "baseline"]
+    for base in ("TP0_1", "TP0_2"):
+        src = np.flatnonzero((o.mouse == base).to_numpy())
+        for s in targets:
+            _, pool, code, cond = SPLINTR_SAMPLES[s]
+            tgt = np.flatnonzero((o.mouse == f"{pool}_{code}").to_numpy())
+            W.unit(f"SPLINTR_{base}_to_{pool}_{code}_{cond}", base, A, src, tgt, cols, meta={"target_condition": cond})
+
+
+def splintr_barcoded(d: Path, W: Writer):
     """Fennell 2022 (GSE186305) with the singletCode SPLINTR barcode sheet. Barcoded cells only; every barcode of a
     cell kept (obs.clones, ';'-joined); pool-2 days not split (chemo_d5to7); HTO argmax per pool cell for the record."""
     import anndata as ad
@@ -524,10 +623,12 @@ def main() -> None:
     p.add_argument("--zebrafish-units", choices=sorted(ZF_UNITS), default="production",
                    help="production: the 9 units of 2026-11-27; treatment: time steps within each of the three "
                         "treatments, no cross-treatment unit (8 units, 2026-12-16)")
+    p.add_argument("--rules", choices=["20261127", "20261220"], default="20261127",
+                   help="20261220 (user): Kang keeps singlets without a cell-type label; SPLINTR every GEX cell")
     a = p.parse_args()
     if a.cap < 0:
         p.error("--cap must be 0 (every cell) or positive")
-    W = Writer(a.out, a.dataset, cap=a.cap, zebrafish_units=a.zebrafish_units)
+    W = Writer(a.out, a.dataset, cap=a.cap, zebrafish_units=a.zebrafish_units, rules=a.rules)
     globals()[a.dataset](a.data, W)
     W.close()
 

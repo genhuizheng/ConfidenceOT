@@ -11,8 +11,9 @@ Writes ROOT/inputs/<dataset>/inputs/<unit>__{source,target}.h5ad (integer counts
 larry_invitro  LARRY in vitro (Weinreb 2020), units of larry_20261112/02_prepare.py (day 2 -> day 4 / day 6 per starting
                population) without its 10,000 cap and without the informative-first order.
 cancer         the units of cancer_pilots_20261201/02_four_methods.jobs() (Watermelon PC9, França 2024 Kuramochi acute /
-               adapted and escalation, A375 and PC9 escalation, CLL ibrutinib) without its 4,000 subsample. CLL keeps the
-               scope of that script: CLL B cells only (obs cll_cell from 03_annotate_cll.py), every one of them.
+               adapted and escalation, A375 and PC9 escalation, CLL ibrutinib) without its 4,000 subsample. CLL (user
+               2026-12-20): every PBMC the authors deposited for the sample (GSE111014); our marker-based CLL B-cell call
+               (obs cll_cell, broad_type, light_chain from 03_annotate_cll.py) is kept as a label only, never a filter.
 No cell is dropped or reordered; the cell order is the order in the source h5ad.
 """
 from __future__ import annotations
@@ -84,6 +85,13 @@ def larry_invitro(a):
     pd.DataFrame(rows).to_csv(d / "prep" / "units.tsv", sep="\t", index=False)
 
 
+def select(fm, A, rule):
+    """02_four_methods.select, except CLL: every cell of the sample (no cll_cell filter; user 2026-12-20)."""
+    if rule[0] == "cll_sample":
+        return (A.obs["sample"].astype(str) == rule[1]).to_numpy()
+    return fm.select(A, rule)
+
+
 def cancer(a):
     import anndata as ad
     spec = importlib.util.spec_from_file_location("fm02", HERE.parent / "cancer_pilots_20261201" / "02_four_methods.py")
@@ -96,7 +104,7 @@ def cancer(a):
         if fname not in cache:
             cache.clear(); cache[fname] = ad.read_h5ad(a.h5ad_root / fname); check_counts(cache[fname], fname)
         A = cache[fname]
-        ms, mt = fm.select(A, rs), fm.select(A, rt)
+        ms, mt = select(fm, A, rs), select(fm, A, rt)
         d = a.out / ds; (d / "inputs").mkdir(parents=True, exist_ok=True); (d / "prep").mkdir(exist_ok=True)
         u = f"{ds}__{job}"
         if ms.sum() < 2 or mt.sum() < 2:
