@@ -285,3 +285,42 @@ Both variants stay far below standard BOT, because the closed MNN gate dominates
   - With a counterfactual re-entry rule, M4-R-style cycling is expected. Original M4-R already cycles in the closed-gate L5 units.
   - All-rejected is prevented by the existing budget floor (at least 5% accepted per side).
 - **What it could remove.** Retained-only can remove the RJ / JR leak by construction, but not the closed-gate failure. In this N = 200 pilot the open units show no leak, so the pilot cannot show a benefit.
+
+## 11. ConfidenceOT-BOT vs a standard BOT when the MNN gate is open (2026-12-21; existing N = 5000 results + one local screen)
+
+**Data.** Phase 2 N = 5000 fits with the MNN gate open. BOT marginals are exact, so the blocks follow from stored quantities: M_RJ = R_S - M_eff, M_JR = R_T - M_eff, M_JJ = 1 - R_S - R_T + M_eff. Per-fit table: `results/.../pilot_bot_mass_20261221/N5000_cotbot_blocks_per_fit.tsv` (108 ConfidenceOT-BOT fits).
+
+**Representative units.** The filter was: gate open, ConfidenceOT-BOT Rejection F1 > 0.85, Mass-F1 below Exact BOT / Entropic BOT / moscot balanced, and RJ + JR > 0.03.
+- In L5 and L6 S0.25 only one unit passes: rep101, L6 S0.25, lost. There ConfidenceOT-BOT scores 0.809, Exact BOT 0.808 and moscot balanced 0.813.
+- Across all levels, three units pass.
+
+Means over the gate-open fits:
+
+| | Case 1 | Case 2 emerged | Case 2 lost |
+|---|---|---|---|
+| ConfidenceOT-BOT Mass-F1 | 0.863 | 0.867 | **0.884** |
+| Exact BOT (C2, eps 0) | 0.909 | 0.874 | 0.844 |
+| moscot balanced | 0.909 | 0.874 | 0.845 |
+| fits where ConfidenceOT-BOT < Exact BOT | 86% | 49% | 14% |
+| FN false rejection | 0.063 | 0.067 | 0.018 |
+| FN retained mass sent to rejected cells | 0.064 | 0.064 | 0.083 |
+| FN cross-group | 0.030 | 0.022 | 0.021 |
+| RJ / JR forced by R_S != R_T (\|R_S - R_T\|) | 0.069 | 0.182 | 0.088 |
+| RJ / JR not forced (min(M_RJ, M_JR)) | 0.077 | 0.059 | 0.104 |
+
+**Without rejection (L0, Case 1).**
+- ConfidenceOT-BOT rejects almost nothing: false rejection plus mass sent to rejected cells is about 0.002.
+- It still loses 0.019-0.037 to cross-group transport and 0.040-0.051 to off-diagonal FP, so precision is 0.95-0.96. Its Mass-F1 is 0.954-0.968, against 0.986-0.993 for Exact BOT and 0.977-0.982 for Entropic BOT on C2 (also eps 0.1).
+- The same eps = 0.1 blurs more across groups on ConfidenceOT's cosine / median-scaled cost than on the C2 cost. This is a cost-geometry x eps effect (preprocessing / cost scale), not a rejection effect.
+
+**Upper bound, not a measurement.** If every unit of capacity lost to rejected cells instead landed correctly inside the RR block, the aggregate Mass-F1 would rise:
+- Case 1 from 0.874 to at most 0.918;
+- emerged from 0.872 to at most 0.920;
+- lost from 0.891 to at most 0.954.
+
+**Local N = 200 screen** (`pilot_bot_rep_20261221.py`, `PILOT_bot_rep.tsv`). There is no representative unit:
+- L1 and L2 lost: gate open, 0 cells rejected (44 / 41 should be).
+- L3 and L4 lost: gate closed, 159 cells rejected against 41 that should be, Rejection F1 0.41.
+- L0, L5 and L6 S0.25 were run before (section 10).
+
+The A-D comparison on a shared cost, and the hypothesis that a flat c draws mass that would otherwise be mis-matched towards rejected cells, therefore remain untested. No further N = 200 pilot was run.
