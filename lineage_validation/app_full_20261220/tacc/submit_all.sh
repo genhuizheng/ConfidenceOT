@@ -7,13 +7,15 @@ R=$O/app_full_20261220
 cd "${CONFIDENCEOT_REPO:-$O/code/ConfidenceOT}" || exit 1
 mkdir -p "$R/logs"
 t=lineage_validation/app_full_20261220/tacc
-prov=$(sbatch --parsable $t/provenance.slurm) || exit 1
-prep=$(sbatch --parsable $t/prepare.slurm) || exit 1
+# TACC sbatch prints a banner even with --parsable: keep the numeric line only
+sb() { sbatch --parsable "$@" 2> /dev/null | grep -E "^[0-9]+$"; }
+prov=$(sb $t/provenance.slurm) || exit 1
+prep=$(sb $t/prepare.slurm) || exit 1
 echo "provenance $prov  prepare $prep" | tee -a "$R/SUBMITTED.txt"
 for ds in zebrafish ltl331; do
-    j=$(sbatch --parsable -J "ot_$ds" --dependency=afterok:$prov $t/ot.slurm $ds); echo "$ds $j" | tee -a "$R/SUBMITTED.txt"
+    j=$(sb -J "ot_$ds" --dependency=afterok:$prov $t/ot.slurm $ds); echo "$ds $j" | tee -a "$R/SUBMITTED.txt"
 done
 for ds in sciplex2 kang schiebinger celegans pancreas splintr larry_invivo larry_invitro watermelon kuramochi_acute_adapted \
           franca_kuramochi franca_a375 franca_pc9 cll; do
-    j=$(sbatch --parsable -J "ot_$ds" --dependency=afterok:$prov:$prep $t/ot.slurm $ds); echo "$ds $j" | tee -a "$R/SUBMITTED.txt"
+    j=$(sb -J "ot_$ds" --dependency=afterok:$prov:$prep $t/ot.slurm $ds); echo "$ds $j" | tee -a "$R/SUBMITTED.txt"
 done
