@@ -324,3 +324,38 @@ Means over the gate-open fits:
 - L0, L5 and L6 S0.25 were run before (section 10).
 
 The A-D comparison on a shared cost, and the hypothesis that a flat c draws mass that would otherwise be mis-matched towards rejected cells, therefore remain untested. No further N = 200 pilot was run.
+
+## 12. Local pilot: cost floor on rejected pairs (2026-12-21; N = 200, fixed gates, mechanism only)
+
+**Question (user).** Does forbidding rejection from lowering the transport cost reduce avoidable RJ / JR transport and improve Mass-F1?
+
+**Cost variants.**
+
+    Original     Ctilde = C_ij (retained x retained), c (pairs touching a rejected cell)
+    Cost floor   Ctilde = delta_i eta_j C_ij + (1 - delta_i eta_j) max(C_ij, c)
+
+**Setup.**
+- The 9 local units, with BOT and UOT backbones. Each uses its own production fit's C, calibrated c, eps, lambda and marginals.
+- The gates are fixed and never updated. Two gate sets: the fit's final M4-E gates, and an oracle gate (ground truth), which is diagnostic only and outside ConfidenceOT and the benchmark.
+- One fixed solve per variant with confidenceot's solvers.
+- Script `pilot_cost_floor_20261221.py`; TSV `results/.../pilot_bot_mass_20261221/PILOT_cost_floor.tsv`.
+
+**Checks.**
+- All 72 solves converged.
+- 'Original' with the fit gates reproduces the stored M4-E coupling: max |diff| 5.8e-7 (BOT) and 1.9e-7 (UOT).
+- The rebuilt cost median is within 2e-6 relative of the stored median.
+
+**Results.**
+
+| gate / units | result |
+|---|---|
+| Oracle, BOT | Avoidable RR loss min(R_S, R_T) - M_RR = 0.000 under **both** costs. RJ + JR (0.08-0.21) equals \|R_S - R_T\|, i.e. forced. Mass-F1 changes by +0.000 to +0.009. |
+| Oracle, UOT | RJ + JR falls slightly (L5 lost 0.150 -> 0.125). Mass-F1 rises by +0.000 to +0.014. Total transported falls by at most 0.015. |
+| Fit gates, MNN gate open (L0, L6 S0.25) | Almost no rejection, and no change with either backbone (within about 0.001). |
+| Fit gates, MNN gate closed (L5; 113-178 rejected per side) | BOT: avoidable RR loss 0.061-0.072 -> 0.023-0.028, RJ + JR 0.29-0.40 -> 0.22-0.31, Mass-F1 0.09-0.16 -> 0.17-0.27. UOT: Mass-F1 0.08-0.12 -> 0.14-0.20, total transported 0.689 -> 0.639. Every value stays far below a standard BOT on the same cost (0.61-0.66). |
+
+**Answer.**
+- The cost floor never lowered Mass-F1.
+- Where an avoidable leak exists, it removes most of it. In this pilot that only happens in the closed-gate L5 units, a gate-failure regime.
+- With correct (oracle) rejection at N = 200 there is no avoidable leak to remove, so the floor changes nothing there.
+- The regime that matters is the N = 5000 gate-open fits, with an unforced leak of about 0.08 for BOT (section 11). It is not represented at N = 200, so the floor's effect there is untested.
