@@ -564,3 +564,30 @@ Exact BOT (eps 0) on C2 was not part of this pilot.
 Refit scope: **449 rows** (Case 1: 107, Case 2 lost: 112, Case 2 emerged: 104, Case 3: 126). The original plans were never stored (p2_native.py line 10). The refit reuses the Phase 2 data, seeds, preprocessing and hyperparameters (`p2_native_eff.py` = p2_native.py's `cell_mass_row.external`; Entropic UOT = p2_run.run_classical's C2 + `solve_all(("uot",))`) and checks each refit against the stored row (per-cell r, r < 0.5 label flips, whole-plan group mass). Stored Phase 2 compute for these rows: about 28,000 s; one gg node, `p2_eff.slurm`, writes `$P2/out_eff_v1` only. Bounds are never used in place of the exact values.
 
 **Figure 2 (new version, after the refit).** a design; b Case 1 FRR; c Case 2 lost Rejection F1; d Case 2 emerged Rejection F1; e Case 3 source Rejection F1; f Case 3 target Rejection F1; g-i Matching accuracy for Case 1, Case 2 lost, Case 2 emerged. Main: L0-L5 + L6 S75/S50/S25; supplementary: all 12 settings. The current Figure 2 versions stay archived.
+
+### 18a. Pipeline and refit scope (diagram, 2026-12-21)
+
+```
+ Phase 2 out_v1  144 units x 9 kinds = 1,296 rows (13 method rows per unit with M4-R + classical x3)
+     |
+     +-- ConfidenceOT (cot_uot, cot_bot), M4-E + M4-R            4 x 144 = 576 fits
+     |       pi_eff = stored retained x retained block           -> exact now
+     |
+     +-- other methods, 9 x 144 = 1,296 fits
+             |  per-cell r (common scale), any r < 0.5 ?
+             |
+             +-- no  : 847 fits -> pi_eff = pi, stored whole-plan group mass   -> exact now
+             +-- yes : 449 fits -> plan never stored                         -> refit needed
+                         Case 1 107 | Case 2 lost 112 | Case 2 emerged 104 | Case 3 126
+                         minimum scope (primary + supplementary mass metrics, Cases 1-2): 323
+                         Case 3 (126) only adds effective mass / unmasked mass for Case 3
+                              |
+                              v
+             refit = same data, seeds, preprocessing, hyperparameters (p2_native_eff.py; C2 + uot)
+             check vs stored row: per-cell r, r < 0.5 label flips, whole-plan group mass
+                              |
+                              v
+             EFF_per_fit.tsv / EFF_summary_by_level.tsv (defined / pending / flagged replicate counts)
+```
+
+**Reference for Matching accuracy (not a metric, the independent coupling a b^T):** sum_S A_g B_g = 0.20 in Case 1 and Case 2 lost at every level; 0.20 (L0-L4) and 0.23 (L5, L6) in Case 2 emerged. A plan that ignores the data scores this value.

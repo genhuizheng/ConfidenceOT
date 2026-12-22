@@ -10,7 +10,7 @@ Effective coupling, every method k:   pi_eff = diag(delta) pi diag(eta)
                                          pi_eff = pi and the stored whole-plan group mass is exact; otherwise the plan
                                          (never stored) is refitted with the Phase 2 inputs (stage run).
 
-    python p2_eff.py scope --old OUT_v1 --out OUT_EFF            refit worklist (rows with >= 1 cell r < 0.5)
+    python p2_eff.py scope --old OUT_v1 --out OUT_EFF [--cases ...] refit worklist (rows with >= 1 cell r < 0.5)
     python p2_eff.py run   --out OUT_EFF [--procs 24]             refits (TACC; resumable)
     python p2_eff.py eval  --old OUT_v1 [--refit OUT_EFF] --dest DIR [--cot-full]
 
@@ -66,8 +66,11 @@ def read_group(f: Path) -> pd.DataFrame:
 
 
 # ------------------------------------------------------------------------------------------------------------- scope
-def scope(old: Path, out: Path) -> None:
+def scope(old: Path, out: Path, cases=None) -> None:
+    """cases: restrict the refit to these biological cases (minimum scope = Case 1 + Case 2)."""
     w = pd.read_csv(old / "WORKLIST.tsv", sep="\t")
+    if cases:
+        w = w[w.biological_case.isin(cases)]
     rows = []
     for _, r in w.iterrows():
         d = Path(r["out"]) if Path(r["out"]).exists() else unit_dir(old, r.level, r.replicate, r.biological_case) / r.kind
@@ -318,9 +321,10 @@ def main() -> None:
     p.add_argument("--procs", type=int, default=24)
     p.add_argument("--shard", type=int, default=0); p.add_argument("--nshards", type=int, default=1)
     p.add_argument("--cot-full", action="store_true")
+    p.add_argument("--cases", nargs="*", help="scope: biological cases to refit (default all four)")
     a = p.parse_args()
     if a.stage == "scope":
-        scope(a.old, a.out)
+        scope(a.old, a.out, a.cases)
     elif a.stage == "run":
         run(a.out, a.procs, a.shard, a.nshards)
     else:
