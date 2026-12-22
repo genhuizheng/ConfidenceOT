@@ -449,3 +449,50 @@ Script `pilot_post_est_v2_20261221.py`; TSV `results/.../pilot_bot_mass_20261221
 - With correct rejection, the BOT post-estimate changes nothing.
 - It helps BOT only where the retained block leaks on both sides, which here happens only in the closed-gate regime.
 - For UOT its gain is the reversal of marginal relaxation, which changes what the UOT readout means.
+
+## 16. Local pilot: Post-OT refinement after ConfidenceOT rejection (2026-12-21; N = 200)
+
+**Setup.**
+- Script `pilot_post_ot_20261221.py`; TSV `results/.../pilot_bot_mass_20261221/post_ot/PILOT_post_ot.tsv`, plus row- and column-normalised matching probabilities (`prob_*.npz`).
+- Stage-1 gates (actual and oracle) are kept, rejected cells are removed, and one OT is solved on the retained x retained base cost:
+  - Post-BOT: marginals scaled to M_R = min(R_S, R_T).
+  - Post-UOT: truncated nominal marginals with the fit's eps and lambda.
+- Standard BOT and UOT use the same base cost.
+- Rejection F1 and FRR of every Post-OT method equal stage 1 (asserted).
+- Post-OT costs at most a few ms per unit at N = 200.
+
+**Actual gates, MNN gate open (L0, L6 S0.25).** Every ConfidenceOT readout is within 0.004 of the original. Almost nothing is rejected, so Post-OT has nothing to change.
+
+**Actual gates, MNN gate closed (L5).**
+
+| | Case 1 | lost | emerged |
+|---|---|---|---|
+| Original CoT-BOT -> + Post-BOT | 0.120 -> 0.219 | 0.157 -> 0.283 | 0.086 -> 0.223 |
+| Original CoT-UOT -> + Post-UOT | 0.095 -> 0.285 | 0.117 -> 0.332 | 0.083 -> 0.259 |
+
+- Off-group mass rises from about 0.002 to 0.02.
+- Every ConfidenceOT readout stays far below Standard BOT (0.61-0.66), because of the gate failure.
+
+**Oracle gates.**
+
+| | L0 lost | L0 emerged | L5 lost | L5 emerged | L6 S0.25 lost | L6 S0.25 emerged |
+|---|---|---|---|---|---|---|
+| Standard BOT | 0.771 | 0.769 | 0.606 | 0.658 | 0.634 | 0.656 |
+| Original CoT-BOT (RR) | **0.852** | **0.860** | **0.684** | **0.688** | **0.723** | **0.686** |
+| CoT-BOT + Post-BOT | 0.827 | 0.837 | 0.667 | 0.678 | 0.690 | 0.679 |
+| Original CoT-UOT (RR) | 0.733 | 0.743 | 0.556 | 0.568 | 0.638 | 0.585 |
+| CoT-UOT + Post-UOT | 0.749 | 0.764 | 0.585 | 0.576 | 0.648 | 0.590 |
+
+- With correct rejection, the **original** ConfidenceOT-BOT RR readout beats Standard BOT, and Post-BOT is **lower than the original**.
+  - Post-BOT has lower precision and more off-group mass (for example L0 lost 0.122 -> 0.143), because scaling the larger side down spreads its mass more evenly.
+- Post-UOT raises UOT Mass-F1 only by re-adding transported mass (M_eff 0.51-0.62 -> 0.57-0.65), at lower precision.
+- Case 1: all methods are equal under oracle gates (nothing is rejected).
+
+**Answers (N = 200 pilot).**
+1. Post-BOT does not improve the matching. With correct gates it is worse than the original RR readout; only in the closed-gate regime does it add back mass.
+2. Post-UOT reduces UOT's effective mass loss only by transporting more mass, with lower precision.
+3. UOT + Post-BOT keeps UOT's gates (its Rejection F1) and gets BOT-level mass use. Under oracle gates it is identical to BOT + Post-BOT (0.827-0.837 L0), which is still below the original ConfidenceOT-BOT readout.
+4. Post-OT adds off-group mass: +0.02 in L5 actual, +0.005-0.03 under oracle gates.
+5. Under oracle gates, Post-BOT beats Standard BOT in Case 2, but the original ConfidenceOT-BOT beats it by more.
+
+**Recommendation.** Do not keep Post-OT refinement on this evidence.
