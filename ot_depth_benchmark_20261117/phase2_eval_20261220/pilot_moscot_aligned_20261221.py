@@ -60,6 +60,8 @@ ORIGINAL = {"epsilon": 0.1, "lambda": 1.0}
 ORIGINAL_TOL = "1e-4"   # run_local_benchmark.FIT_ARGS, unchanged
 ALIGNED_TOL = "1e-3"    # user 2026-12-21: moscot's own threshold (moscot solve(threshold=1e-3)) for the aligned arms
 OVERRIDE: dict = {}
+DEVICE = {"value": "cpu"}     # --device: cpu (Phase 2's path) or cuda (user 2026-12-21: GPU; ConfidenceOT default
+                              # cuda_dtype float32, 02_run_pair has no dtype option and is not changed)
 
 
 def patch_fit_args():
@@ -70,6 +72,7 @@ def patch_fit_args():
         args = orig(*a, **k)
         for flag, val in OVERRIDE.items():
             args = wk.set_arg(args, flag, val)
+        args = wk.set_arg(args, "--device", DEVICE["value"])
         return args
     wk.fit_args = fit_args
 
@@ -107,7 +110,7 @@ def readout(fd: Path, row) -> dict:
            "lambda_b": float(fa[fa.index("--lambda-b") + 1]),
            "backbone": fa[fa.index("--backbone") + 1] if "--backbone" in fa else "uot",
            "rejection_cost": float(run["rejection_cost"]), "outer_converged": bool(pmx.outer_converged),
-           "tolerance": float(fa[fa.index("--tolerance") + 1]),
+           "tolerance": float(fa[fa.index("--tolerance") + 1]), "device": fa[fa.index("--device") + 1],
            "m4e_inference_valid": run.get("m4e_inference_valid"), "calibration_valid": run.get("calibration_valid"),
            "feasible_cost_found": run.get("feasible_cost_found"), "effective_coupling_empty": empty,
            "n_source": n, "n_target": m, "source_rejected": int((~ret_s).sum()), "target_rejected": int((~ret_t).sum()),
@@ -190,7 +193,9 @@ def main():
     ap.add_argument("--out", default=str(ROOT / "results/ot_depth_benchmark_20261117/phase2_eval_20261220/"
                                          "pilot_moscot_aligned_20261221"))
     ap.add_argument("--fit-workers", type=int, default=4)
+    ap.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
     a = ap.parse_args()
+    DEVICE["value"] = a.device
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     os.chdir(ROOT)
     patch_fit_args()
