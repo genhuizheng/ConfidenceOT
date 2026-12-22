@@ -496,3 +496,32 @@ Script `pilot_post_est_v2_20261221.py`; TSV `results/.../pilot_bot_mass_20261221
 5. Under oracle gates, Post-BOT beats Standard BOT in Case 2, but the original ConfidenceOT-BOT beats it by more.
 
 **Recommendation.** Do not keep Post-OT refinement on this evidence.
+
+## 17. Local pilot: Post-OT on the C2 standard cost (2026-12-21; N = 200; user: second stage on the baseline = C2)
+
+**Setup.**
+- Script `pilot_post_ot_c2_20261221.py`; TSV `results/.../pilot_bot_mass_20261221/post_ot_c2/PILOT_post_ot_c2.tsv`, plus `prob_*.npz`.
+- Stage 1 is unchanged: the selected-configuration ConfidenceOT fits and their gates.
+- Stage 2 and the Standard OT comparators use the Phase 2 C2 path (`otdb_common.coordinates(..., "C2")` + `cost_matrix`), with eps 0.1 and lambda 1 as for the Phase 2 Entropic BOT / UOT.
+
+**Checks.** The C2 cell order matches the fits. Every Post-OT Rejection F1 and FRR equals stage 1 (asserted). Post-OT costs at most 0.04 s, and capacity excess is at most 0.011.
+
+**Mass-F1.**
+
+| | L0 Case 1 / lost / emerged | L5 Case 1 / lost / emerged | L6 S0.25 Case 1 / lost / emerged |
+|---|---|---|---|
+| Standard BOT, selected-config cost (section 16) | 0.844 / 0.771 / 0.769 | 0.631 / 0.606 / 0.658 | 0.625 / 0.634 / 0.656 |
+| Standard BOT, C2 | 0.820 / 0.748 / 0.739 | 0.544 / 0.511 / 0.579 | 0.514 / 0.502 / 0.541 |
+| Oracle gates: original ConfidenceOT-BOT (RR) | 0.844 / 0.852 / 0.860 | 0.631 / 0.684 / 0.688 | 0.625 / 0.723 / 0.686 |
+| Oracle gates: CoT-BOT + Post-BOT on the selected cost (section 16) | 0.844 / 0.827 / 0.837 | 0.631 / 0.667 / 0.678 | 0.625 / 0.690 / 0.679 |
+| Oracle gates: CoT-BOT + Post-BOT on C2 | 0.820 / 0.822 / 0.822 | 0.544 / 0.578 / 0.599 | 0.514 / 0.570 / 0.558 |
+| Actual gates: CoT-BOT + Post-BOT on C2 | 0.818 / 0.750 / 0.745 | 0.197 / 0.248 / 0.203 | 0.514 / 0.502 / 0.541 |
+
+**Findings.**
+- At N = 200 with eps 0.1, the C2 cost carries more off-group mass than the selected-config cost (for example oracle L6 S0.25 lost 0.390 vs 0.280).
+- Post-OT on C2 is therefore lower than both the original ConfidenceOT-BOT readout and Post-OT on the selected cost, in every case and level.
+- Post-UOT on C2 behaves the same way: oracle L0 lost 0.692 against 0.733 for the original UOT readout.
+
+Exact BOT (eps 0) on C2 was not part of this pilot.
+
+**Recommendation.** Do not use C2 for the Post-OT stage.
