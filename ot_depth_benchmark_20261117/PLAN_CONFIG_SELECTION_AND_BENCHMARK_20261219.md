@@ -417,3 +417,35 @@ The A-D comparison on a shared cost, and the hypothesis that a flat c draws mass
 **Meaning and limits.**
 - The smaller-side post-estimate is a one-sided conditional re-estimate. It is exact on that side, its total does not exceed min(R_S, R_T), and the other side's capacity is checked, not enforced.
 - Its gain exists only where the retained block leaks on both sides. At N = 200 that happens only in the gate-failure regime. Its value in the N = 5000 gate-open regime (unforced leak about 0.08) is untested.
+
+## 15. Local pilot: post-estimation from the RR block, ConfidenceOT-BOT and -UOT (2026-12-21; N = 200)
+
+**Inputs.**
+- The stored production M4-E couplings and final gates of both backbones (actual gates).
+- Oracle gates, which are diagnostic only: their 'original' coupling comes from one fixed-gate solve of the M4-E transport step, as in sections 12 and 14.
+
+**No OT is solved for the post-estimate.**
+- O is the RR block.
+- P_row and P_col are the row- and column-normalised O. Rows or columns without mass stay 0. They are saved as `prob_*.npz` (36 files).
+- The post-estimate puts the smaller retained side's nominal mass on its conditional: a_i P_row or b_j P_col.
+- UOT also gets a labelled diagnostic ('rowmass') that rescales to the mass each cell actually transported, so that it recovers only the rejected-related part.
+
+Script `pilot_post_est_v2_20261221.py`; TSV `results/.../pilot_bot_mass_20261221/post_est_v2/PILOT_post_est_v2.tsv`. Rejection F1 and Case 1 FRR are unchanged by construction. Post-estimated Mass-F1 values sit in their own rows, with the original denominator and mass scale.
+
+**BOT.**
+- Oracle gates: the post-estimate is **identical** to the original in all 9 units, because the smaller side sends nothing to rejected cells.
+- Actual gates, MNN gate open (L0, L6 S0.25): change of at most 0.002.
+- Actual gates, MNN gate closed (L5): Mass-F1 rises, Case 1 0.120 -> 0.262, lost 0.157 -> 0.320, emerged 0.086 -> 0.219.
+  - The recovered mass, 0.061-0.072, all comes from transport to rejected cells; relaxation contributes 0.
+  - Precision is unchanged and capacity excess is 0.000-0.001.
+
+**UOT.**
+- Mass-F1 rises in every unit, by +0.10 to +0.14 with gates open or oracle (for example L0 Case 1 actual 0.732 -> 0.856, L5 lost oracle 0.556 -> 0.690). Recall goes up, precision falls slightly, and the other side exceeds its capacity by 0.003-0.035.
+- **The recovered mass is almost entirely marginal relaxation** (0.21-0.36). The rejected-related part is at most 0.007 outside L5 (0.049-0.051 in L5 actual).
+- The 'rowmass' diagnostic recovers only the rejected-related mass. It leaves Mass-F1 unchanged (within 0.001) except in L5 actual (0.095 -> 0.210, 0.117 -> 0.241, 0.083 -> 0.193).
+- So for UOT, the post-estimate mainly re-imposes the nominal marginal that KL-UOT chose to relax. It is not a rescue of rejection leakage.
+
+**Reading (N = 200 pilot).**
+- With correct rejection, the BOT post-estimate changes nothing.
+- It helps BOT only where the retained block leaks on both sides, which here happens only in the closed-gate regime.
+- For UOT its gain is the reversal of marginal relaxation, which changes what the UOT readout means.
