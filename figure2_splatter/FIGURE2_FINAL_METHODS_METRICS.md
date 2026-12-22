@@ -224,3 +224,11 @@ Consequences:
   - ConfidenceOT S1 fits, kept as a reference.
 - Every baseline F1 is now measured. With r < 0.5, the balanced natives (moscot balanced / temporal, CINEMA-OT ×2)
   reject nothing, so their F1 is 0 where positives exist. WOT and Partial OT reject some cells.
+
+## 8. Unified effective coupling (user 2026-12-21; replaces the mass readouts of section 3 for Figure 2)
+
+Every method is scored on pi_eff = diag(delta) pi diag(eta), the same cells its Rejection F1 calls retained: ConfidenceOT's native binary gates (stored retained x retained block); every other method r >= 0.5 on the common scale. No renormalisation, no Post-OT.
+
+Primary: Case 1 false rejection rate (pooled over both sides); Rejection F1 for Case 2 (lost: source; emerged: target) and Case 3 (both sides), unchanged; Matching accuracy = sum pi_eff 1(g_i = g_j) / sum pi_eff for Case 1 and Case 2, without capacity clipping, N/A when the effective mass is 0, with the number of defined replicates reported. Supplementary: Mass-F1 / precision / recall on pi_eff, effective transported mass, retained cell fraction, rejection precision / recall, the unmasked-coupling mass metrics, convergence flags.
+
+Gate-free plans with >= 1 cell r < 0.5 were not stored, so 449 rows are refitted with the Phase 2 inputs (PLAN_CONFIG_SELECTION_AND_BENCHMARK_20261219.md section 18). The CMR and Mass-F1 results and their figures are kept.

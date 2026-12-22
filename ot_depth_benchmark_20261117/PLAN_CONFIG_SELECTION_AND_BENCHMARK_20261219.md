@@ -525,3 +525,42 @@ Script `pilot_post_est_v2_20261221.py`; TSV `results/.../pilot_bot_mass_20261221
 Exact BOT (eps 0) on C2 was not part of this pilot.
 
 **Recommendation.** Do not use C2 for the Post-OT stage.
+
+## 18. Unified effective-coupling evaluation (user 2026-12-21; supersedes the mass readouts of sections 8-9 for Figure 2)
+
+**Stopped.** Every ConfidenceOT improvement experiment (cost floor, Post-OT, dustbin, growth-aware, post-estimation). Kept unchanged: the internal screening, the selected preprocessing `ranknm512-expected|none|scale|cos|pca50`, W_full + symmetric min MNN gate, the original M4-E (M4-R diagnostic), the Phase 2 data, seeds and hyperparameters.
+
+**Why.** Rejection F1 counted a gate-free method's cell as rejected when r < 0.5, while Mass-F1 / CMR still counted that cell's transported mass (whole coupling). moscot unbalanced rejects 91-99 % of cells from L3 on and still scored Mass-F1 0.44-0.53.
+
+**Effective coupling, every method k:** pi_eff = diag(delta) pi diag(eta), no renormalisation, no Post-OT.
+
+| Method | delta, eta | pi_eff from |
+|---|---|---|
+| ConfidenceOT M4-E (M4-R diagnostic) | native binary gates; empty block when a side retains nothing | stored retained x retained block (M4-R: stored block totals) |
+| Other methods | r >= 0.5 on the common scale (the Rejection F1 rule) | stored whole-plan group mass when no cell has r < 0.5 (then pi_eff = pi exactly); otherwise a refit |
+
+**Primary metrics.**
+
+| Metric | Definition | Cases |
+|---|---|---|
+| False rejection rate | false rejections / should-retain cells, pooled over both sides (per side kept) | Case 1 |
+| Rejection F1 | unchanged (stored Phase 2 values) | Case 2 (lost: source, emerged: target), Case 3 (both sides) |
+| Matching accuracy | sum pi_eff 1(g_i = g_j) / sum pi_eff; no capacity clipping; N/A when sum pi_eff = 0 (never 0 or 1); defined-replicate count always reported | Case 1, Case 2 |
+
+**Supplementary (kept in full).** Mass-F1, Mass precision, Mass recall (on pi_eff), effective transported mass, retained cell fraction per side, rejection precision / recall, the same mass metrics on the original unmasked coupling, convergence / marginal flags. Matching accuracy must be read with the effective mass and the retained fraction.
+
+**What is exact now, and what needs a refit** (`phase2_eval_20261220/p2_eff.py`; local exact part in `results/.../out_v1/eff_local_v1/`):
+
+| Method | fits | pi_eff |
+|---|---|---|
+| ConfidenceOT-UOT / -BOT, M4-E and M4-R | 4 x 144 | exact (stored block); matching accuracy = stored uncapped correct mass / block mass (max diff 2.6e-15) |
+| Exact BOT, Entropic BOT, moscot balanced, moscot temporal | 4 x 144 | exact (no cell r < 0.5) |
+| CINEMA-OT default | 143 / 1 | 143 exact; 1 refit (Case 3) |
+| CINEMA-OT tutorial | 112 / 32 | 32 refit |
+| WOT | 15 / 129 | 129 refit |
+| Entropic UOT | 1 / 143 | 143 refit |
+| moscot unbalanced | 0 / 144 | 144 refit |
+
+Refit scope: **449 rows** (Case 1: 107, Case 2 lost: 112, Case 2 emerged: 104, Case 3: 126). The original plans were never stored (p2_native.py line 10). The refit reuses the Phase 2 data, seeds, preprocessing and hyperparameters (`p2_native_eff.py` = p2_native.py's `cell_mass_row.external`; Entropic UOT = p2_run.run_classical's C2 + `solve_all(("uot",))`) and checks each refit against the stored row (per-cell r, r < 0.5 label flips, whole-plan group mass). Stored Phase 2 compute for these rows: about 28,000 s; one gg node, `p2_eff.slurm`, writes `$P2/out_eff_v1` only. Bounds are never used in place of the exact values.
+
+**Figure 2 (new version, after the refit).** a design; b Case 1 FRR; c Case 2 lost Rejection F1; d Case 2 emerged Rejection F1; e Case 3 source Rejection F1; f Case 3 target Rejection F1; g-i Matching accuracy for Case 1, Case 2 lost, Case 2 emerged. Main: L0-L5 + L6 S75/S50/S25; supplementary: all 12 settings. The current Figure 2 versions stay archived.
