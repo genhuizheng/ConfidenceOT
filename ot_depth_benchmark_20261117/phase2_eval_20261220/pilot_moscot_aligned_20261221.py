@@ -111,8 +111,13 @@ def readout(fd: Path, row) -> dict:
            "backbone": fa[fa.index("--backbone") + 1] if "--backbone" in fa else "uot",
            "rejection_cost": float(run["rejection_cost"]), "outer_converged": bool(pmx.outer_converged),
            "tolerance": float(fa[fa.index("--tolerance") + 1]), "device": fa[fa.index("--device") + 1],
-           "m4e_inference_valid": run.get("m4e_inference_valid"), "calibration_valid": run.get("calibration_valid"),
-           "feasible_cost_found": run.get("feasible_cost_found"), "effective_coupling_empty": empty,
+           # validity flags as 02_run_pair writes them (pair_metrics.csv; the earlier run.get keys did not exist -> NaN)
+           "calibration_m4e_inference_valid": bool(pmx.calibration_m4e_inference_valid),
+           "calibration_m4e_clean": bool(pmx.calibration_m4e_clean),
+           "calibration_feasible_cost_found": bool(pmx.calibration_feasible_cost_found),
+           "calibration_valid_for_m4r": bool(pmx.calibration_valid_for_m4r),
+           "inner_converged": bool(pmx.inner_converged), "outer_iterations": int(pmx.outer_iterations),
+           "total_inner_iterations": int(pmx.total_inner_iterations), "effective_coupling_empty": empty,
            "n_source": n, "n_target": m, "source_rejected": int((~ret_s).sum()), "target_rejected": int((~ret_t).sum()),
            "seconds": json.loads((fd / "DONE").read_text()).get("seconds")}
     for s, ret, pos in (("source", ret_s, pos_s), ("target", ret_t, pos_t)):
