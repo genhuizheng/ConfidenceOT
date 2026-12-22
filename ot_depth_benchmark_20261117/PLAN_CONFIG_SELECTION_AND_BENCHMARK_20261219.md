@@ -394,3 +394,26 @@ The A-D comparison on a shared cost, and the hypothesis that a flat c draws mass
   - In gate-open units the methods are equal (L6, no rejection) or about +0.003-0.010 (L0, where Rejection F1 is only 0.10-0.15).
   - In L5 every ConfidenceOT variant stays far below Standard BOT.
 - **Bottom line.** At N = 200 the cost floor helps only in the gate-failure regime. There is no N = 200 unit where the gate is open and rejection is accurate, so it cannot be shown to help where it matters.
+
+## 14. Local pilot: post-estimation of the effective coupling from the converged duals (2026-12-21; N = 200, BOT, fixed gates)
+
+**What the duals allow.** Under fixed gates the balanced solver returns pi_ij = a_i b_j exp(u_i + v_j - Ctilde_ij / eps). This was checked by rebuilding pi from (a, b, u, v, Ctilde, eps): max |diff| 6e-18; the fit-gate coupling equals the stored one to 5.8e-7.
+- **Reusing u and v unchanged on the retained set** gives exactly the RR block: no new information.
+- **One-pass post-estimation, no iteration.** The M4-R counterfactual row distribution (`_counterfactual_losses`) restricted to retained targets gives P(j | i) = softmax_{j in R}(log b_j + v_j - C_ij / eps), and Q_ij = a_i P(j | i).
+  - Q is a **semi-coupling** on the original scale. The source marginal is exact on retained sources, rejected cells are excluded, and the total equals the retained source mass.
+  - The other side's marginal is **not** constrained. The target-side version is symmetric.
+- Satisfying both marginals at once requires iterative rescaling, i.e. Sinkhorn. That is **Post-OT**, not post-estimation.
+
+**Pilot.** Script `pilot_post_est_20261221.py`, TSV `results/.../pilot_bot_mass_20261221/PILOT_post_est.tsv`. Gates: the fit gates, and an oracle gate (diagnostic only). Post-OT is a retained-block balanced solve with marginals scaled to min(R_S, R_T).
+- **From the side with the smaller retained mass**, the post-estimate equals the original RR block wherever that side sends nothing to rejected cells. This holds for every oracle Case 2 unit; for example lost L0 0.8522 = 0.8522 and emerged L0 0.8600 = 0.8600.
+- **From the larger side**, the post-estimate pushes the forced excess |R_S - R_T| onto the other side's retained cells.
+  - The total rises to 1.0 and the other side exceeds its capacity by 0.175-0.256.
+  - Mass-F1 rises only through this inflation (for example oracle lost L0 0.852 -> 0.886). This is **not admissible**.
+- **Where both sides leak (here only the closed-gate L5 fit gates)**, the smaller-side post-estimate moves the leaked mass back into the RR block at a capacity excess of about 0.
+  - Mass-F1: Case 1 0.120 -> 0.262, lost 0.157 -> 0.320, emerged 0.086 -> 0.219. Post-OT gives 0.219, 0.283 and 0.223.
+  - Cost: about 0.2-0.4 ms, against 2-4 ms for Post-OT.
+- **Gate-open units (L0, L6 S0.25)**: changes are at most 0.003.
+
+**Meaning and limits.**
+- The smaller-side post-estimate is a one-sided conditional re-estimate. It is exact on that side, its total does not exceed min(R_S, R_T), and the other side's capacity is checked, not enforced.
+- Its gain exists only where the retained block leaks on both sides. At N = 200 that happens only in the gate-failure regime. Its value in the N = 5000 gate-open regime (unforced leak about 0.08) is untested.
