@@ -674,3 +674,55 @@ Only `--epsilon` and `--lambda-a/-b` change, set through `worker.fit_args` in th
 1. Local N = 200 pilot: `pilot_moscot_aligned_20261221.py`, 12 units (L0, L5, L6 S25 × Cases 1-3) × 4 arms. It checks that the fits run, converge and calibrate.
 2. After the user's review, the N = 5000 parameter-aligned rerun of Phase 2 (rep101-103, 144 units × 2 aligned arms) goes into a new versioned directory. The job scope is stated before submission.
 3. Evaluation uses the section 18 evaluator. The comparison is against the original arms and the existing moscot balanced / unbalanced results (reused, not rerun).
+
+### 19d. N = 200 pilot results (2026-12-22; pilot only, not benchmark results, never used to choose parameters)
+
+**Runs.**
+- TACC CPU job 1257885 (gg, otdb_otbench, the Phase 2 env): 48 / 48 fits done, 0 failed, 2.5 min. Local copy in `results/.../pilot_moscot_aligned_tacc_cpu_1257885/`.
+- Aligned arms at tolerance 1e-3 (user). At 1e-4, a first local run failed 3 of 6 aligned-BOT fits in calibration (`BalancedInnerSolverError`, L1 marginal error 1.26e-4 at the 20,000-iteration cap).
+- GPU job 1257889 (gh-dev, env `confidenceot_20261123`, float32) is queued. It serves only the CPU / GPU consistency check, never parameter choice.
+
+**Parameters as run.**
+
+| Arm | ε | λ | Tolerance | c (calibrated, per unit) |
+|---|---|---|---|---|
+| Original BOT | 0.1 | unused (balanced) | 1e-4 | 0.786-1.243 |
+| Original UOT | 0.1 | 1 | 1e-4 | 0.785-1.242 |
+| Aligned BOT | 1e-3 · mean(C) = 0.00094-0.00101 | unused | 1e-3 | 0.787-1.288 |
+| Aligned UOT | 1e-2 · mean(C) = 0.0094-0.0101 | 0.19 · mean(C) = 0.179-0.191 | 1e-3 | 0.772-1.269 |
+
+Shared settings, all arms:
+- Cost scale is the median of sampled pair distances (1.51-2.45); after scaling, mean(C) is 0.94-1.01 and the median is 1.
+- Inner Sinkhorn cap 20,000 (calibration solves too); outer cap 30; gate tolerance 0; ConfidenceOT's package default tolerance is 1e-3.
+- What the tolerance measures:
+  - BOT: L1 marginal error, max of the two sides (`traditional_ot.balanced`);
+  - UOT: max change of the log scalings (`traditional_ot.unbalanced`).
+- Calibration: within-side split null, acceptance 0.99, grid 5.
+- Inner iterations used (total per fit): original BOT 6-29, original UOT 48-97, aligned BOT 542-3,997, aligned UOT 77-171.
+
+**Convergence and validity.**
+- In all 48 fits: inner and outer converged, feasible c found, M4-E calibration clean.
+- `calibration_m4e_inference_valid` is True in 3 / 4 / 7 / 7 of 12 fits (original BOT / original UOT / aligned BOT / aligned UOT). Phase 2 at N = 5000: 106 / 144 (BOT) and 104 / 144 (UOT).
+- It is False when the held-out M4-R validation's average raw acceptance falls short of 0.99 (`calibration.py`: `m4e_inference_valid = feasible and m4e_clean and validation_aggregate_valid`).
+- The earlier pilot readout read non-existent run.json keys (NaN); fixed in 716431d.
+
+**Tolerance fairness.**
+
+| Comparison | Max coupling diff | Gate flips | Max diff in c | Max diff in F1 |
+|---|---|---|---|---|
+| Original arms, 1e-3 vs 1e-4 (local control, 24 fits) | 9.1e-4 | 2 / 6,840 cells | 3.6e-4 | 0.011 |
+| Aligned UOT, 1e-4 vs 1e-3 (8 units) | 5.4e-6 | 0 | — | — |
+| Aligned BOT, 1e-4 vs 1e-3 (4 units) | 5.0e-3 | 3 / 400 cells in one unit | — | — |
+
+- At 1e-4, 3 aligned-BOT units do not converge within the cap.
+- Local vs TACC CPU at the same tolerance: original couplings ≤ 4.6e-7, 0 flips.
+
+**Case 3 F1 drop under aligned ε (L5, BOT, 0.94 → 0.48).**
+- The gate retains a cell when its conditional expected cost Σ_j T_ij C_ij (`decision_cost`) is ≤ c.
+- At ε = 0.1 on a median-1 cost, the conditional plan is close to uniform. The decision cost then sits near the average cost: median 1.008 for Case 3 source cells, vs mean C 1.006. It exceeds c (0.890) for 89% of cells.
+- At ε ≈ 1e-3, the plan concentrates near the nearest neighbours: median 0.836, against a nearest-neighbour median of 0.816. Only 32% of cells exceed c (0.882, almost unchanged).
+- In this geometry, only 4-9% of the disjoint cells have a nearest cross-side neighbour above c.
+- The same shift happens to cells that should be kept. In L5 Case 1, source decision-cost medians are 0.985 vs 0.722, so 89% vs 38% exceed c (FRR 0.77 vs 0.32).
+- At L5, N = 200, both arms reject shared and disjoint cells at almost the same rate: 0.89 / 0.89 original, 0.38 / 0.32 aligned. The original's high Case 3 F1 comes from the entropic blur raising every cell's decision cost, not from separating disjoint from shared cells.
+- Case 3 has no negatives, so its Rejection F1 rewards rejecting everything; read it together with Case 1 FRR.
+- N = 200, one replicate. At N = 5000 the original arm's L5 Case 1 FRR is 0.19 (ConfidenceOT-UOT), so the pilot does not predict the N = 5000 result.
