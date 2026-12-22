@@ -615,3 +615,62 @@ Refit scope: **449 rows** (Case 1: 107, Case 2 lost: 112, Case 2 emerged: 104, C
 
   The accuracy says that the few pairs it keeps are correct. It says nothing about coverage. This is the case the coverage panels (Figure2_eff_coverage) exist for.
 - **Figures.** `figure2_splatter/fig2_eff.py` writes to `out_eff_20261221/`: Figure2_eff (main, a-i), Figure2_eff_supplementary (12 settings) and Figure2_eff_coverage (effective mass and retained fraction). The earlier Figure 2 outputs are untouched.
+- **Audit of the moscot unbalanced accuracy (2026-12-21, read only: no refit, no code change).** The question was why its Matching accuracy reads 1.000 at L3-L6. The audit covers 108 fits; output is in `results/.../out_eff_v1/audit_moscot_unbal_v1/`.
+  - The numerator and denominator come from the same masked matrix, `Pc * outer(keep_s, keep_t)`. Both masks are applied: in every fit, M_eff is strictly below what the retained cells carry on each side. same + cross = M_eff to 1.1e-16.
+  - From L3 on, no fit is exactly 1. Accuracy runs from 0.99999963724537244 to 0.99999999994251665. Exactly 1.0 occurs only in 7 L0 fits, where cross mass is 1e-20 to 1e-17.
+  - moscot runs in float32 (JAX without x64). The underflowed mass is at most n·m·2^-149 = 3.5e-38.
+  - There is no empty-block fallback and no label misalignment. The index is the same throughout.
+  - M_should = Σ_S min(A_g, B_g) equals the frozen M* (`cmr_denominator`) to 3.3e-16 in all 1,746 fits that have a value.
+  - Mechanism: the original plan moves only 0.24-0.29 of the mass, so the mean r is below 0.5. The r < 0.5 rule then leaves 5-133 source cells, and the surviving block (M_eff / M_should = 7.4e-7 to 3.4e-4) is within-group.
+
+## 19. Final evaluation and experiment design (user 2026-12-21; supersedes the Figure 2 layout of sections 9 and 18)
+
+### 19a. What stays
+
+| Item | Status |
+|---|---|
+| Internal preprocessing selection | Kept as run: 296 configurations, 42,624 fits, selected `ranknm512-expected\|none\|scale\|cos\|pca50` (section 5). It was run with ConfidenceOT's original solver parameters (ε = 0.1, λ = 1), W_full + min MNN gate and the original within-side split calibration (acceptance 0.99). No reselection; data and seeds unchanged |
+| Formal benchmark | Phase 2 as run (section 7): evaluation replicates 101-103, N = 5000, Cases 1-3, L0-L6, all methods. Primary evaluation: Rejection F1, plus Case 1 FRR |
+| Matching evaluation | Unified effective coupling of section 18 (verified, section 18b audit) for every matching readout |
+| Quality results | None deleted (CMR, Mass-F1, Matching accuracy, mass precision / recall, unmasked metrics) |
+| Not done | No new objective, no change to ConfidenceOT's core, no cost floor / Post-OT / dustbin / growth-aware, no new metrics, no post hoc choice of a parameter version from Phase 2 results |
+
+### 19b. Figure 2 (main) and supplementary
+
+| Sheet | Content |
+|---|---|
+| Main | Benchmark design; Case 1 FRR; Case 2 lost and emerged Rejection F1; Case 3 source and target Rejection F1; a representative cell-level UMAP. Mass-F1 / CMR / matching bars are no longer main panels |
+| Supplementary | CMR; Matching accuracy; Mass-F1; Mass precision and recall; relative transported mass (M_eff / M_should, M_should = M*); original vs moscot-aligned parameters; all 12 difficulty settings; internal screening heatmap; convergence and failures |
+
+### 19c. moscot-aligned solver parameters (solver sensitivity only)
+
+Purpose: test whether ConfidenceOT's gap to moscot in CMR, Mass-F1 and Matching accuracy depends on the fixed ε = 0.1, λ = 1. This is not a reselection. A parameter version can become the main method only through selection on the internal-selection data, never from Phase 2 results. Both the original and the aligned results are kept.
+
+**Audit of the installed packages.** These are the versions Phase 2 ran on TACC (otdb_moscot: moscot 0.4.3, ott-jax 0.5.2, jax 0.6.2), checked against the same versions installed locally.
+
+| Item | moscot (as run in Phase 2, `run_external.run_moscot`) | ConfidenceOT (original) |
+|---|---|---|
+| Objective | ⟨C,P⟩ + ε KL(P‖abᵀ) + ρ_a KL(P1‖a) + ρ_b KL(Pᵀ1‖b) (`ott` `kl_reg_cost`), ρ = ετ/(1−τ) (`ott.math.unbalanced_functions.rho`) | same form, generalized KL (`traditional_ot.unbalanced._objective`); Sinkhorn exponent λ/(λ+ε) = τ |
+| Cost | squared Euclidean on moscot's X_pca, `scale_cost="mean"` → C / mean(C) | squared Euclidean on unit rows of the selected embedding / median pair scale (`02_run_pair.median_pair_scale`) |
+| ε | absolute on the scaled cost (`relative_epsilon` None). Balanced: 1e-3 (package default). Unbalanced: 1e-2 (tutorial 700) | 0.1 |
+| τ / λ | balanced τ = 1 (no finite λ). Unbalanced τ_a = τ_b = 0.95 → ρ = 0.19 on the mean-scaled cost | λ_a = λ_b = 1 (τ = 1/1.1 = 0.909) |
+| Convergence | OTT Sinkhorn: threshold 1e-3, `max_iterations` None → OTT default 2,000, inner 10, lse_mode | tolerance 1e-4 and the package's own caps (unchanged) |
+
+**Conversion.** moscot's cost is ConfidenceOT's cost divided by its mean, so per unit:
+
+- ε_CoT = ε_moscot · mean(C);
+- λ_CoT = ε_moscot · τ/(1−τ) · mean(C).
+
+| Arm | ε | λ |
+|---|---|---|
+| ConfidenceOT-BOT original | 0.1 | unused by the balanced backbone |
+| ConfidenceOT-BOT moscot-aligned (moscot balanced defaults) | 1e-3 · mean(C) | unused |
+| ConfidenceOT-UOT original | 0.1 | 1 |
+| ConfidenceOT-UOT moscot-aligned (moscot unbalanced, tutorial 700) | 1e-2 · mean(C) | 0.19 · mean(C) |
+
+Only `--epsilon` and `--lambda-a/-b` change, set through `worker.fit_args` in the wrapper. The original calibration procedure re-runs inside the fit with the new values (`calibrate_confidence_cost` takes ε and λ), so c is recomputed. Unchanged: preprocessing, gate, M4-E / M4-R, cost geometry, tolerance, ground truth, metrics.
+
+**Order.**
+1. Local N = 200 pilot: `pilot_moscot_aligned_20261221.py`, 12 units (L0, L5, L6 S25 × Cases 1-3) × 4 arms. It checks that the fits run, converge and calibrate.
+2. After the user's review, the N = 5000 parameter-aligned rerun of Phase 2 (rep101-103, 144 units × 2 aligned arms) goes into a new versioned directory. The job scope is stated before submission.
+3. Evaluation uses the section 18 evaluator. The comparison is against the original arms and the existing moscot balanced / unbalanced results (reused, not rerun).
