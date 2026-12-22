@@ -591,3 +591,27 @@ Refit scope: **449 rows** (Case 1: 107, Case 2 lost: 112, Case 2 emerged: 104, C
 ```
 
 **Reference for Matching accuracy (not a metric, the independent coupling a b^T):** sum_S A_g B_g = 0.20 in Case 1 and Case 2 lost at every level; 0.20 (L0-L4) and 0.23 (L5, L6) in Case 2 emerged. A plan that ignores the data scores this value.
+
+### 18b. Refit run and results (2026-12-21)
+
+- **Job.** TACC 1257327 ran `p2_eff.slurm` on 1 gg node with 24 processes, Cases 1-2 only. It took 11 min 40 s and used 47 GB maximum RSS. All 323 refit rows finished DONE (0 FAILED / ERROR / TIMEOUT).
+- **Reproduction.** Every refit reproduced its stored row:
+  - per-cell r max |diff| 8.9e-16;
+  - 0 label flips on either side;
+  - group mass max |diff| 1.0e-16;
+  - every refit Mass-F1 lies inside the earlier local bounds (323 / 323).
+- **Not refitted.** The 126 Case 3 rows were not refitted. Case 3 has no matching-accuracy readout, and these rows' effective mass stays marked "refit pending".
+- **Outputs.**
+  - `$P2/out_eff_v1/eval/EFF_{per_fit, summary_by_level, STATUS}.tsv`, mirrored locally under `results/.../out_eff_v1/`.
+  - The ConfidenceOT unmasked metrics are computed from the stored full M4-E coupling (288 / 288 fits).
+- **Primary readouts: replicates defined of 468.** Case 1 accuracy 466, Case 2 lost accuracy 467, Case 2 emerged accuracy 458. FRR and Rejection F1 have all 468. The N/A fits are:
+  - CINEMA-OT tutorial: 5 fits, a flagged plan that rejects every cell on one side;
+  - ConfidenceOT-UOT and -BOT: 3 fits each, the rep102 L6 emerged fits with an empty block;
+  - M4-R: 1 fit per backbone.
+- **Read Matching accuracy with coverage.** moscot unbalanced scores Matching accuracy 1.000 at every level. From L3 on, that accuracy rests on:
+  - 5-133 retained source cells;
+  - an effective mass of 1e-6 to 2.5e-4;
+  - Mass-F1 at most 7e-4.
+
+  The accuracy says that the few pairs it keeps are correct. It says nothing about coverage. This is the case the coverage panels (Figure2_eff_coverage) exist for.
+- **Figures.** `figure2_splatter/fig2_eff.py` writes to `out_eff_20261221/`: Figure2_eff (main, a-i), Figure2_eff_supplementary (12 settings) and Figure2_eff_coverage (effective mass and retained fraction). The earlier Figure 2 outputs are untouched.
