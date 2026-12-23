@@ -1,0 +1,405 @@
+"""Untreated zebrafish heart cryoinjury (Ctrl -> 3 -> 7 -> 30 dpi): per-cell tables for Figure 3 (user 2026-12-23).
+
+Reads only the full-cell rerun (app_full_20261220; ranknm512-expected|none|scale|cos|pca50, W_full + min gate,
+ConfidenceOT-UOT M4-E, eps 0.1, lambda 1). No OT is fitted here; the gates, masses and potentials of the three fitted
+untreated pairs are read as they are. Morphine and IWR-1 units are not touched.
+
+Stages (TACC, CPU; every stage uses every untreated cell, no subsample):
+  cells  One joint display embedding of the four time points (140,379 cells), the visualisation recipe of
+         app_bio_20261201/20_framework_export.py: CP10k, log1p, 2,000 HVG (scanpy 'seurat'), PCA 50 (seed 0),
+         umap-learn (15 neighbours, min_dist 0.3, seed 0). Display only. Per cell: author ID (Cell), time, library,
+         heart, author cell type, UMAP, QC, the gate of every pair and side it belongs to, kept SEPARATE (3 and 7 dpi
+         cells are target of one pair and source of the next), transported mass, a marker panel (log1p CP10k) and the
+         scanpy score_genes score of every MSigDB hallmark set mapped to zebrafish genes through ZFIN orthologs.
+  deg    Rejected vs retained within ONE time point, ONE OT pair and side, ONE author cell type, for every such group:
+         (i) cells as units: scanpy Wilcoxon (tie-corrected) on log1p CP10k, genes detected in >= 10% of either group
+             (as 33_); exploratory, cells are not independent replicates;
+         (ii) hearts as units: pseudobulk counts per heart and gate (hearts with >= 10 cells in both groups, the muscat
+             default minimum), pydeseq2 design ~ heart + status (paired within heart), when >= 2 hearts qualify.
+  gsea   gseapy prerank on MSigDB hallmark (human), zebrafish genes mapped through ZFIN orthologs (36_ rule: largest
+         |statistic| per human gene), 1,000 permutations, seed 0, set size 15-500. Ranking: Wilcoxon z (cells) and, where
+         it exists, the DESeq2 Wald statistic (hearts). Positive NES = higher in rejected cells.
+  links  The coupling of each pair rebuilt from potentials.npz (torch CPU, float64, block by block) and restricted to
+         retained x retained bins (the support on which ConfidenceOT asserts a correspondence). Checked against the
+         saved per-cell masses. Exported: the 20 largest entries per source author cell type, the 500 largest overall,
+         and every retained source cell's largest partner.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+import time
+from pathlib import Path
+from types import SimpleNamespace
+
+import numpy as np
+import pandas as pd
+
+PAIRS = (("Ctrl-3", "Zebrafish_untreated_Ctrl_to_3dpi", "Ctrl", "3dpi"),
+         ("3-7", "Zebrafish_untreated_3dpi_to_7dpi", "3dpi", "7dpi"),
+         ("7-30", "Zebrafish_untreated_7dpi_to_30dpi", "7dpi", "30dpi"))
+TIMES = ("Ctrl", "3dpi", "7dpi", "30dpi")
+MARKERS = (
+    # fibroblast / epicardial states
+    "col11a1a", "col12a1a", "nppc", "postnb", "fn1b", "tnc", "col1a1a", "col1a2", "col5a1", "dcn", "lum", "tcf21", "tbx18",
+    "wt1b", "aldh1a2", "spock3", "cxcl12a", "cfd", "mmp2", "sparc", "lox", "loxl2a", "ccn2a", "thbs1b", "tnfaip6", "ptx3a",
+    "cthrc1a", "acta2", "tagln", "mki67", "pcna",
+    # Myelin / Schwann-like and neural
+    "mbpa", "mbpb", "mpz", "plp1b", "pmp22a", "pmp22b", "sox10", "s100b", "ngfra", "ngfrb", "egr2b", "mag", "prx", "cdh19",
+    "foxd3", "gfap", "jun", "gap43", "elavl3", "snap25a",
+    # global cell types
+    "myl7", "vmhc", "myh6", "ttn.2", "nppa", "nppb", "kdrl", "fli1a", "cdh5", "plvapb", "lyve1b", "mpeg1.1", "marco", "lyz",
+    "mpx", "lck", "cd79a", "hbaa1", "spi1b", "frzb")
+SEED = 0
+MIN_DETECT = 0.10
+MIN_PB_CELLS = 10
+
+
+def heart_of(library: str) -> str:
+    """H8a / H8v, Hr2a / Hr2b, Hr6a / Hr6v, Hr7a / Hr7v are one heart each (CELL_AUDIT section 5)."""
+    return re.sub(r"(?<=\d)[abv]$", "", library)
+
+
+def lognorm(U):
+    import scanpy as sc
+    U.layers["counts"] = U.X.copy()
+    sc.pp.normalize_total(U, target_sum=1e4)
+    sc.pp.log1p(U)
+
+
+def load_untreated(manifest: Path):
+    """The four time points, each from the unit sides that hold it; a time point held by two units must be the same
+    cells with the same counts in both."""
+    import anndata as ad
+    import scipy.sparse as sp
+    m = pd.read_csv(manifest).set_index("pair_id")
+    holders = {"Ctrl": [(PAIRS[0][1], "source")], "3dpi": [(PAIRS[0][1], "target"), (PAIRS[1][1], "source")],
+               "7dpi": [(PAIRS[1][1], "target"), (PAIRS[2][1], "source")], "30dpi": [(PAIRS[2][1], "target")]}
+    parts, checks = [], []
+    for t in TIMES:
+        loaded = []
+        for u, side in holders[t]:
+            A = ad.read_h5ad(m.loc[u, f"{side}_h5ad"])
+            A.obs_names = A.obs["Cell"].astype(str).to_numpy()
+            assert A.obs_names.is_unique, (u, side)
+            loaded.append(A)
+        A = loaded[0]
+        for B in loaded[1:]:
+            assert set(A.obs_names) == set(B.obs_names), (t, "cell sets differ")
+            assert (A.var_names == B.var_names).all(), (t, "genes differ")
+            Bx = B[A.obs_names].X
+            diff = (sp.csr_matrix(A.X) != sp.csr_matrix(Bx)).nnz
+            checks.append({"time": t, "cells": A.n_obs, "count_entries_differing_between_units": int(diff)})
+            assert diff == 0, (t, diff)
+        A.obs["time"] = t
+        parts.append(A)
+    U = ad.concat(parts, join="inner", merge="same")
+    assert U.obs_names.is_unique
+    v = U.X.data if sp.issparse(U.X) else np.asarray(U.X).ravel()
+    assert np.allclose(v[:5_000_000], np.round(v[:5_000_000])), "counts not integer"
+    U.X = sp.csr_matrix(U.X, dtype=np.float32)
+    U.obs["library"] = U.obs["orig.ident"].astype(str)
+    U.obs["heart"] = U.obs["library"].map(heart_of)
+    return U, checks
+
+
+def unit_cells(ot: Path, u: str) -> pd.DataFrame:
+    return pd.read_csv(ot / u / "cells.tsv.gz", sep="\t", dtype={"Cell": str}, keep_default_na=False, low_memory=False)
+
+
+def hallmark_zf(gmt: Path, orth: Path, genes: pd.Index) -> dict[str, list[str]]:
+    o = pd.read_csv(orth, sep="\t", header=None, usecols=[1, 3], names=["zf", "hs"], dtype=str).dropna().drop_duplicates()
+    out = {}
+    for line in gmt.read_text().splitlines():
+        f = line.split("\t")
+        hs = set(f[2:])
+        zf = sorted(set(o.zf[o.hs.isin(hs)]) & set(genes))
+        out[f[0]] = zf
+    return out
+
+
+# ------------------------------------------------------------------------------------------------------------- cells
+def stage_cells(a) -> None:
+    import scanpy as sc
+    import umap
+    t0 = time.time()
+    U, checks = load_untreated(a.manifest)
+    print("cells", U.n_obs, "genes", U.n_vars, {t: int((U.obs.time == t).sum()) for t in TIMES}, flush=True)
+    tot = np.asarray(U.X.sum(1)).ravel(); ngenes = np.asarray((U.X > 0).sum(1)).ravel()
+    lognorm(U)
+    sc.pp.highly_variable_genes(U, flavor="seurat", n_top_genes=2000)
+    sc.pp.pca(U, n_comps=50, mask_var="highly_variable", random_state=SEED)
+    Y = umap.UMAP(n_neighbors=15, min_dist=0.3, random_state=SEED).fit_transform(U.obsm["X_pca"])
+    print("umap done", round(time.time() - t0), "s", flush=True)
+    T = pd.DataFrame({"Cell": U.obs_names, "time": U.obs.time.to_numpy(), "library": U.obs.library.to_numpy(),
+                      "heart": U.obs.heart.to_numpy(), "AV": U.obs["AV"].astype(str).to_numpy(),
+                      "Cell_type": U.obs["Cell_type"].astype(str).to_numpy(), "tree_leaf": U.obs["tree_leaf"].astype(str).to_numpy(),
+                      "umap1": Y[:, 0], "umap2": Y[:, 1], "total_counts": tot, "detected_genes": ngenes})
+    gate_rec = []
+    for key, u, ts, tt in PAIRS:
+        c = unit_cells(a.ot, u)
+        for side, t in (("source", ts), ("target", tt)):
+            s = c[c.side == side].set_index("Cell")
+            here = T.time == t
+            assert here.sum() == len(s) and set(T.Cell[here]) == set(s.index), (u, side)
+            ct = s.loc[T.Cell[here], "Cell_type"].to_numpy()
+            assert (ct == T.Cell_type[here].to_numpy()).all(), (u, side, "cell type")
+            for col, out in (("retained", "retained"), ("mass_active", "mass_active"), ("mass_all", "mass_all"),
+                             ("relative_rejection_margin", "rel_margin")):
+                v = s.loc[T.Cell[here], col]
+                if col == "retained":
+                    v = v.astype(str).str.lower().eq("true")
+                name = f"{out}__{key}__{side}"
+                T[name] = np.nan if col != "retained" else None
+                T.loc[here, name] = v.to_numpy()
+            gate_rec.append({"pair": key, "unit": u, "side": side, "time": t, "cells": int(len(s)),
+                             "rejected": int((~s.retained.astype(str).str.lower().eq("true")).sum())})
+    L = U.X  # log1p CP10k
+    present = [g for g in MARKERS if g in U.var_names]
+    gi = U.var_names.get_indexer(present)
+    M = L[:, gi].toarray()
+    for k, g in enumerate(present):
+        T[f"expr__{g}"] = M[:, k]
+    hs = hallmark_zf(a.gmt, a.orth, U.var_names)
+    sets_rec = []
+    for name, genes in hs.items():
+        sets_rec.append({"set": name, "zebrafish_genes_in_data": len(genes)})
+        if len(genes) < 5:
+            continue
+        sc.tl.score_genes(U, genes, score_name="_s", random_state=SEED, use_raw=False)
+        T[f"score__{name}"] = U.obs["_s"].to_numpy()
+    a.out.mkdir(parents=True, exist_ok=True)
+    T.to_csv(a.out / "zf_cells.tsv.gz", sep="\t", index=False)
+    pd.DataFrame(gate_rec).to_csv(a.out / "zf_gates_per_side.tsv", sep="\t", index=False)
+    pd.DataFrame(sets_rec).to_csv(a.out / "zf_hallmark_sets_mapped.tsv", sep="\t", index=False)
+    rec = {"cells": int(U.n_obs), "genes": int(U.n_vars), "per_time": {t: int((T.time == t).sum()) for t in TIMES},
+           "shared_time_point_checks": checks, "markers_present": present,
+           "markers_missing": [g for g in MARKERS if g not in U.var_names],
+           "embedding": {"normalisation": "scanpy normalize_total 1e4", "transform": "log1p", "hvg": "seurat, 2000",
+                         "pca": "50, random_state 0", "umap": "umap-learn 15 neighbours, min_dist 0.3, euclidean, random_state 0",
+                         "scanpy": sc.__version__, "umap_learn": umap.__version__, "subsample": "none"},
+           "program_score": "scanpy tl.score_genes on log1p CP10k, ctrl_size 50, n_bins 25, random_state 0",
+           "seconds": round(time.time() - t0)}
+    (a.out / "zf_cells.json").write_text(json.dumps(rec, indent=1))
+    print(json.dumps({k: rec[k] for k in ("cells", "per_time", "shared_time_point_checks", "markers_missing")}), flush=True)
+
+
+# --------------------------------------------------------------------------------------------------------------- deg
+def wilcoxon(L, grp: np.ndarray, genes: np.ndarray, var_names) -> pd.DataFrame:
+    import anndata as ad
+    import scanpy as sc
+    S = ad.AnnData(L[:, genes], obs=pd.DataFrame({"g": pd.Categorical(np.where(grp, "rejected", "retained"))}),
+                   var=pd.DataFrame(index=np.asarray(var_names)[genes]))
+    S.uns["log1p"] = {"base": None}
+    sc.tl.rank_genes_groups(S, "g", groups=["rejected"], reference="retained", method="wilcoxon", tie_correct=True, pts=True)
+    r = sc.get.rank_genes_groups_df(S, group="rejected")
+    pts = S.uns["rank_genes_groups"]["pts"]
+    r["pct_rejected"] = pts.loc[r.names, "rejected"].to_numpy(); r["pct_retained"] = pts.loc[r.names, "retained"].to_numpy()
+    return r.rename(columns={"names": "gene", "scores": "z", "logfoldchanges": "log2fc", "pvals": "p", "pvals_adj": "p_bh"})
+
+
+def pseudobulk(C, grp: np.ndarray, heart: np.ndarray, genes: np.ndarray, var_names, n_cpus: int):
+    from pydeseq2.dds import DeseqDataSet
+    from pydeseq2.ds import DeseqStats
+    rows, meta, used = [], [], []
+    for h in sorted(set(heart)):
+        r, k = (heart == h) & grp, (heart == h) & ~grp
+        if r.sum() >= MIN_PB_CELLS and k.sum() >= MIN_PB_CELLS:
+            used.append({"heart": h, "rejected_cells": int(r.sum()), "retained_cells": int(k.sum())})
+            for st, idx in (("rejected", r), ("retained", k)):
+                rows.append(np.asarray(C[idx][:, genes].sum(0)).ravel()); meta.append({"heart": h, "status": st})
+    if len(used) < 2:
+        return None, used
+    names = [f"{m['heart']}_{m['status']}" for m in meta]
+    counts = pd.DataFrame(np.vstack(rows).round().astype(np.int64), index=names, columns=np.asarray(var_names)[genes])
+    counts = counts.loc[:, counts.sum(0) > 0]
+    md = pd.DataFrame(meta, index=names)
+    md["status"] = pd.Categorical(md.status, categories=["retained", "rejected"])
+    from pydeseq2.default_inference import DefaultInference
+    inf = DefaultInference(n_cpus=n_cpus)
+    dds = DeseqDataSet(counts=counts, metadata=md, design="~heart + status", quiet=True, inference=inf)
+    dds.deseq2()
+    st = DeseqStats(dds, contrast=["status", "rejected", "retained"], quiet=True, inference=inf)
+    st.summary()
+    r = st.results_df.reset_index().rename(columns={"index": "gene", "log2FoldChange": "log2fc", "pvalue": "p", "padj": "p_bh"})
+    if "gene" not in r:
+        r = r.rename(columns={r.columns[0]: "gene"})
+    return r, used
+
+
+def stage_deg(a) -> None:
+    t0 = time.time()
+    U, _ = load_untreated(a.manifest)
+    lognorm(U)
+    C = U.layers["counts"].tocsr(); L = U.X.tocsr()
+    det = (C > 0)
+    idx, cell_rows, pb_rows = [], [], []
+    for key, u, ts, tt in PAIRS:
+        c = unit_cells(a.ot, u)
+        for side, t in (("source", ts), ("target", tt)):
+            s = c[c.side == side].set_index("Cell")
+            here = np.flatnonzero((U.obs.time == t).to_numpy())
+            cells = U.obs_names[here]
+            ret = s.loc[cells, "retained"].astype(str).str.lower().eq("true").to_numpy()
+            ct = U.obs["Cell_type"].astype(str).to_numpy()[here]
+            heart = U.obs["heart"].astype(str).to_numpy()[here]
+            for k in sorted(set(ct)):
+                sel = here[ct == k]; rej = ~ret[ct == k]; hk = heart[ct == k]
+                rec = {"pair": key, "unit": u, "side": side, "time": t, "cell_type": k, "cells": int(len(sel)),
+                       "rejected_cells": int(rej.sum()), "retained_cells": int((~rej).sum())}
+                if rej.sum() < 2 or (~rej).sum() < 2:
+                    idx.append({**rec, "wilcoxon": "not run: < 2 cells in a group", "pseudobulk": "not run"}); continue
+                D = det[sel]
+                fr = np.asarray(D[rej].mean(0)).ravel(); fk = np.asarray(D[~rej].mean(0)).ravel()
+                genes = np.flatnonzero((fr >= MIN_DETECT) | (fk >= MIN_DETECT))
+                w = wilcoxon(L[sel], rej, genes, U.var_names)
+                for kk, vv in rec.items():
+                    w[kk] = vv
+                cell_rows.append(w)
+                pb, used = pseudobulk(C[sel], rej, hk, genes, U.var_names, a.threads)
+                if pb is not None:
+                    for kk, vv in rec.items():
+                        pb[kk] = vv
+                    pb["hearts_used"] = len(used)
+                    pb_rows.append(pb)
+                idx.append({**rec, "genes_tested": int(len(genes)), "wilcoxon": "run",
+                            "pseudobulk": f"run ({len(used)} hearts)" if pb is not None else f"not run: {len(used)} heart(s) with >= {MIN_PB_CELLS} cells in both groups",
+                            "hearts_qualifying": json.dumps(used)})
+                print(key, side, k, rec["rejected_cells"], rec["retained_cells"], idx[-1]["pseudobulk"], round(time.time() - t0), "s", flush=True)
+    a.out.mkdir(parents=True, exist_ok=True)
+    pd.concat(cell_rows).to_csv(a.out / "zf_deg_cells.tsv.gz", sep="\t", index=False)
+    (pd.concat(pb_rows) if pb_rows else pd.DataFrame()).to_csv(a.out / "zf_deg_pseudobulk.tsv.gz", sep="\t", index=False)
+    pd.DataFrame(idx).to_csv(a.out / "zf_deg_index.tsv", sep="\t", index=False)
+    print("deg done", round(time.time() - t0), "s", flush=True)
+
+
+# -------------------------------------------------------------------------------------------------------------- gsea
+def stage_gsea(a) -> None:
+    import gseapy
+    o = pd.read_csv(a.orth, sep="\t", header=None, usecols=[1, 3], names=["zf", "hs"], dtype=str).dropna().drop_duplicates()
+    keys = ["pair", "side", "time", "cell_type"]
+    out, summ = [], []
+    for level, f, stat in (("cells", "zf_deg_cells.tsv.gz", "z"), ("hearts", "zf_deg_pseudobulk.tsv.gz", "stat")):
+        p = a.out / f
+        if not p.exists() or p.stat().st_size < 10:
+            continue
+        D = pd.read_csv(p, sep="\t")
+        if D.empty:
+            continue
+        for g, d in D.groupby(keys):
+            d = d.dropna(subset=[stat])
+            m = d[["gene", stat]].rename(columns={"gene": "zf"}).merge(o, on="zf")
+            if m.empty:
+                continue
+            m = m.loc[m[stat].abs().groupby(m.hs).idxmax()]
+            rnk = m.set_index("hs")[stat].sort_values(ascending=False)
+            rec = dict(zip(keys, g)) | {"level": level, "statistic": stat, "genes_ranked": int(len(d)),
+                                         "human_genes": int(len(rnk)),
+                                         "rejected_cells": int(d.rejected_cells.iloc[0]), "retained_cells": int(d.retained_cells.iloc[0])}
+            try:
+                r = gseapy.prerank(rnk=rnk, gene_sets=str(a.gmt), permutation_num=1000, seed=SEED, min_size=15, max_size=500,
+                                   outdir=None, verbose=False, threads=a.threads).res2d.copy()
+            except Exception as e:  # recorded, not hidden
+                summ.append(rec | {"status": f"failed: {type(e).__name__}: {e}"[:200]}); continue
+            for c in ("NES", "NOM p-val", "FDR q-val"):
+                r[c] = r[c].astype(float)
+            r = r.rename(columns={"NOM p-val": "nom_p", "FDR q-val": "fdr", "Tag %": "tag", "Lead_genes": "lead_genes"})
+            for kk, vv in rec.items():
+                r[kk] = vv
+            out.append(r[list(rec) + ["Term", "NES", "nom_p", "fdr", "tag", "lead_genes"]])
+            summ.append(rec | {"status": "run", "sets": int(len(r)), "sets_fdr_lt_0.05": int((r.fdr < 0.05).sum())})
+            print(level, g, len(rnk), int((r.fdr < 0.05).sum()), flush=True)
+    pd.concat(out).to_csv(a.out / "zf_gsea_hallmark.tsv.gz", sep="\t", index=False)
+    pd.DataFrame(summ).to_csv(a.out / "zf_gsea_index.tsv", sep="\t", index=False)
+
+
+# ------------------------------------------------------------------------------------------------------------- links
+def stage_links(a) -> None:
+    import torch
+    from confidenceot.blockwise import CoordinateCost, _full_precision_matmul, _rebuild
+    torch.set_num_threads(a.threads)
+    a.out.mkdir(parents=True, exist_ok=True)
+    checks = []
+    for key, u, ts, tt in PAIRS:
+        t0 = time.time()
+        z = np.load(a.ot / u / "potentials.npz")
+        c = unit_cells(a.ot, u)
+        src = c[c.side == "source"].reset_index(drop=True); tgt = c[c.side == "target"].reset_index(drop=True)
+        sg = src.retained.astype(str).str.lower().eq("true").to_numpy(); tg = tgt.retained.astype(str).str.lower().eq("true").to_numpy()
+        assert (z["primary_source_gate"] == sg).all() and (z["primary_target_gate"] == tg).all(), (u, "gates")
+        assert (z["source_gate"] == z["primary_source_gate"]).all() and (z["target_gate"] == z["primary_target_gate"]).all(), (u, "blockwise vs primary gates")
+        res = SimpleNamespace(device="cpu", dtype=str(z["dtype"]), source_weights=z["source_weights"], target_weights=z["target_weights"],
+                              block_rows=int(z["block_rows"]), source_gate=z["source_gate"], target_gate=z["target_gate"],
+                              rejection_cost=float(z["rejection_cost"]), epsilon=float(z["epsilon"]), log_u=z["log_u"],
+                              log_v=z["log_v"], inner_converged=True)
+        cost = CoordinateCost(np.asarray(z["X"], np.float64), np.asarray(z["Y"], np.float64), float(z["scale"]))
+        torch_, geom, blocks, pot = _rebuild(cost, res, None)[:4]
+        n, m = cost.shape
+        sct = src.Cell_type.to_numpy(); types = sorted(set(sct))
+        row_all = np.zeros(n); row_act = np.zeros(n); col_all = np.zeros(m); col_act = np.zeros(m)
+        best_j = np.full(n, -1); best_v = np.zeros(n)
+        per_type = {k: [] for k in types}; top = []
+        tmask = torch_.as_tensor(tg, dtype=torch_.float64)
+        with _full_precision_matmul(torch_):
+            for start, stop in blocks.ranges:
+                _, cb = blocks.coupling_block(start, stop, pot.log_u, pot.log_v)
+                cb = cb.detach().double()
+                row_all[start:stop] = cb.sum(1).numpy(); col_all += cb.sum(0).numpy()
+                act = cb * tmask[None, :] * torch_.as_tensor(sg[start:stop], dtype=torch_.float64)[:, None]
+                row_act[start:stop] = act.sum(1).numpy(); col_act += act.sum(0).numpy()
+                v, j = act.max(1)
+                best_v[start:stop] = v.numpy(); best_j[start:stop] = j.numpy()
+                A = act.numpy()
+                flat = A.ravel(); kk = min(500, flat.size)
+                sel = np.argpartition(flat, -kk)[-kk:]
+                top += [(start + s // m, s % m, flat[s]) for s in sel if flat[s] > 0]
+                bt = sct[start:stop]
+                for k in set(bt):
+                    rows = np.flatnonzero(bt == k)
+                    sub = A[rows].ravel(); kk = min(20, sub.size)
+                    sel = np.argpartition(sub, -kk)[-kk:]
+                    per_type[k] += [(start + rows[s // m], s % m, sub[s]) for s in sel if sub[s] > 0]
+        chk = {"pair": key, "unit": u, "source_cells": n, "target_cells": m,
+               "row_mass_all_max_abs_diff_vs_cells_tsv": float(np.abs(row_all - src.mass_all.astype(float)).max()),
+               "row_mass_active_max_abs_diff_vs_cells_tsv": float(np.abs(row_act - src.mass_active.astype(float)).max()),
+               "col_mass_all_max_abs_diff_vs_cells_tsv": float(np.abs(col_all - tgt.mass_all.astype(float)).max()),
+               "col_mass_active_max_abs_diff_vs_cells_tsv": float(np.abs(col_act - tgt.mass_active.astype(float)).max()),
+               "active_mass": float(row_act.sum()), "total_mass": float(row_all.sum()), "seconds": round(time.time() - t0)}
+        checks.append(chk); print(json.dumps(chk), flush=True)
+
+        def frame(entries, rule):
+            e = pd.DataFrame(entries, columns=["i", "j", "mass"])
+            e["source_Cell"] = src.Cell.to_numpy()[e.i]; e["target_Cell"] = tgt.Cell.to_numpy()[e.j]
+            e["source_type"] = src.Cell_type.to_numpy()[e.i]; e["target_type"] = tgt.Cell_type.to_numpy()[e.j]
+            e["share_of_active_mass"] = e.mass / row_act.sum(); e["rule"] = rule; e["pair"] = key
+            return e.drop(columns=["i", "j"])
+        top = sorted(top, key=lambda x: -x[2])[:500]
+        pt = [e for k in types for e in sorted(per_type[k], key=lambda x: -x[2])[:20]]
+        pd.concat([frame(top, "500 largest retained-to-retained entries"),
+                   frame(pt, "20 largest retained-to-retained entries per source author cell type")]).to_csv(
+            a.out / f"zf_links_{key}.tsv.gz", sep="\t", index=False)
+        am = pd.DataFrame({"source_Cell": src.Cell, "source_type": src.Cell_type, "retained": sg, "row_active_mass": row_act,
+                           "best_target_Cell": np.where(sg & (best_v > 0), tgt.Cell.to_numpy()[np.maximum(best_j, 0)], ""),
+                           "best_target_type": np.where(sg & (best_v > 0), tgt.Cell_type.to_numpy()[np.maximum(best_j, 0)], ""),
+                           "best_mass": best_v})
+        am.to_csv(a.out / f"zf_argmax_{key}.tsv.gz", sep="\t", index=False)
+    pd.DataFrame(checks).to_csv(a.out / "zf_links_rebuild_check.tsv", sep="\t", index=False)
+
+
+def main() -> None:
+    p = argparse.ArgumentParser()
+    p.add_argument("stage", choices=("cells", "deg", "gsea", "links"))
+    p.add_argument("--manifest", type=Path, required=True, help="zebrafish manifest of the rerun (inputs/zebrafish/manifest.csv)")
+    p.add_argument("--ot", type=Path, required=True, help="ot/zebrafish of the rerun")
+    p.add_argument("--gmt", type=Path, help="MSigDB hallmark, human symbols")
+    p.add_argument("--orth", type=Path, help="ZFIN human_orthos.txt")
+    p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--threads", type=int, default=16)
+    a = p.parse_args()
+    {"cells": stage_cells, "deg": stage_deg, "gsea": stage_gsea, "links": stage_links}[a.stage](a)
+
+
+if __name__ == "__main__":
+    main()
