@@ -7,6 +7,12 @@ Datasets (DATASETS below):
   zebrafish  untreated cryoinjury Ctrl -> 3 -> 7 -> 30 dpi (3 fitted pairs, 140,379 cells). Morphine / IWR-1 not read.
   ltl331     GSE297328, the LTL331 PDX before castration, 2-16 weeks after castration, relapsed LTL331R at 20 and 22 weeks
              (7 fitted adjacent pairs, the authors' 51,726 QC cells). One sample per time point.
+  franca_per Franca et al. 2024 HGSOC PDX persistence / dose response (GSE247690): vehicle and talazoparib 0.13, 0.23,
+             0.33, 0.66 mg/kg, 2 tumours each, 8,757 cells. 7 fitted pairs: vehicle -> each dose, and between adjacent
+             doses. The dose axis is a correspondence between dose arms, not a time course.
+  franca_res Franca et al. 2024 HGSOC PDX resistance (GSE247690): passage-1 vehicle, passage-1 resistant R1,
+             passage-3 resistant R3 and the passage-3 vehicle arm R3V, 26,005 cells. 4 fitted pairs.
+             Both Franca entries keep every authors' QC-passed cell; is_g1 marks the subset the authors analysed.
 
 Stages (TACC, CPU; every stage uses every cell of the dataset's fitted pairs, no subsample):
   cells  One joint display embedding of all time points, the visualisation recipe of
@@ -63,6 +69,20 @@ PCA_MARKERS = (
     "FOXJ1", "DNAH5", "YAP1", "JUN", "FOS", "HSPA1A", "MT-CO1")
 
 
+FRANCA_MARKERS = (
+    # Fig. 4f of the paper (pdx_per.R genes_to_show, line 528)
+    "SOX17", "PAX8", "WT1", "KRT8", "CDKN2A", "IFI6", "IFI27", "IFITM3", "VIM", "CD44", "SMAD3", "DDIT4", "CITED2",
+    "SGK1", "PGK1", "PFKP", "ACLY", "SCD", "MBOAT7", "SREBF1", "CTPS1", "TYMS", "GPX4", "STEAP3", "FTL", "SOD2",
+    "GGH", "GSTM3", "PRDX1", "CYP1B1", "TXNRD1", "NQO1", "SQSTM1", "NFE2L2",
+    # Extended Data Fig. 9f, the dose-dependent genes (pdx_per.R genes_to_show, line 459)
+    "LDHB", "ENO1", "GAPDH", "PARP1", "PEG10", "PCNA", "CRABP2", "LDHA", "CYC1", "HMGCR", "CDK4", "XPO1", "XRCC6",
+    "STAT2", "MX1", "JAK1", "PARP14", "NFKBIA", "SOX2", "NPC2", "QSOX1", "KLF4", "PHLDA2", "PLK2", "FTH1", "DCXR",
+    # the authors' PDX FeaturePlot genes (pdx_per.R 34 / 60, pdx_adapt.R 72)
+    "NOV", "NDRG1", "RPL37", "UXT", "B2M", "STAT1", "CRABP1", "MYC",
+    # proliferation, so the authors' G1 restriction can be seen rather than assumed
+    "MKI67", "TOP2A", "CCNB1", "CDK1", "AURKB")
+
+
 def heart_of(library: str) -> str:
     """H8a / H8v, Hr2a / Hr2b, Hr6a / Hr6v, Hr7a / Hr7v are one heart each (CELL_AUDIT section 5)."""
     return re.sub(r"(?<=\d)[abv]$", "", library)
@@ -92,6 +112,33 @@ DATASETS = {
         keep=("orig.ident", "timepoint", "phase_castration", "is_regrowth", "phase", "S_score", "G2M_score", "latent_time",
               "percent.mt", "nCount_RNA", "nFeature_RNA"),
         replicate=None, replicate_name="sample", mito_prefix="MT-", markers=PCA_MARKERS, orthologs=False),
+    "franca_per": dict(
+        ot="franca_pdx", manifest="franca_pdx",
+        pairs=(("V-D1", "FrancaPDX_per_V_to_D1", "per_V", "per_D1"),
+               ("V-D2", "FrancaPDX_per_V_to_D2", "per_V", "per_D2"),
+               ("V-D3", "FrancaPDX_per_V_to_D3", "per_V", "per_D3"),
+               ("V-D4", "FrancaPDX_per_V_to_D4", "per_V", "per_D4"),
+               ("D1-D2", "FrancaPDX_per_D1_to_D2", "per_D1", "per_D2"),
+               ("D2-D3", "FrancaPDX_per_D2_to_D3", "per_D2", "per_D3"),
+               ("D3-D4", "FrancaPDX_per_D3_to_D4", "per_D3", "per_D4")),
+        # author_cluster first: the authors' persistence clusters 0-4, defined for their G1 cells only ("" elsewhere)
+        id_col="cell_uid", labels=("author_cluster", "condition"),
+        keep=("cell", "sample", "gsm", "replicate", "dose_mg_kg", "passage", "platform", "is_g1", "experiment",
+              "author_nCount_RNA", "author_nFeature_RNA", "author_percent_mt", "n_counts", "n_genes", "mito_fraction"),
+        replicate=lambda o: o["sample"].astype(str), replicate_name="tumour",
+        mito_prefix="MT-", markers=FRANCA_MARKERS, orthologs=False, programs_format="franca"),
+    "franca_res": dict(
+        ot="franca_pdx", manifest="franca_pdx",
+        pairs=(("V-R1", "FrancaPDX_res_V_to_R1", "res_V", "res_R1"),
+               ("V-R3", "FrancaPDX_res_V_to_R3", "res_V", "res_R3"),
+               ("R1-R3", "FrancaPDX_res_R1_to_R3", "res_R1", "res_R3"),
+               ("R3V-R3", "FrancaPDX_res_R3V_to_R3", "res_R3V", "res_R3")),
+        # author_cluster first: the authors' resistance clusters 5-9, defined for their G1 cells only ("" elsewhere)
+        id_col="cell_uid", labels=("author_cluster", "condition"),
+        keep=("cell", "sample", "gsm", "replicate", "dose_mg_kg", "passage", "platform", "is_g1", "experiment",
+              "author_nCount_RNA", "author_nFeature_RNA", "author_percent_mt", "n_counts", "n_genes", "mito_fraction"),
+        replicate=lambda o: o["sample"].astype(str), replicate_name="tumour",
+        mito_prefix="MT-", markers=FRANCA_MARKERS, orthologs=False, programs_format="franca"),
 }
 SEED = 0
 MIN_DETECT = 0.10
@@ -167,12 +214,21 @@ def gene_sets(cfg, a, genes: pd.Index) -> dict[str, list[str]]:
         zf = set(o.zf[o.hs.isin(hs)]) if o is not None else hs
         out[f[0]] = sorted(zf & set(genes))
     if a.programs:
-        t = pd.read_csv(a.programs, sep="\t", skiprows=4, dtype=str).dropna()
-        t = t[t.source.isin(["canonical_annotation", "Fig2D_program_panel"])]
-        for (s, g), d in t.groupby(["source", "group"]):
-            gs = sorted(set(d.gene.str.strip()) & set(genes))
-            if d.gene.nunique() >= 3:
-                out[f"AUTHORS_{s}_{g}".replace(" ", "_")] = gs
+        if cfg.get("programs_format") == "franca":
+            # 05_franca_pdx_reference.py writes a plain set/gene table (Supplementary Tables 1, 7 and 8 and the
+            # published panel gene lists); every set is kept, named as deposited
+            t = pd.read_csv(a.programs, sep="\t", dtype=str).dropna()
+            for name, d in t.groupby("set"):
+                gs = sorted(set(d.gene.str.strip()) & set(genes))
+                if d.gene.nunique() >= 3:
+                    out[str(name)] = gs
+        else:
+            t = pd.read_csv(a.programs, sep="\t", skiprows=4, dtype=str).dropna()
+            t = t[t.source.isin(["canonical_annotation", "Fig2D_program_panel"])]
+            for (s, g), d in t.groupby(["source", "group"]):
+                gs = sorted(set(d.gene.str.strip()) & set(genes))
+                if d.gene.nunique() >= 3:
+                    out[f"AUTHORS_{s}_{g}".replace(" ", "_")] = gs
     return out
 
 

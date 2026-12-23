@@ -11,6 +11,7 @@
 #   sbatch -J zf_deg    lineage_validation/app_full_20261220/tacc/app_tables.slurm zebrafish deg gsea
 #   sbatch -J zf_links  lineage_validation/app_full_20261220/tacc/app_tables.slurm zebrafish links
 #   sbatch -J ltl_all   lineage_validation/app_full_20261220/tacc/app_tables.slurm ltl331 cells deg gsea links
+#   sbatch -J fper_all  lineage_validation/app_full_20261220/tacc/app_tables.slurm franca_per cells deg gsea links
 # No set -e / -u / pipefail (TACC rules).
 
 O=/scratch/10119/ghzheng/OT_project
@@ -26,6 +27,7 @@ export OMP_NUM_THREADS=16 OPENBLAS_NUM_THREADS=16 MKL_NUM_THREADS=16 NUMBA_NUM_T
 extra=""
 [ "$ds" = "zebrafish" ] && extra="--orth $R/reference/zfin_human_orthos.txt"
 [ "$ds" = "ltl331" ] && extra="--programs $R/reference/Sar2026_TableS2_markers.tsv"
+case "$ds" in franca_per|franca_res) extra="--programs $R/reference/franca2024_programs.tsv";; esac
 echo "job ${SLURM_JOB_ID:-local} $ds on $(hostname); commit $(git rev-parse --short HEAD); $(date -Iseconds)"
 fail=0
 for st in "$@"; do

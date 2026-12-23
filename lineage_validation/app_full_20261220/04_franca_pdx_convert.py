@@ -14,8 +14,9 @@ the authors' code (yanailab/drug-resistance, pdx_per.R) loads data_all_g1_raw_r{
 
 Written per sample (counts are the authors' QC-passed cells, unchanged):
   h5ad/<experiment>_<sample>.h5ad   X = integer counts (cells x genes, CSR int32), var_names = the deposited gene
-                                    symbols, obs_names = the deposited barcode_sample string.
-  obs: cell, experiment, sample, gsm, condition, replicate, dose_mg_kg, passage, platform, is_g1,
+                                    symbols, obs_names = cell_uid.
+  obs: cell_uid (experiment_barcode_sample; the deposited barcode_sample repeats between experiments), cell,
+       experiment, sample, gsm, condition, replicate, dose_mg_kg, passage, platform, is_g1,
        author_cluster (the authors' cluster id for G1 cells, "" otherwise), author_nCount_RNA, author_nFeature_RNA,
        author_percent_mt (the authors' values for G1 cells, NaN otherwise), n_counts, n_genes, mito_fraction (recomputed
        here from the deposited matrix).
@@ -149,7 +150,10 @@ def convert(exp: str, a) -> dict:
     rows = []
     for s, (gsm, cond, repl, dose, passage) in SAMPLES[exp].items():
         m = np.flatnonzero(suffix == s)
-        o = pd.DataFrame({"cell": pd.Index(cells)[m], "experiment": exp, "sample": s, "gsm": gsm, "condition": cond,
+        # the deposited barcode_sample string repeats between the two experiments (both have a V1 and a V2), so a
+        # unique id carries the experiment; "cell" keeps the deposited value for traceability
+        o = pd.DataFrame({"cell_uid": [f"{exp}_{c}" for c in pd.Index(cells)[m]],
+                          "cell": pd.Index(cells)[m], "experiment": exp, "sample": s, "gsm": gsm, "condition": cond,
                           "replicate": str(repl), "dose_mg_kg": dose, "passage": passage, "platform": PLATFORM[exp],
                           "is_g1": is_g1[m],
                           "author_cluster": cl.reindex(pd.Index(cells)[m]).fillna("").to_numpy(),
@@ -157,7 +161,7 @@ def convert(exp: str, a) -> dict:
                           "author_nFeature_RNA": an.nFeature_RNA.reindex(pd.Index(cells)[m]).to_numpy(),
                           "author_percent_mt": an["percent.mt"].reindex(pd.Index(cells)[m]).to_numpy(),
                           "n_counts": tot[m], "n_genes": ngene[m], "mito_fraction": mito[m]})
-        o.index = o.cell.to_numpy()
+        o.index = o.cell_uid.to_numpy()
         A = ad.AnnData(X=X[m].copy(), obs=o, var=pd.DataFrame(index=pd.Index(genes)))
         p = out_h5 / f"{exp}_{s.replace('.', '')}.h5ad"
         A.write_h5ad(p, compression="gzip")

@@ -17,6 +17,7 @@ R=$O/app_full_20261220
 D=$O/data/franca2024_pdx
 repo=${CONFIDENCEOT_REPO:-$O/code/ConfidenceOT}
 py=$O/envs/otdb_otbench/bin/python
+gpu_py=/scratch/10119/ghzheng/conda_envs/confidenceot_20261123/bin/python   # has openpyxl, for the xlsx reference step
 cd "$repo" || exit 1
 mkdir -p "$R/logs" "$D/h5ad" "$D/audit" || exit 1
 export OMP_NUM_THREADS=8 OPENBLAS_NUM_THREADS=8 MKL_NUM_THREADS=8
@@ -36,6 +37,13 @@ if [ $fail -eq 0 ]; then
     grep -E "Elapsed|Maximum resident|Error|Traceback" "$R/logs/prep_franca_pdx_${SLURM_JOB_ID:-local}.log" | cut -c1-250
     tail -n 15 "$R/logs/prep_franca_pdx_${SLURM_JOB_ID:-local}.log" | cut -c1-250
 fi
+echo "=== authors' reference sets $(date -Iseconds)"
+mkdir -p "$R/reference"
+"$gpu_py" -I lineage_validation/app_full_20261220/05_franca_pdx_reference.py \
+    --xlsx "$D/paper/41586_2024_7690_MOESM3_ESM.xlsx" --out "$R/reference" \
+    > "$D/logs/reference_${SLURM_JOB_ID:-local}.log" 2>&1
+rc=$?; echo "reference exit $rc"; [ $rc -eq 0 ] || fail=1
+cut -c1-120 "$D/logs/reference_${SLURM_JOB_ID:-local}.log" | tail -n 30
 if [ $fail -eq 0 ]; then
     echo "=== audit $(date -Iseconds)"
     "$py" -I lineage_validation/app_full_20261220/03_audit_inputs.py --inputs "$R/inputs" --out "$R/audit" \
