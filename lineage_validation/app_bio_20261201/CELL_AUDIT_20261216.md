@@ -389,10 +389,14 @@ the sample ids are kept experiment-prefixed everywhere, and the per-cell id is `
 
 ### 7.3 What `metadata_g1` means, and which cells the authors dropped
 
-**`g1` is the G1 cell-cycle phase. Verified, not assumed.** Two independent sources agree:
+**`g1` is the G1 cell-cycle phase. Verified three ways, not assumed.**
 - Methods: phases are assigned with Seurat `CellCycleScoring`; the authors state that cell-cycle effects dominate for
   all samples and that they then took the G1 cells for further analysis.
 - The published code loads `data_all_g1_raw_r{1,2}.rda` (`pdx_per.R`) and `pdx_adapted_raw_g1.rda` (`pdx_adapt.R`).
+- The selection itself is `basic_functions/seurat_wrapper.R::get_g1_cells`, which is exactly
+  `meta.data$Phase == "G1"` after `CellCycleScoring` with the Regev-lab S and G2M gene lists. **No other filter sits
+  between the deposited matrix and the `_g1` object**, so a QC-passed cell is absent from `metadata_g1` if and only
+  if its phase call was S or G2M.
 
 So the cells excluded from the authors' final analysis are **the S and G2M cells**, and the reason is cell-cycle
 dominance, not quality.
@@ -445,6 +449,26 @@ replicate-1 samples (V1, D1.1 … D4.1) and replicate-2 samples (V2, D1.2 … D4
 batch correction to the resistance experiment. Our fits use the frozen W_full + symmetric min MNN gate for every unit,
 the same as every other application; no dataset-specific correction is added.
 
+**What the restriction costs, and a claim it makes testable.** The fraction of cells the authors kept is itself a
+dose and passage response, and their analysis cannot see it:
+
+| Persistence | V | D1 (0.13) | D2 (0.23) | D3 (0.33) | D4 (0.66) |
+|---|---|---|---|---|---|
+| G1 fraction | 0.485 | 0.552 | 0.602 | 0.599 | 0.588 |
+
+| Resistance | V (P1) | R1 (P1) | R3.V (P3 vehicle) | R3 (P3) |
+|---|---|---|---|---|
+| G1 fraction | 0.493 | 0.484 | 0.391 | 0.364 |
+
+(From the sample tables of 7.2; these are counts, not a model.) In the dose experiment the G1 fraction rises with any
+talazoparib dose and saturates by D2; in the resistance experiment the passage-3 tumours are the **least** G1, i.e.
+the most proliferative, whether or not they were treated in that passage.
+
+This connects to a result the authors themselves report **in vitro only**: in Kuramochi under olaparib, the higher
+dose gave a larger G1 fraction and a smaller S fraction than the lower dose (Supplementary Fig. 2d; their
+Supplementary Discussion calls it a possible "stress endurance mode"). They never tested it in the PDX, because the
+PDX analysis starts after the non-G1 cells are gone. Keeping those cells is what lets us look.
+
 ### 7.5 What the paper uses SOX17, CD44, SOX2, KLF4, CDKN2A and MX1 for
 
 Checked against the article text and the authors' code before any analysis.
@@ -457,6 +481,12 @@ Checked against the article text and the authors' code before any analysis.
 | **KLF4** | in vitro Kuramochi module D, with CD44, as a stemness marker; **and** in the PDX dose-trend panel of ED Fig. 9f | no experiment manipulates it |
 | **SOX2** | **not in the article text.** It appears only in the authors' PDX code: a dose-trend gene label in ED Fig. 9f and a FeaturePlot gene on the persistence replicate-2 UMAP | a displayed dose-trend gene, nothing more |
 | **MX1** | **not in the article text.** Same as SOX2: a labelled gene of the ED Fig. 9f dose-trend heat map (with STAT2, IFI27, JAK1, PARP14, NFKBIA — the interferon block) | a displayed dose-trend gene |
+
+**Where each claim is actually tested.** SOX17 is the only one of the six with a functional experiment, and it is
+**in vitro**: overexpression in the adapted T320 line (ED Fig. 6a, full blot in Supplementary Fig. 6) and shRNA
+knockdown (ED Fig. 6c, Supplementary Fig. 7). SNAI2/Slug is likewise overexpressed in vitro with CD44 read out
+(ED Fig. 6l, Supplementary Fig. 8). **In the PDX none of the six is manipulated**: there, SOX17 and CD44 are
+immunofluorescence and transcript only.
 
 So **SOX2 and MX1 carry no claim in this paper**; treating them as named markers of a state would misread it. The
 SOX17-versus-CD44 heterogeneity is an **immunofluorescence** result on **one replicate per tumour** (the Methods state
