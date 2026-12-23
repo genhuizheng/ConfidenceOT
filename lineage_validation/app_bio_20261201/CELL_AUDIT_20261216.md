@@ -298,3 +298,189 @@ solution to float64 rounding in all 157 units where both ran, and the code path 
   - the input manifests and `prep/` tables;
   - the audit;
   - `summary_all_units.tsv` and `summary_datasets.tsv`.
+
+## 7. França et al. 2024 HGSOC PDX, GSE247690 (started 2026-12-23)
+
+New application (user 2026-12-23): the in-vivo arm of Starvaggi França *et al.*, *Nature* (2024), "Cellular
+adaptation to cancer therapy along a resistance continuum" (doi 10.1038/s41586-024-07690-9, PMID 38987605,
+PMC11925205, code
+`github.com/yanailab/drug-resistance`). A BRCA2-mutant high-grade serous ovarian cancer PDX (Cybulska *et al.* 2018,
+ID 66799) in NSG mice, treated with the PARP inhibitor **talazoparib**.
+
+This is **not** the same data as the França sets already in the project. Those are the in-vitro lines
+(`franca_kuramochi` GSE206125, `kuramochi_acute_adapted` GSE247688, `franca_a375`, `franca_pc9`) and they stay as they
+are. It is also not the LTL331 prostate PDX of section 6.
+
+### 7.1 Acquisition
+
+| Item | Where | Note |
+|---|---|---|
+| Series metadata | `data/franca2024_pdx/geo/GSE247690_family.soft.gz`, `GSE247691_family.soft.gz` | GSE247691 is the SuperSeries (8 SubSeries: GSE206125, GSE247684-GSE247690) |
+| Counts and metadata | `data/franca2024_pdx/raw/` | the four series-level supplementary files, below |
+| Paper supplementary | `data/franca2024_pdx/paper/` | Supplementary Information PDF (MOESM1) and Supplementary Tables xlsx (MOESM3), from `static-content.springer.com` |
+| Authors' code | `data/franca2024_pdx/code_yanailab/` | `github.com/yanailab/drug-resistance`, HEAD d72c71d |
+
+**All four deposited files pass `gzip -t`.**
+
+| File | Bytes | md5 |
+|---|---|---|
+| `GSE247690_pdx_persistence_counts_all.csv.gz` | 23,024,271 | `fb6da58a6d813969593204dfe046b152` |
+| `GSE247690_pdx_persistence_metadata_g1.tsv.gz` | 106,785 | `fa9ec84bbba019d13184e28f2994d848` |
+| `GSE247690_pdx_resistance_counts_all.csv.gz` | 64,349,764 | `b05570c0a10b7a53f221c3fc1d7e9e8b` |
+| `GSE247690_pdx_resistance_metadata_g1.tsv.gz` | 227,324 | `173ccca18f1b24fd42696a3f2252c24f` |
+
+Paper files: MOESM1 PDF `66c8aa23bccfb4669f5b333392163f71`, MOESM3 xlsx `4ffdd45e60b26ad46a38ca23e9d7e07e`.
+
+**No per-sample file exists.** `!Sample_supplementary_file_1 = NONE` for all 17 GSMs; every cell is in one of the two
+series-level `genes x cells` CSVs, with the sample id appended to each barcode. **Cell counts before the authors' QC
+cannot be recovered**: GEO carries no unfiltered matrix, only SRA reads. Everything below is post-QC.
+
+**Fig. 4 and Extended Data Fig. 9 source data: there is none.** The article lists Supplementary Information, 16
+Supplementary Tables and the Metabolomics Workbench deposit ST003102; it carries no Source Data file for Fig. 4 or
+ED Fig. 9. The underlying numbers that exist are Supplementary Table 7 (persistence cluster markers) and Table 8
+(resistance cluster markers), which are what Fig. 4f is drawn from.
+
+### 7.2 The 17 samples
+
+Human tumour versus mouse stroma: CellRanger v3.1.0 in multi-species mode on a combined hg38/GRCh38 + mm10/GRCm39
+reference; the authors kept only cells assigned to human and deposited only those. The deposited matrices carry human
+symbols only, so this cannot be re-checked from the deposit — it is recorded, not verified.
+
+**Persistence / dose response (Illumina NextSeq 500, 10 samples).** Mice randomised at 100–200 mm³; talazoparib
+5 days a week by oral gavage; **treated tumours collected after 50–57 days, vehicles at the humane endpoint**.
+
+| GSM | GEO title | sample | condition | dose mg/kg | replicate | cells (authors' QC) | of which G1 |
+|---|---|---|---|---|---|---|---|
+| GSM7898945 | vehicle_V1_per | V1 | V | 0 | 1 | 1,662 | 765 |
+| GSM7898946 | vehicle_V2_per | V2 | V | 0 | 2 | 1,016 | 533 |
+| GSM7898947 | persister_D1-1 | D1.1 | D1 | 0.13 | 1 | 930 | 472 |
+| GSM7898948 | persister_D1-2 | D1.2 | D1 | 0.13 | 2 | 824 | 496 |
+| GSM7898949 | persister_D2-1 | D2.1 | D2 | 0.23 | 1 | 673 | 417 |
+| GSM7898950 | persister_D2-2 | D2.2 | D2 | 0.23 | 2 | 884 | 520 |
+| GSM7898951 | persister_D3-1 | D3.1 | D3 | 0.33 | 1 | 763 | 427 |
+| GSM7898952 | persister_D3-2 | D3.2 | D3 | 0.33 | 2 | 406 | 273 |
+| GSM7898953 | persister_D4-1 | D4.1 | D4 | 0.66 | 1 | 550 | 347 |
+| GSM7898954 | persister_D4-2 | D4.2 | D4 | 0.66 | 2 | 1,049 | 593 |
+| | | | | | **total** | **8,757** | **4,843** |
+
+**Resistance / serial passaging (Illumina NovaSeq 6000, 7 samples).** Talazoparib 0.33 mg/kg. Passage 1: treatment
+caused remission, was interrupted, tumours relapsed, treatment was re-introduced and the tumours no longer regressed
+— that is R1. One passage-1 replicate (R1\*) was re-implanted for passage 2 (**R2, never sequenced**) and then for
+passage 3, which produced two treated tumours (R3.1, R3.2) and one vehicle tumour (R3.V).
+
+| GSM | GEO title | sample | condition | treatment | passage | cells (authors' QC) | of which G1 |
+|---|---|---|---|---|---|---|---|
+| GSM7898938 | vehicle_V1 | V1 | V | vehicle | 1 | 3,702 | 1,555 |
+| GSM7898939 | vehicle_V2 | V2 | V | vehicle | 1 | 2,719 | 1,611 |
+| GSM7898940 | resistant_R1-1 | R1.1 | R1 | talazoparib | 1 | 1,150 | 550 |
+| GSM7898941 | resistant_R1-2 | R1.2 | R1 | talazoparib | 1 | 2,686 | 1,306 |
+| GSM7898942 | resistant_R3-V | R3.V | R3V | vehicle | 3 | 5,855 | 2,292 |
+| GSM7898943 | resistant_R3-1 | R3.1 | R3 | talazoparib | 3 | 5,239 | 1,930 |
+| GSM7898944 | resistant_R3-2 | R3.2 | R3 | talazoparib | 3 | 4,654 | 1,674 |
+| | | | | | **total** | **26,005** | **10,918** |
+
+Cell counts are the columns of the deposited matrices, split on the barcode suffix; G1 counts are the rows of the
+`metadata_g1` files. The per-sample totals above come from the headers directly and are re-derived by
+`04_franca_pdx_convert.py` into `audit/samples.tsv`. The persistence V1 figure (1,662) includes the first header
+field, which the quick suffix tally skipped.
+
+**`V1` and `V2` are different animals in the two experiments** — different GSMs, different sequencing platforms — so
+the sample ids are kept experiment-prefixed everywhere, and the per-cell id is `cell_uid = <experiment>_<barcode>_<sample>`.
+
+### 7.3 What `metadata_g1` means, and which cells the authors dropped
+
+**`g1` is the G1 cell-cycle phase. Verified, not assumed.** Two independent sources agree:
+- Methods: phases are assigned with Seurat `CellCycleScoring`; the authors state that cell-cycle effects dominate for
+  all samples and that they then took the G1 cells for further analysis.
+- The published code loads `data_all_g1_raw_r{1,2}.rda` (`pdx_per.R`) and `pdx_adapted_raw_g1.rda` (`pdx_adapt.R`).
+
+So the cells excluded from the authors' final analysis are **the S and G2M cells**, and the reason is cell-cycle
+dominance, not quality.
+
+| Experiment | Cells passing the authors' QC | In `metadata_g1` | Dropped by the G1 restriction |
+|---|---|---|---|
+| Persistence | 8,757 | 4,843 | 3,914 (44.7%) |
+| Resistance | 26,005 | 10,918 | 15,087 (58.0%) |
+
+The authors' QC itself, applied before deposit (GEO data processing): mitochondrial fraction < 20%, > 500 genes, and
+> 1,000 UMIs (persistence) or > 500 UMIs (resistance).
+
+**Decision for this application: every cell that passed the authors' QC enters the OT; the G1 restriction is carried
+as the label `is_g1` and is not applied.** Reasons: the standing rule is every cell with no label-first selection; a
+cycling fraction under a PARP inhibitor *is* part of the drug response, and removing more than half the cells would
+remove it; and ConfidenceOT's gate is built for populations present on one side only. The authors' cluster id
+(`author_cluster`: persistence 0–4, resistance 5–9) is carried where it exists and is empty for the other cells, so
+every panel can be read either way. A G1-only refit is 11 extra units and cheap if the user wants the paper's exact
+cell set as the primary.
+
+### 7.4 OT pairing from the paper's design
+
+The two experiments are never mixed. Replicates of one condition are **pooled into one side**: the design randomises
+cohorts of mice, so no dose tumour is the descendant of a particular vehicle tumour and matching replicate numbers
+would invent a pairing.
+
+| Unit | Experiment | Kind | Source → target |
+|---|---|---|---|
+| `FrancaPDX_per_V_to_D1` | persistence | primary | vehicle → talazoparib 0.13 mg/kg |
+| `FrancaPDX_per_V_to_D2` | persistence | primary | vehicle → 0.23 mg/kg |
+| `FrancaPDX_per_V_to_D3` | persistence | primary | vehicle → 0.33 mg/kg |
+| `FrancaPDX_per_V_to_D4` | persistence | primary | vehicle → 0.66 mg/kg |
+| `FrancaPDX_per_D1_to_D2` | persistence | auxiliary | 0.13 → 0.23 mg/kg |
+| `FrancaPDX_per_D2_to_D3` | persistence | auxiliary | 0.23 → 0.33 mg/kg |
+| `FrancaPDX_per_D3_to_D4` | persistence | auxiliary | 0.33 → 0.66 mg/kg |
+| `FrancaPDX_res_V_to_R1` | resistance | primary | passage-1 vehicle → passage-1 resistant |
+| `FrancaPDX_res_V_to_R3` | resistance | primary | passage-1 vehicle → passage-3 resistant |
+| `FrancaPDX_res_R1_to_R3` | resistance | primary | passage-1 resistant → passage-3 resistant |
+| `FrancaPDX_res_R3V_to_R3` | resistance | primary | passage-3 vehicle arm → passage-3 treated, same lineage |
+
+- The **between-dose units are a correspondence between dose arms, not time evolution**: D1 and D2 are different
+  cohorts of mice sampled once, not one cohort followed.
+- **R3.V is the vehicle arm of passage 3 inside the resistant lineage**, not the initial vehicle. `V → R3` asks what
+  survives three passages of therapy; `R3.V → R3` asks what the drug does to the already-resistant tumour in the same
+  passage. Both are formed and they are not interchangeable.
+- **R2 does not exist as data** and is not invented.
+
+Known confound, recorded not corrected: in the persistence experiment the authors found a batch effect between their
+replicate-1 samples (V1, D1.1 … D4.1) and replicate-2 samples (V2, D1.2 … D4.2) and applied fastMNN; they applied no
+batch correction to the resistance experiment. Our fits use the frozen W_full + symmetric min MNN gate for every unit,
+the same as every other application; no dataset-specific correction is added.
+
+### 7.5 What the paper uses SOX17, CD44, SOX2, KLF4, CDKN2A and MX1 for
+
+Checked against the article text and the authors' code before any analysis.
+
+| Gene | Where it is used | What it is used for |
+|---|---|---|
+| **SOX17** | PDX, immunofluorescence (Fig. 4g, ED Fig. 9e) **and** scRNA-seq (Fig. 4f) | HGSOC lineage / differentiation marker, with PAX8 and WT1. Kept in the persistence samples and in resistance clusters 5, 6, 8; lost in cluster 9. In R3.2 the poorly differentiated regions are SOX17-weak |
+| **CD44** | PDX immunofluorescence (Fig. 4g, ED Fig. 9e) and transcript (Fig. 4f) | plasticity / stemness marker. CD44-high, SOX17-weak regions mark the poorly differentiated part of the biphasic R3.2 tumour; CD44 transcript is high in resistance cluster 9 |
+| **CDKN2A** | in vitro Kuramochi (Fig. 3a: a deleted region over the CDKN2A/B locus, WES-validated, no functional test) **and** PDX (Fig. 4f: high in persistence cluster 4, lost in resistance cluster 9) | linked by the authors to growth arrest; the deletion is a genetic correlate, not a demonstrated mechanism |
+| **KLF4** | in vitro Kuramochi module D, with CD44, as a stemness marker; **and** in the PDX dose-trend panel of ED Fig. 9f | no experiment manipulates it |
+| **SOX2** | **not in the article text.** It appears only in the authors' PDX code: a dose-trend gene label in ED Fig. 9f and a FeaturePlot gene on the persistence replicate-2 UMAP | a displayed dose-trend gene, nothing more |
+| **MX1** | **not in the article text.** Same as SOX2: a labelled gene of the ED Fig. 9f dose-trend heat map (with STAT2, IFI27, JAK1, PARP14, NFKBIA — the interferon block) | a displayed dose-trend gene |
+
+So **SOX2 and MX1 carry no claim in this paper**; treating them as named markers of a state would misread it. The
+SOX17-versus-CD44 heterogeneity is an **immunofluorescence** result on **one replicate per tumour** (the Methods state
+the staining was done in triplicate and one representative replicate is shown), supported by transcript levels in
+Fig. 4f. Anything we add from the transcriptome is a separate, weaker line of evidence and is reported as such.
+
+### 7.6 The authors' own gene sets, as used here
+
+`05_franca_pdx_reference.py` copies them without re-derivation into `app_full_20261220/reference/`:
+- **Modules A–F** (Supplementary Table 1), derived in vitro in Kuramochi by a Neftel-style procedure over G1 cells.
+  Fig. 4e is the overlap of each PDX cluster's up-genes with these modules. Module A is the lineage block (SOX17,
+  PAX8, WT1, KRT8, DSP, IFI6, IFI27) that is lost along the continuum; D is the plasticity block (CD44, KLF4, SNAI2,
+  VIM, SMAD3); E and F are the metabolic / translational blocks.
+- **PDX cluster markers**: Supplementary Table 7 (persistence clusters 0–4) and Table 8 (resistance clusters 5–9).
+- **Panel gene lists** of Fig. 4f and ED Fig. 9f, copied from `pdx_per.R`.
+Hallmark GSEA is the project standard and is used in addition, never instead.
+
+### 7.7 Code and status
+
+- `lineage_validation/app_full_20261220/04_franca_pdx_convert.py` — deposit → one h5ad per GSM, with the audit.
+- `lineage_validation/app_full_20261220/05_franca_pdx_reference.py` — the authors' sets.
+- `01_prepare.py franca_pdx` — the 11 units above.
+- `02_ot.py` unchanged, run through `tacc/ot.slurm franca_pdx` under the frozen configuration of section 6.
+- `10_application_tables.py` entries `franca_per` and `franca_res`.
+- `tacc/franca_pdx_prep.slurm` — convert → reference → prepare → input audit.
+
+**Status: scripts committed (b76d71b, 40fa627), nothing run on TACC yet.**
