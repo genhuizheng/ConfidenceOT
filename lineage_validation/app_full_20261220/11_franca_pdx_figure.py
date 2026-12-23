@@ -40,19 +40,23 @@ RES_ORDER = ["res_V", "res_R1", "res_R3V", "res_R3"]
 RES_LABEL = {"res_V": "Vehicle P1", "res_R1": "R1 (P1)", "res_R3V": "R3.V (P3 vehicle)", "res_R3": "R3 (P3)"}
 PER_COL = {"per_V": "#3C6E9E", "per_D1": "#8FB2C6", "per_D2": "#D9B48A", "per_D3": "#C0803C", "per_D4": "#A24A28"}
 RES_COL = {"res_V": "#3C6E9E", "res_R1": "#C0803C", "res_R3V": "#4E8A6B", "res_R3": "#A24A28"}
-CL_COL = ["#4C72A8", "#5E9E7E", "#C9A227", "#C0724A", "#8E5A9E", "#4C72A8", "#5E9E7E", "#C9A227", "#C0724A", "#8E5A9E"]
-GATE_COL = {True: "#2C6E9B", False: "#C0392B"}
-NOCALL = "#D9DCDF"
+# the authors' clusters live on their own axes and key; a violet-teal family, so no cluster swatch can be mistaken
+# for a condition swatch of the blue-to-brick treatment ramp
+CL_COL = ["#3F3A6E", "#7A6FB5", "#1F6F6F", "#6FBFA8", "#A05FA8",
+          "#3F3A6E", "#7A6FB5", "#1F6F6F", "#6FBFA8", "#A05FA8"]
+GATE_COL = {True: "#5F666B", False: "#C0392B"}          # retained (majority) / rejected (highlight)
+NOCALL = "#E3E6E8"                                       # cell not on this side of the pair
+MOD_COL = {"A": "#2C6E9B", "B": "#4E8A6B", "C": "#C9A227", "D": "#A24A28", "E": "#7D3C98", "F": "#37536B"}
 MODULES = [f"score__AUTHORS_Module_{m}" for m in "ABCDEF"]
 
 EXP = {
     "per": dict(ds="franca_per", order=PER_ORDER, label=PER_LABEL, col=PER_COL, clusters=list("01234"),
                 pairs=["V-D1", "V-D2", "V-D3", "V-D4", "D1-D2", "D2-D3", "D3-D4"],
                 primary=["V-D1", "V-D2", "V-D3", "V-D4"], axis="talazoparib dose (mg kg$^{-1}$)",
-                title="Persistence: dose response"),
+                short="Persistence", title="Persistence (dose response)"),
     "res": dict(ds="franca_res", order=RES_ORDER, label=RES_LABEL, col=RES_COL, clusters=list("56789"),
                 pairs=["V-R1", "V-R3", "R1-R3", "R3V-R3"], primary=["V-R1", "V-R3", "R1-R3", "R3V-R3"],
-                axis="tumour", title="Resistance: serial passaging"),
+                axis="tumour", short="Resistance", title="Resistance (serial passaging)"),
 }
 UNIT_OF = {"V-D1": "FrancaPDX_per_V_to_D1", "V-D2": "FrancaPDX_per_V_to_D2", "V-D3": "FrancaPDX_per_V_to_D3",
            "V-D4": "FrancaPDX_per_V_to_D4", "D1-D2": "FrancaPDX_per_D1_to_D2", "D2-D3": "FrancaPDX_per_D2_to_D3",
@@ -136,57 +140,76 @@ def arrow(ax, x0, y0, x1, y1, col=S.INK, ls="-", lw=None):
 
 
 # --------------------------------------------------------------------------------------------------------- panel a
+def tree(ax, x0, ytop, centres, rise=4):
+    """One parent node fanning to the box centres: a riser, a horizontal bus, and a drop per box."""
+    ax.plot([x0, x0], [ytop + rise / 2, ytop + rise], color=S.SUBTLE, lw=S.LW_ARROW, solid_capstyle="round")
+    ax.plot([x0, max(centres)], [ytop + rise, ytop + rise], color=S.SUBTLE, lw=S.LW_ARROW, solid_capstyle="round")
+    for c in centres:
+        arrow(ax, c, ytop + rise, c, ytop, col=S.SUBTLE)
+
+
 def panel_a(D, out):
-    sh = S.Sheet(7.2, 2.95)
-    ax = sh.ax(0.05, 0.05, 7.1, 2.55); ax.set_xlim(0, 100); ax.set_ylim(0, 40); blank(ax)
-    sh.panel("a", 0.03, 2.90)
-    sh.text(0.30, 2.86, "Study design and the 11 fitted ConfidenceOT pairs (schematic; cell counts are data)",
+    """The two published experiments. The dose arms are parallel cohorts of mice, not a sequence, so the schematic
+    shows the branching only; the fitted pairs are listed beneath each design."""
+    H = 3.70
+    sh = S.Sheet(7.2, H)
+    ax = sh.ax(0.05, 0.05, 7.10, H - 0.42)
+    ax.set_xlim(0, 100); ax.set_ylim(0, 100); blank(ax)
+    sh.panel("a", 0.03, H - 0.05)
+    sh.text(0.30, H - 0.09, "Study design (schematic) and the 11 fitted ConfidenceOT pairs; cell counts are data",
             fontsize=S.FS_TITLE, va="top", ha="left", color=S.INK)
     nper = D["per"]["cells"].groupby("time").size()
     nres = D["res"]["cells"].groupby("time").size()
+    ARR = "\u2192"
 
-    sh.text(0.10, 2.45, "Persistence: one cohort per dose, 50\u201357 days of talazoparib",
+    ax.text(0, 99, "Persistence (dose response): five parallel cohorts of two mice; talazoparib five days a week; "
+            "tumours collected after 50\u201357 days, vehicles at the humane endpoint",
             fontsize=S.FS_AXLAB, va="top", ha="left", color=S.INK)
-    for i, c in enumerate(PER_ORDER):
-        box(ax, 4 + i * 18, 25, 13, 8, PER_LABEL[c] if c != "per_V" else "Vehicle",
-            PER_COL[c], sub=f"n = {nper.get(c, 0):,} cells")
-    for i in range(1, 5):
-        arrow(ax, 10, 25, 4 + i * 18 + 6.5, 33.6 if i > 1 else 25, col="#3C6E9E")
-    for i in range(1, 4):
-        arrow(ax, 4 + i * 18 + 13, 29, 4 + (i + 1) * 18, 29, col=S.SUBTLE, ls="--")
-    ax.text(50, 21.5, "solid: vehicle \u2192 dose (primary, 4 pairs)    dashed: between adjacent doses "
-            "(auxiliary, 3 pairs \u2014 cohorts, not a time course)", ha="center", va="center",
-            fontsize=S.FS_CARTOON_SM, color=S.INK)
+    box(ax, 0, 76, 17, 11, "HGSOC PDX", "#FFFFFF", sub="BRCA2 mutant", alpha=0.0)
+    ax.add_patch(plt.Rectangle((0, 76), 17, 11, facecolor="none", edgecolor=S.INK, lw=S.LW_BOX))
+    xs = [23, 38, 53, 68, 83]; w = 14
+    for x, c in zip(xs, PER_ORDER):
+        box(ax, x, 76, w, 11, "Vehicle" if c == "per_V" else f"{c[-2:]}   {PER_LABEL[c]}", PER_COL[c],
+            sub=f"{nper.get(c, 0):,} cells")
+    tree(ax, 8.5, 87, [x + w / 2 for x in xs])
+    ax.text(0, 70, "doses in mg kg$^{-1}$", fontsize=S.FS_CARTOON_SM, va="center", ha="left", color=S.SUBTLE)
+    for i, c in enumerate(PER_ORDER[1:]):
+        x = 23 + i * 19
+        ax.text(x, 70, f"Vehicle {ARR} {c[-2:]}", fontsize=S.FS_CARTOON_SM, va="center", ha="left", color="#1F4E79")
+    ax.text(0, 64, f"fitted pairs, primary: Vehicle {ARR} each dose (4).   auxiliary: D1 {ARR} D2, D2 {ARR} D3, "
+            f"D3 {ARR} D4 (3) \u2014 a correspondence between cohorts, not a time course.",
+            fontsize=S.FS_CARTOON_SM, va="center", ha="left", color=S.INK)
 
-    sh.text(0.10, 1.30, "Resistance: three passages at 0.33 mg kg$^{-1}$", fontsize=S.FS_AXLAB, va="top",
-            ha="left", color=S.INK)
-    box(ax, 4, 6, 15, 8, "Vehicle P1", RES_COL["res_V"], sub=f"n = {nres.get('res_V', 0):,}")
-    box(ax, 27, 6, 15, 8, "R1 (P1)", RES_COL["res_R1"], sub=f"n = {nres.get('res_R1', 0):,}")
-    box(ax, 50, 6, 13, 8, "R2 (P2)", "#FFFFFF", sub="not sequenced", alpha=0.0)
-    box(ax, 71, 11.5, 13, 7, "R3.V", RES_COL["res_R3V"], sub=f"n = {nres.get('res_R3V', 0):,}")
-    box(ax, 71, 2.0, 13, 7, "R3 (P3)", RES_COL["res_R3"], sub=f"n = {nres.get('res_R3', 0):,}")
-    arrow(ax, 19, 10, 27, 10, col="#3C6E9E")
-    arrow(ax, 42, 10, 50, 10, col=S.SUBTLE, ls="--")
-    arrow(ax, 63, 10, 71, 13, col=S.SUBTLE, ls="--")
-    arrow(ax, 63, 10, 71, 5.5, col=S.SUBTLE, ls="--")
-    arrow(ax, 84, 15, 88, 15, col="#3C6E9E")
-    ax.annotate("", xy=(84, 5.5), xytext=(88, 15), arrowprops=dict(arrowstyle="-|>", color="#3C6E9E",
-                lw=S.LW_ARROW, shrinkA=1, shrinkB=1, mutation_scale=S.ARROW_MS,
-                connectionstyle="arc3,rad=0.4"))
-    ax.text(11.5, 16.5, "remission \u2192 holiday \u2192 relapse \u2192 re-treatment", ha="left", va="center",
-            fontsize=S.FS_CARTOON_SM, color=S.INK)
-    ax.text(50, 0.5, "fitted pairs: Vehicle\u2192R1, Vehicle\u2192R3, R1\u2192R3, R3.V\u2192R3    "
-            "(R3.V is the passage-3 vehicle arm of the resistant lineage, not the initial vehicle)",
-            ha="center", va="bottom", fontsize=S.FS_CARTOON_SM, color=S.INK)
+    ax.text(0, 56, "Resistance (serial passaging): talazoparib 0.33 mg kg$^{-1}$; passage 1 gave remission, a drug "
+            "holiday, relapse, and no response on re-treatment", fontsize=S.FS_AXLAB, va="top", ha="left", color=S.INK)
+    for x, lab in ((0, "passage 1"), (38, "passage 2"), (72, "passage 3")):
+        ax.text(x, 48, lab, fontsize=S.FS_CARTOON_SM, va="center", ha="left", color=S.SUBTLE)
+    box(ax, 0, 31, 21, 11, "Vehicle (V1, V2)", RES_COL["res_V"], sub=f"{nres.get('res_V', 0):,} cells")
+    box(ax, 0, 16, 21, 11, "R1 (R1.1, R1.2)", RES_COL["res_R1"], sub=f"{nres.get('res_R1', 0):,} cells")
+    ax.add_patch(plt.Rectangle((38, 23), 18, 11, facecolor="none", edgecolor=S.SUBTLE, lw=S.LW_BOX, ls="--"))
+    ax.text(47, 30.5, "R2", ha="center", va="center", fontsize=S.FS_CARTOON, color=S.INK)
+    ax.text(47, 26.0, "not sequenced", ha="center", va="center", fontsize=S.FS_CARTOON_SM, color=S.SUBTLE)
+    box(ax, 72, 31, 26, 11, "R3.V  passage-3 vehicle", RES_COL["res_R3V"], sub=f"{nres.get('res_R3V', 0):,} cells")
+    box(ax, 72, 16, 26, 11, "R3 (R3.1, R3.2)", RES_COL["res_R3"], sub=f"{nres.get('res_R3', 0):,} cells")
+    arrow(ax, 21, 21.5, 38, 27, col=S.SUBTLE, ls="--")
+    ax.text(22, 24.0, "R1* re-implanted", fontsize=S.FS_CARTOON_SM, va="bottom", ha="left", color=S.SUBTLE)
+    arrow(ax, 56, 29, 72, 35, col=S.SUBTLE, ls="--")
+    arrow(ax, 56, 28, 72, 22, col=S.SUBTLE, ls="--")
+    ax.text(0, 9.5, "fitted pairs:", fontsize=S.FS_CARTOON_SM, va="center", ha="left", color=S.INK)
+    for i, t in enumerate((f"Vehicle {ARR} R1", f"Vehicle {ARR} R3", f"R1 {ARR} R3", f"R3.V {ARR} R3")):
+        ax.text(13 + i * 20, 9.5, t, fontsize=S.FS_CARTOON_SM, va="center", ha="left", color="#1F4E79")
+    ax.text(0, 3, "R3.V is the vehicle arm of passage 3 inside the resistant lineage, not the passage-1 vehicle, so "
+            f"Vehicle {ARR} R3 and R3.V {ARR} R3 ask different questions.",
+            fontsize=S.FS_CARTOON_SM, va="center", ha="left", color=S.INK)
     sh.save(out, "panel_a_design")
 
 
 # ------------------------------------------------------------------------------------------------------ panels b/d
 def panel_umap(D, out, key, letter, stem):
     d = D[key]; C = d["cells"]
-    sh = S.Sheet(7.2, 2.45)
-    sh.panel(letter, 0.03, 2.40)
-    sh.text(0.30, 2.36, f"{d['title']}: joint UMAP of all {len(C):,} cells of the experiment "
+    sh = S.Sheet(7.2, 2.70)
+    sh.panel(letter, 0.03, 2.65)
+    sh.text(0.30, 2.61, f"{d['title']}: joint UMAP of all {len(C):,} cells of the experiment "
             f"(one embedding, no subsampling)", fontsize=S.FS_TITLE, va="top", ha="left", color=S.INK)
     a1 = sh.ax(0.25, 0.46, 1.95, 1.72)
     umap(a1, C, [d["col"].get(t, NOCALL) for t in C.time])
@@ -198,7 +221,7 @@ def panel_umap(D, out, key, letter, stem):
                alpha=0.9, rasterized=True)
     blank(a2); a2.set_xlabel("UMAP 1", fontsize=S.FS_AXLAB, labelpad=1)
     a2.set_title("authors' clusters (G1 cells only)", fontsize=S.FS_AXLAB, pad=2)
-    a3 = sh.ax(5.15, 0.46, 1.75, 1.72)
+    a3 = sh.ax(5.20, 0.46, 1.70, 1.72)
     comp = (C.groupby(["time", "author_cluster"]).size().unstack(fill_value=0).reindex(d["order"]).fillna(0))
     cols = [c for c in d["clusters"] if c in comp.columns] + (["non_G1"] if "non_G1" in comp.columns else [])
     comp = comp[cols]
@@ -214,9 +237,9 @@ def panel_umap(D, out, key, letter, stem):
     a3.set_ylim(0, 1); a3.set_yticks([0, 0.5, 1]); S.tidy(a3)
     a3.set_ylabel("fraction of cells", fontsize=S.FS_AXLAB, labelpad=2)
     a3.set_xlabel(d["axis"], fontsize=S.FS_AXLAB, labelpad=2)
-    dotkey(sh, 0.25, 0.26, [(d["label"][t].replace("\n", " "), d["col"][t]) for t in d["order"]], step=0.98)
-    dotkey(sh, 0.25, 0.10, [(f"cluster {c}", CL_COL[int(c)]) for c in d["clusters"]] +
-           [("not in the authors' G1 set", NOCALL)], step=0.78)
+    dotkey(sh, 0.25, 0.24, [(d["label"][t].replace("\n", " "), d["col"][t]) for t in d["order"]], step=0.98)
+    dotkey(sh, 0.25, 0.09, [(f"cluster {c}", CL_COL[int(c)]) for c in d["clusters"]] +
+           [("not in the authors' G1 set (S or G2M)", NOCALL)], step=0.78)
     sh.save(out, stem)
 
 
@@ -269,15 +292,16 @@ def panel_gates(D, out, key, letter, stem):
     present = [m for m in MODULES if m in C.columns]
     for i, m in enumerate(present):
         y = [C.loc[C.time == t, m].mean() for t in d["order"]]
-        a3.plot(np.arange(len(d["order"])), y, "-o", lw=S.LW_COMP + 0.3, ms=2.4, color=CL_COL[i],
-                label=m.split("Module_")[-1])
+        nm = m.split("Module_")[-1]
+        a3.plot(np.arange(len(d["order"])), y, "-o", lw=S.LW_COMP + 0.3, ms=2.4, color=MOD_COL[nm], label=nm)
     a3.set_xticks(np.arange(len(d["order"])))
     a3.set_xticklabels([d["label"][t].replace("\n", " ") for t in d["order"]], fontsize=S.FS_TICK,
                        rotation=0 if key == "per" else 25, ha="center" if key == "per" else "right")
     S.tidy(a3); a3.set_ylabel("mean module score", fontsize=S.FS_AXLAB, labelpad=2)
     a3.set_xlabel(d["axis"], fontsize=S.FS_AXLAB, labelpad=2)
     a3.set_title("authors' Kuramochi modules A\u2013F (Supplementary Table 1)", fontsize=S.FS_AXLAB, pad=3)
-    a3.legend(fontsize=S.FS_TICK, ncol=3, loc="best", handlelength=1.1, columnspacing=0.8, handletextpad=0.4)
+    a3.legend(fontsize=S.FS_TICK, ncol=6, loc="upper center", bbox_to_anchor=(0.5, 1.26), handlelength=0.9,
+              columnspacing=0.6, handletextpad=0.3)
     # (iv) module score, retained versus rejected, pooled over the primary pairs' target sides
     a4 = sh.ax(3.90, 0.52, 3.00, H - 2.35)
     rows = []
@@ -349,7 +373,7 @@ def panel_e(D, out):
         gs = gate(C, p_, "source")
         rs = 1 - np.nanmean(gs) if np.isfinite(gs).any() else np.nan
         rt = 1 - np.nanmean(g) if np.isfinite(g).any() else np.nan
-        ax.set_title(f"{p_}\nsource {rs:.1%} / target {rt:.1%} rejected", fontsize=S.FS_AXLAB, pad=2)
+        ax.set_title(f"{p_}\nrejected  source {rs:.0%}, target {rt:.0%}", fontsize=S.FS_AXLAB, pad=2)
     pos = C.set_index("cell_id")[["umap1", "umap2"]]
     for i, p_ in enumerate(pairs):
         ax = sh.ax(0.62 + i * (1.58 + 0.06), 0.52, 1.58, 1.45)
@@ -371,12 +395,13 @@ def panel_e(D, out):
                 lw = 0.25 + 0.9 * (L.mass.to_numpy() / L.mass.max())
                 ax.add_collection(LineCollection(seg, colors="#1F4E79", linewidths=lw, alpha=0.55, rasterized=True))
         blank(ax)
-        ax.set_title(f"{p_}: {n:,} largest links", fontsize=S.FS_AXLAB, pad=2)
+        ax.set_title(f"{p_}   {n:,} links", fontsize=S.FS_AXLAB, pad=2)
     sh.text(0.62, 0.30, "grey: every cell of the experiment; coloured: the two sides of the pair; line width: "
             "transported mass (the 500 largest retained-to-retained entries per pair)",
             fontsize=S.FS_TICK, va="center", ha="left", color=S.INK)
-    dotkey(sh, 0.62, 0.14, [(d["label"][t], d["col"][t]) for t in d["order"]] +
-           [("retained", GATE_COL[True]), ("rejected", GATE_COL[False]), ("not on this side", NOCALL)], step=0.92)
+    dotkey(sh, 0.62, 0.16, [(d["label"][t], d["col"][t]) for t in d["order"]], step=1.28)
+    dotkey(sh, 5.10, 0.16, [("retained", GATE_COL[True]), ("rejected", GATE_COL[False]),
+                            ("not on this side", NOCALL)], step=0.70)
     sh.save(out, "panel_e_resistance_gates_links")
 
 
@@ -399,7 +424,7 @@ def panel_f(D, out):
             o = np.argsort(v)
             sc = ax.scatter(C.umap1.to_numpy()[o], C.umap2.to_numpy()[o], s=0.7, c=v[o], cmap="YlGnBu",
                             vmin=0, vmax=np.quantile(v, 0.995), linewidths=0, rasterized=True)
-            blank(ax); ax.set_title(f"{g} \u2014 {d['title'].split(':')[0]}", fontsize=S.FS_AXLAB, pad=2)
+            blank(ax); ax.set_title(f"{g} \u2014 {d['short']}", fontsize=S.FS_AXLAB, pad=2)
             cb = sh.fig.colorbar(sc, ax=ax, fraction=0.045, pad=0.03)
             cb.ax.tick_params(labelsize=S.FS_TICK, width=S.LW_AXIS, length=1.6); cb.outline.set_linewidth(S.LW_AXIS)
         ax = sh.ax(3.25, y, 1.55, 1.10)
@@ -465,7 +490,7 @@ def panel_g(D, out, groups):
         ax.set_xlabel("log$_2$ fold change, rejected vs retained", fontsize=S.FS_AXLAB, labelpad=2)
         ax.set_ylabel("\u2212log$_{10}$ BH-adjusted $P$", fontsize=S.FS_AXLAB, labelpad=2)
         nr, nk = int(q.rejected_cells.iloc[0]), int(q.retained_cells.iloc[0])
-        ax.set_title(f"{d['title'].split(':')[0]} {pair}, {side}\n{nr:,} rejected vs {nk:,} retained",
+        ax.set_title(f"{d['short']} {pair}, {side}\n{nr:,} rejected vs {nk:,} retained",
                      fontsize=S.FS_AXLAB, pad=2)
     dotkey(sh, 0.45, 0.20, [("higher in rejected", GATE_COL[False]), ("higher in retained", GATE_COL[True]),
                             ("BH \u2265 0.05 or |log$_2$FC| \u2264 0.5", NOCALL)], step=1.55)
@@ -487,7 +512,7 @@ def panel_h(D, out, groups):
         Q = G.pivot_table(index="Term", columns="col", values="fdr")
         M = M.reindex(M.mean(1).sort_values().index)
         Q = Q.reindex(M.index)
-        ax = sh.ax(2.05, 0.60, 3.2, 5.45)
+        ax = sh.ax(2.05, 1.05, 3.1, 5.05)
         v = np.nanmax(np.abs(M.to_numpy())) if np.isfinite(M.to_numpy()).any() else 1
         im = ax.imshow(M.to_numpy(), cmap="RdBu_r", vmin=-v, vmax=v, aspect="auto")
         ax.set_yticks(np.arange(len(M)))
@@ -502,25 +527,28 @@ def panel_h(D, out, groups):
         cb = sh.fig.colorbar(im, ax=ax, fraction=0.035, pad=0.03)
         cb.set_label("NES (positive: higher in rejected)", fontsize=S.FS_AXLAB)
         cb.ax.tick_params(labelsize=S.FS_TICK, width=S.LW_AXIS, length=1.6); cb.outline.set_linewidth(S.LW_AXIS)
-        sh.text(2.05, 0.30, "dot: FDR < 0.05 (gseapy prerank, 1,000 permutations, seed 0, set size 15\u2013500)",
+        sh.text(0.10, 0.14, "dot: FDR < 0.05 (gseapy prerank, 1,000 permutations, seed 0, set size 15\u2013500). "
+                "Columns are pair and side; rows are ordered by mean NES.",
                 fontsize=S.FS_TICK, va="center", ha="left", color=S.INK)
-    ax2 = sh.ax(6.0, 0.60, 0.95, 5.45)
-    rows = []
+    ax2 = sh.ax(6.05, 1.05, 0.80, 5.05)
+    rows, order = [], []
     for key in ("per", "res"):
         d = D[key]; C = d["cells"]
-        for m in [x for x in MODULES if x in C.columns]:
-            for t in d["order"]:
-                rows.append({"exp": key, "cond": d["label"][t].replace("\n", " "), "module": m.split("Module_")[-1],
+        for t in d["order"]:
+            lab = f"{d['short'][:3].lower()}  {d['label'][t]}".replace("\n", " ")
+            order.append(lab)
+            for m in [x for x in MODULES if x in C.columns]:
+                rows.append({"row": lab, "module": m.split("Module_")[-1],
                              "score": float(C.loc[C.time == t, m].mean())})
     R = pd.DataFrame(rows)
     if len(R):
-        P = R.pivot_table(index=["exp", "cond"], columns="module", values="score")
+        P = R.pivot_table(index="row", columns="module", values="score").reindex(order)
         im2 = ax2.imshow(P.to_numpy(), cmap="PuOr_r", aspect="auto",
                          vmin=-np.nanmax(np.abs(P.to_numpy())), vmax=np.nanmax(np.abs(P.to_numpy())))
         ax2.set_xticks(np.arange(P.shape[1])); ax2.set_xticklabels(P.columns, fontsize=S.FS_TICK)
         ax2.set_yticks(np.arange(len(P)))
-        ax2.set_yticklabels([f"{a} {b}" for a, b in P.index], fontsize=S.FS_TICK - 0.5)
-        ax2.set_title("authors'\nmodules", fontsize=S.FS_AXLAB, pad=3)
+        ax2.set_yticklabels(list(P.index), fontsize=S.FS_TICK - 0.5)
+        ax2.set_title("authors' modules,\nmean score per condition", fontsize=S.FS_AXLAB, pad=3)
         for sp in ax2.spines.values():
             sp.set_visible(False)
         cb2 = sh.fig.colorbar(im2, ax=ax2, fraction=0.09, pad=0.06)
