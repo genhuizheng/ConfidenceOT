@@ -86,7 +86,9 @@ DATASETS = {
                ("w12-16", "LTL331__w12_12wkCX_2__w16_16wkCX_1", "w12", "w16"),
                ("w16-20R", "LTL331__w16_16wkCX_1__w20_20wkCX_1_R", "w16", "w20R"),
                ("w20R-22R", "LTL331__w20_20wkCX_1_R__w22_22wkCX_2_R", "w20R", "w22R")),
-        id_col="cellid", labels=("coarse_celltype", "seurat_clusters"),
+        # seurat_clusters first: the authors' 18 states (Sar et al.: AR-high PRAD 11/15, AR-low PRAD 0/2/4/5/6/8/12/16,
+        # EMT / stem-like 17, NEPC 1/3/7/9/10/13/14); coarse_celltype's 'Basal' / 'Other' have no written definition
+        id_col="cellid", labels=("seurat_clusters", "coarse_celltype"),
         keep=("orig.ident", "timepoint", "phase_castration", "is_regrowth", "phase", "S_score", "G2M_score", "latent_time",
               "percent.mt", "nCount_RNA", "nFeature_RNA"),
         replicate=None, replicate_name="sample", mito_prefix="MT-", markers=PCA_MARKERS, orthologs=False),
