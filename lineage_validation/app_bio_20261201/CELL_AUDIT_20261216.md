@@ -504,7 +504,55 @@ Fig. 4f. Anything we add from the transcriptome is a separate, weaker line of ev
 - **Panel gene lists** of Fig. 4f and ED Fig. 9f, copied from `pdx_per.R`.
 Hallmark GSEA is the project standard and is used in addition, never instead.
 
-### 7.7 Code and status
+### 7.7 The pipeline, drawn before it ran
+
+```
+ GSE247690: two series-level counts matrices. No per-sample file is deposited.
+   persistence  19,893 genes x  8,757 cells, 10 GSMs, NextSeq 500
+   resistance   18,449 genes x 26,005 cells,  7 GSMs, NovaSeq 6000
+     |   authors' QC already applied before deposit: mito < 20%, > 500 genes,
+     |   > 1,000 UMI (persistence) / > 500 UMI (resistance). Pre-QC counts are not deposited.
+     |   04_franca_pdx_convert.py   values checked to be non-negative integers; the authors'
+     |                              nCount / nFeature / percent.mt re-derived and compared
+     v
+ 17 per-sample h5ad; obs carries is_g1 and author_cluster
+     |   metadata_g1 covers 4,843 / 8,757 and 10,918 / 26,005 cells (Phase == "G1")
+     |   -> the 3,914 and 15,087 S / G2M cells are KEPT and labelled, not dropped
+     |   01_prepare.py franca_pdx   replicates of a condition pooled; no cap, no subsample
+     v
+ 9 condition sides -> 11 units
+   persistence  per_V 2,678 | per_D1 1,754 | per_D2 1,557 | per_D3 1,169 | per_D4 1,599
+   resistance   res_V 6,421 | res_R1 3,836 | res_R3V 5,855 | res_R3 9,893
+     |   02_ot.py coords  ranknm512-expected|none|scale|cos|pca50, W_full, symmetric min MNN gate
+     |   02_ot.py fit     ConfidenceOT-UOT M4-E, eps 0.1, lambda 1, within-side split null,
+     |                    acceptance 0.99. Largest unit 6,421 x 9,893 = 6.4e7 cell pairs, so
+     |                    dense AND blockwise run on every one of the 11 units and are compared.
+     v
+ cells.tsv.gz (gate, score, margin, mass) + potentials.npz per unit
+     |
+     +--> 10_application_tables.py   cells | deg | gsea | links    one joint UMAP per experiment
+     +--> 12_franca_pdx_biology.py   q1 composition | q2 cluster flows | q3 SOX17-CD44 | q4 programmes
+     +--> 11_franca_pdx_figure.py    panels a-h, one PDF and PNG each
+```
+
+**The only quantity reported from these data so far** (section 7.3) is declared here in full; nothing else in this
+section is a measurement.
+
+| | |
+|---|---|
+| Metric | fraction of a condition's cells present in the authors' deposited `metadata_g1` table, which is Seurat `CellCycleScoring` `Phase == "G1"` and nothing else |
+| Computed over | every cell of the condition that passed the authors' QC; the condition's samples pooled |
+| Scored against | no null is fitted. The within-experiment reference is the vehicle arm: 0.485 (persistence) and 0.493 (resistance). The comparison is between arms of one experiment only; the two experiments were sequenced on different instruments and are not compared to each other |
+| N | persistence 8,757 cells in 10 samples; resistance 26,005 in 7. The full deposit, no subsample |
+| Implementation | counted from the deposited files; no model, no package |
+| Scope | both numbers are counts over the same kind of object (QC-passed cells of one arm), so the arms within an experiment are comparable |
+| Exclusions | none. Every deposited cell is counted |
+
+**What has not been measured yet:** no OT has been fitted on these data, so nothing in this section reports a gate,
+a rejected fraction, a transported mass, a DEG or a GSEA result. The code paths for all of those were exercised on
+synthetic inputs only, to check that they run; those runs produced no number about this dataset and none is quoted.
+
+### 7.8 Code and status
 
 - `lineage_validation/app_full_20261220/04_franca_pdx_convert.py` — deposit → one h5ad per GSM, with the audit.
 - `lineage_validation/app_full_20261220/05_franca_pdx_reference.py` — the authors' sets.
