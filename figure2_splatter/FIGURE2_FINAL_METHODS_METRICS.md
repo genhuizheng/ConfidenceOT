@@ -232,3 +232,62 @@ Every method is scored on pi_eff = diag(delta) pi diag(eta), the same cells its 
 Primary: Case 1 false rejection rate (pooled over both sides); Rejection F1 for Case 2 (lost: source; emerged: target) and Case 3 (both sides), unchanged; Matching accuracy = sum pi_eff 1(g_i = g_j) / sum pi_eff for Case 1 and Case 2, without capacity clipping, N/A when the effective mass is 0, with the number of defined replicates reported. Supplementary: Mass-F1 / precision / recall on pi_eff, effective transported mass, retained cell fraction, rejection precision / recall, the unmasked-coupling mass metrics, convergence flags.
 
 Gate-free plans with >= 1 cell r < 0.5 were not stored, so 449 rows are refitted with the Phase 2 inputs (PLAN_CONFIG_SELECTION_AND_BENCHMARK_20261219.md section 18). The CMR and Mass-F1 results and their figures are kept.
+
+## 9. Final figure set (user 2026-12-23; frozen: Figure 2 and Supplementary Figures 1-3, no further figures)
+
+Scripts:
+- `figure2_splatter/fig2_set_20261223.py`: Figure 2, Supplementary Figure 2, and Supplementary Figure 3 with `--aligned`.
+- `figure2_splatter/supp3_aligned.py`.
+- `ot_depth_benchmark_20261117/config_selection_20261219/fig_supp1_screening.py`: Supplementary Figure 1.
+
+Output goes to `figure2_splatter/out_set_20261223/`, with every plotted value in `source_data/`. All earlier Figure 2 outputs are kept.
+
+**Figure 2.** Original ConfidenceOT parameters (ε = 0.1, λ = 1); Phase 2, N = 5000, replicates 101-103.
+- **a.** Design.
+- **b-f.** Case 1 FRR (pooled over both sides), Case 2a lost Rejection F1 (source), Case 2b emerged Rejection F1 (target), Case 3 Rejection F1 (source, then target).
+  - Settings: L0-L5 and L6 source keeps 0.75 / 0.5 / 0.25.
+  - Bars: mean ± s.d. over the three replicates. Flagged replicates are kept and hatched.
+  - Methods: ConfidenceOT-UOT / -BOT and the external benchmark. No partial OT.
+- **g.** Representative cells, L5 replicate 101, Case 2a and Case 2b.
+  - Unit rule, fixed in `p2_cell_level.py` before plotting: the ConfidenceOT-UOT replicate whose Case 2 F1 is the median of the three, in each direction.
+  - One UMAP per unit (`cell_level_v2`, min_dist 2 / spread 4, display only). It is computed on the selected-configuration coordinates and shared by every method and both sides. All cells are shown, with the same point size, transparency and axis range everywhere; rejected cells are drawn on top.
+  - Colour: blue retained, red rejected. In the ground-truth column, blue means should be retained and red means should be rejected.
+  - ConfidenceOT shows its effective M4-E gates.
+  - Each map carries the side's Rejection F1 (the side with ground-truth positives) or FRR (the side without). The script checks that its labels reproduce the benchmark's F1 / FRR of the same fit.
+
+**Caption note for g (required).** For WOT, moscot and CINEMA-OT, which have no native binary rejection, the rejection shown is inferred from the benchmark's fixed mass cutoff (individual cell mass r < 0.5 on the common scale). It is not a label output by the tool.
+
+**Supplementary Figure 1.** Internal preprocessing screening: 296 configurations × 144 units = 42,624 fits on selection replicates rep1-3, original parameters. Values are read from the frozen selection tables; nothing is rerun or reselected.
+- **a-c.** Rejection F1 heatmaps: Case 2a lost (source), Case 2b emerged (target), and Case 3 (mean of the source and target sides, the rule's Q).
+  - Every configuration appears as a row, in the order of the rule's P (Case 2 F1).
+  - The selected ranknm512-expected|none|scale|cos|pca50 is marked; it ranks 2nd by P. The rank-1 configuration left the funnel at step 3a (Case 1 FRR).
+- **d.** The 50 Pareto-front configurations and the production baseline, with P, Q, R and the funnel step at which each left. The selected configuration is shown in red.
+
+**Supplementary Figure 2: mass-based population matching accuracy, capacity-adjusted.** This is the existing Mass precision, renamed; the formula is unchanged.
+- Formula:
+  - Matching accuracy = TP_m / M_eval;
+  - TP_m = Σ_{g shared} min(M_gg, A_g, B_g), with the frozen group-capacity capping;
+  - M_eval = the mass of the coupling scored.
+- Coupling scored: ConfidenceOT uses its retained × retained effective block; methods without native rejection use their original full coupling with no mask.
+- No renormalisation. M_eval = 0 is reported as N/A.
+- Panels: Case 1, 2a, 2b on all 12 settings; dots show the replicates.
+
+**Caption and Methods note for Supplementary Figure 2 (required).**
+- It measures how much of the transported mass lies between matching populations, within each population's capacity.
+- It is not a single-cell classification accuracy, and it is not the uncapped Matching accuracy of section 8.
+- Read it with coverage. The full table keeps CMR / Mass recall, Mass-F1 and transported mass; those are not drawn.
+
+**Supplementary Figure 3: sensitivity to OT parameters.**
+- Four arms, all with the same preprocessing, gate, M4-E and calibration procedure:
+
+  | Arm | ε | λ | Tolerance |
+  |---|---|---|---|
+  | ConfidenceOT-BOT default | 0.1 | — | 1e-4 |
+  | ConfidenceOT-UOT default | 0.1 | 1 | 1e-4 |
+  | ConfidenceOT-BOT moscot-aligned | 1e-3 · mean(C) | — | 1e-3 |
+  | ConfidenceOT-UOT moscot-aligned | 1e-2 · mean(C) | 0.19 · mean(C) | 1e-3 |
+
+- Panels: a-e are the Figure 2 b-f quantities; f-h are Matching accuracy; all 12 settings.
+- The aligned arms come from `p2_aligned.py` (GPU, float32).
+- The per-row reader reproduces the Phase 2 values exactly on the 288 default rows before it reads the aligned rows.
+- Improvements and losses are both reported. The supplementary result does not change the main figure's default configuration.

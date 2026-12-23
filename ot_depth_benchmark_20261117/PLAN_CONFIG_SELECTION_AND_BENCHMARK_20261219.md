@@ -726,3 +726,28 @@ Shared settings, all arms:
 - At L5, N = 200, both arms reject shared and disjoint cells at almost the same rate: 0.89 / 0.89 original, 0.38 / 0.32 aligned. The original's high Case 3 F1 comes from the entropic blur raising every cell's decision cost, not from separating disjoint from shared cells.
 - Case 3 has no negatives, so its Rejection F1 rewards rejecting everything; read it together with Case 1 FRR.
 - N = 200, one replicate. At N = 5000 the original arm's L5 Case 1 FRR is 0.19 (ConfidenceOT-UOT), so the pilot does not predict the N = 5000 result.
+
+### 19e. Final figure set and N = 5000 aligned run (2026-12-23)
+
+**Frozen figures.**
+- Figure 2: rejection only (a design; b-f FRR / Rejection F1; g UMAP case study).
+- Supplementary Figure 1: internal screening.
+- Supplementary Figure 2: capacity-adjusted Matching accuracy.
+- Supplementary Figure 3: OT parameter sensitivity.
+
+Definitions and caption notes are in `figure2_splatter/FIGURE2_FINAL_METHODS_METRICS.md` section 9. CMR, Mass-F1, Mass recall and transported mass stay in the tables only.
+
+**N = 5000 moscot-aligned run.**
+- Runner: `p2_aligned.py` (288 rows = 144 units × aligned BOT / UOT, reading `out_v1` read-only). Output: `$P2/out_aligned_v1/`.
+- GPU on gh, env `confidenceot_20261123`, float32.
+- Array 1258058 (submitted 12-22 00:33, started after about 12 h in the queue): every task failed within 10 s with `ModuleNotFoundError: worker`, before any row ran.
+- Fix 38494d9 imports gate_diag before worker. It was checked on the login node, then resubmitted as array 1263814 (15 jobs, 4 processes per node).
+
+**CPU / GPU consistency (N = 200 pilot, 48 fits, TACC CPU 1257885 vs GPU 1257889).**
+- All 48 GPU fits converged.
+- Coordinate hashes differ: the GPU env has newer numpy / sklearn / scanpy. Cost scale differs by ≤ 8.6e-5 and c by ≤ 3.9e-5.
+- Coupling max diff: original arms ≤ 4.6e-7; aligned UOT ≤ 5.4e-6; aligned BOT ≤ 1.2e-4.
+- Gate flips: 0 / 3,420 cells except aligned BOT (2 / 3,420).
+- Max |ΔF1| 0.0033, |ΔFRR| 0.0054, |ΔCMR| 1.3e-5.
+- `calibration_m4e_inference_valid` differs in 1 aligned-BOT fit (L6 Case 1), a flag near its 0.99 threshold. The fit is kept and flagged.
+- Table: `results/.../pilot_moscot_aligned_tacc_gpu_1257889/CPU_GPU_consistency.tsv`.
