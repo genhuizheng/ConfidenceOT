@@ -121,7 +121,8 @@ DATASETS = {
                ("D1-D2", "FrancaPDX_per_D1_to_D2", "per_D1", "per_D2"),
                ("D2-D3", "FrancaPDX_per_D2_to_D3", "per_D2", "per_D3"),
                ("D3-D4", "FrancaPDX_per_D3_to_D4", "per_D3", "per_D4")),
-        # author_cluster first: the authors' persistence clusters 0-4, defined for their G1 cells only ("" elsewhere)
+        # author_cluster first: the authors' persistence clusters 0-4, defined for their G1 cells only
+        # ("non_G1" elsewhere)
         id_col="cell_uid", labels=("author_cluster", "condition"),
         keep=("cell", "sample", "gsm", "replicate", "dose_mg_kg", "passage", "platform", "is_g1", "experiment",
               "author_nCount_RNA", "author_nFeature_RNA", "author_percent_mt", "n_counts", "n_genes", "mito_fraction"),
@@ -133,7 +134,8 @@ DATASETS = {
                ("V-R3", "FrancaPDX_res_V_to_R3", "res_V", "res_R3"),
                ("R1-R3", "FrancaPDX_res_R1_to_R3", "res_R1", "res_R3"),
                ("R3V-R3", "FrancaPDX_res_R3V_to_R3", "res_R3V", "res_R3")),
-        # author_cluster first: the authors' resistance clusters 5-9, defined for their G1 cells only ("" elsewhere)
+        # author_cluster first: the authors' resistance clusters 5-9, defined for their G1 cells only
+        # ("non_G1" elsewhere)
         id_col="cell_uid", labels=("author_cluster", "condition"),
         keep=("cell", "sample", "gsm", "replicate", "dose_mg_kg", "passage", "platform", "is_g1", "experiment",
               "author_nCount_RNA", "author_nFeature_RNA", "author_percent_mt", "n_counts", "n_genes", "mito_fraction"),

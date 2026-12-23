@@ -17,7 +17,7 @@ Written per sample (counts are the authors' QC-passed cells, unchanged):
                                     symbols, obs_names = cell_uid.
   obs: cell_uid (experiment_barcode_sample; the deposited barcode_sample repeats between experiments), cell,
        experiment, sample, gsm, condition, replicate, dose_mg_kg, passage, platform, is_g1,
-       author_cluster (the authors' cluster id for G1 cells, "" otherwise), author_nCount_RNA, author_nFeature_RNA,
+       author_cluster (the authors' cluster id for G1 cells, "non_G1" otherwise), author_nCount_RNA, author_nFeature_RNA,
        author_percent_mt (the authors' values for G1 cells, NaN otherwise), n_counts, n_genes, mito_fraction (recomputed
        here from the deposited matrix).
 audit/: counts_audit.json, samples.tsv, qc_agreement.tsv, gene_overlap.tsv.
@@ -156,7 +156,9 @@ def convert(exp: str, a) -> dict:
                           "cell": pd.Index(cells)[m], "experiment": exp, "sample": s, "gsm": gsm, "condition": cond,
                           "replicate": str(repl), "dose_mg_kg": dose, "passage": passage, "platform": PLATFORM[exp],
                           "is_g1": is_g1[m],
-                          "author_cluster": cl.reindex(pd.Index(cells)[m]).fillna("").to_numpy(),
+                          # cells outside metadata_g1 have no authors' cluster; a named level, not an empty
+                          # string, so group-wise tables downstream never read it as a missing value
+                          "author_cluster": cl.reindex(pd.Index(cells)[m]).fillna("non_G1").to_numpy(),
                           "author_nCount_RNA": an.nCount_RNA.reindex(pd.Index(cells)[m]).to_numpy(),
                           "author_nFeature_RNA": an.nFeature_RNA.reindex(pd.Index(cells)[m]).to_numpy(),
                           "author_percent_mt": an["percent.mt"].reindex(pd.Index(cells)[m]).to_numpy(),
