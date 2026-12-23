@@ -7,7 +7,8 @@
 #SBATCH -A MCB26031
 #SBATCH -o /scratch/10119/ghzheng/OT_project/app_full_20261220/logs/franca_all_%j.out
 # Franca et al. 2024 HGSOC PDX (GSE247690), the whole chain in one slot because the gg queue is a day deep:
-#   convert -> authors' reference sets -> unit inputs -> OT coords / fit / summary -> the figure tables.
+#   convert -> authors' reference sets -> unit inputs -> OT coords / fit / summary -> the figure tables ->
+#   the biology answer tables -> the shared input audit.
 # Every stage is resumable: convert, prepare and each 10_application_tables.py stage are skipped when their outputs
 # exist, and 02_ot.py skips a finished unit. Resubmitting continues where the previous slot stopped.
 #   sbatch lineage_validation/app_full_20261220/tacc/franca_pdx_all.slurm
@@ -90,6 +91,10 @@ if [ $fail -eq 0 ]; then
     done
 fi
 
+if [ $fail -eq 0 ]; then
+    run biology "$R/analysis/biology_$J.log" "$gpu_py" -I $s/12_franca_pdx_biology.py \
+        --analysis "$R/analysis" --ot "$otd" --out "$R/analysis/franca_biology"
+fi
 if [ $fail -eq 0 ]; then
     run audit "$R/logs/audit_franca_$J.log" "$cpu_py" -I $s/03_audit_inputs.py --inputs "$R/inputs" --out "$R/audit"
 fi
