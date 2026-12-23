@@ -45,6 +45,7 @@ DEVICE = {"value": "cpu"}
 
 
 def patch_fit_args():
+    import gate_diag  # noqa: F401  (puts PROD_CODE/realdata_benchmark/v3_grid, where worker.py lives, on sys.path)
     import worker as wk
     orig = wk.fit_args
 
