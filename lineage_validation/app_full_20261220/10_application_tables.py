@@ -408,7 +408,10 @@ def stage_gsea(cfg, a) -> None:
         p = a.out / f
         if not p.exists() or p.stat().st_size < 10:
             continue
-        D = pd.read_csv(p, sep="\t", dtype={"value": str})
+        try:  # an empty table is written gzipped (46 bytes, no header) when no pseudobulk was possible (ltl331, job 1264091)
+            D = pd.read_csv(p, sep="\t", dtype={"value": str})
+        except pd.errors.EmptyDataError:
+            continue
         if D.empty:
             continue
         for g, d in D.groupby(keys):
