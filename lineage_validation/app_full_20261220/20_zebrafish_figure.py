@@ -508,10 +508,7 @@ def keys_row(sh, x, y):
     ax = sh.ax(x, y, 7.05, 0.34); ax.axis("off"); ax.set_xlim(0, 7.05); ax.set_ylim(0, 2)
     # row 1: cells, zoom box, expression ramp, violin median
     y1 = 1.5
-    _txt(ax, 0.0, y1, "cells (b2, d, e):")
-    _dot(ax, 0.78, y1, RET); _txt(ax, 0.84, y1, "retained")
-    _dot(ax, 1.30, y1, REJC); _txt(ax, 1.36, y1, "rejected")
-    _dot(ax, 1.82, y1, BG); _txt(ax, 1.88, y1, "other cells")
+    _txt(ax, 0.0, y1, "d, e: retained / rejected / other cells coloured as in b2")
     ax.add_patch(Rectangle((2.55, y1 - 0.28), 0.16, 0.56, fill=False, ec=st.INK, lw=0.5, ls=(0, (2, 1.5))))
     _txt(ax, 2.76, y1, "area shown in d2\u2013d4, e2\u2013e4")
     for i, f in enumerate(np.linspace(0, 1, 12)):
@@ -566,9 +563,12 @@ def main():
     # row 2: b2, b3
     y2 = y1 - 1.86
     panel_b2(sh, C, 0.40, y2 + 0.10, 0.70, 0.70, 0.05)
-    sh.text(0.20, y2 + 1.78, "b2  retained / rejected, every pair and side", fontsize=st.FS_TITLE, color=st.INK)
+    sh.text(0.20, y2 + 1.84, "b2  ConfidenceOT call per pair and side", fontsize=st.FS_TITLE, color=st.INK)
+    kb = sh.ax(2.05, y2 + 1.80, 1.55, 0.12); kb.axis("off"); kb.set_xlim(0, 1.55); kb.set_ylim(0, 1)
+    for xx, c, t in ((0.02, RET, "retained"), (0.50, REJC, "rejected"), (0.98, BG, "other cells")):
+        _dot(kb, xx, 0.5, c, s=10); _txt(kb, xx + 0.05, 0.5, t)
     panel_b3(sh, C, links, 3.65, y2 + 0.32, 1.13, 1.13, 0.05)
-    sh.text(3.62, y2 + 1.78, "b3  OT correspondence: largest retained\u2192retained entry per source cell type",
+    sh.text(3.62, y2 + 1.84, "b3  OT correspondence: largest retained\u2192retained entry per source cell type",
             fontsize=st.FS_TITLE, color=st.INK)
     # row 3: c composition + transition heatmaps
     y3 = y2 - 1.58
