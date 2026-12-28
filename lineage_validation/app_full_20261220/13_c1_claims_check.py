@@ -28,9 +28,9 @@ Claim -> readout (definition source) -> table:
            Trophoblast / Neural target rejection           depth quartiles (11) -> schiebinger_pluri_depth.tsv
   celegans retained mass on lineage-compatible pairs       among annotated lineage names on both sides, share of the
            0.22-0.33 vs independent 0.01-0.02 (C1)         retained x retained mass on compatible pairs vs sum r_p c_q
-                                                           over compatible pairs (09 lineage.tsv; here from the fit's
-                                                           flows_lineage.tsv 'active' group masses, the same block
-                                                           summed by name) -> celegans_lineage.tsv
+                                                           over compatible pairs (09 lineage.tsv; the retained block
+                                                           rebuilt from potentials.npz as 10t links and summed by
+                                                           lineage name) -> celegans_lineage.tsv
 
     python -I 13_c1_claims_check.py --root $R --gmt $R/reference/h.all.v2025.1.Hs.symbols.gmt \
         --gmx $O/app_search_20261117/data/schiebinger_wot_tutorial/data/gene_sets.gmx --out $R/analysis/c1_claims
@@ -205,25 +205,57 @@ def schiebinger(root: Path, gmx: Path, out: Path) -> None:
 
 
 # ------------------------------------------------------------------------------------------------------------- celegans
-def celegans(root: Path, out: Path) -> None:
+def lineage_group_mass(cfg, a, u, ts, tt, threads):
+    """Retained x retained coupling of one fit rebuilt from potentials.npz exactly as 10t stage_links (torch CPU,
+    float64, block by block), summed by lineage name. The rerun writes flows_<label>.tsv only for label columns with
+    2-200 values, so lineage (more names in the larger bins) has no flows table in most units."""
+    import torch
+    from confidenceot.blockwise import CoordinateCost, _full_precision_matmul, _rebuild
+    torch.set_num_threads(threads)
+    z = np.load(a.ot / u / "potentials.npz")
+    src = T10.unit_side(cfg, a.ot, u, "source", ts).reset_index(drop=True)
+    tgt = T10.unit_side(cfg, a.ot, u, "target", tt).reset_index(drop=True)
+    sg = src.retained.str.lower().eq("true").to_numpy(); tg = tgt.retained.str.lower().eq("true").to_numpy()
+    assert (z["primary_source_gate"] == sg).all() and (z["primary_target_gate"] == tg).all(), (u, "gates")
+    res = SimpleNamespace(device="cpu", dtype=str(z["dtype"]), source_weights=z["source_weights"], target_weights=z["target_weights"],
+                          block_rows=int(z["block_rows"]), source_gate=z["source_gate"], target_gate=z["target_gate"],
+                          rejection_cost=float(z["rejection_cost"]), epsilon=float(z["epsilon"]), log_u=z["log_u"],
+                          log_v=z["log_v"], inner_converged=True)
+    cost = CoordinateCost(np.asarray(z["X"], np.float64), np.asarray(z["Y"], np.float64), float(z["scale"]))
+    torch_, _, blocks, pot = _rebuild(cost, res, None)[:4]
+    ls, lt = src.lineage.to_numpy(), tgt.lineage.to_numpy()
+    us, ui = np.unique(ls, return_inverse=True); ut, uj = np.unique(lt, return_inverse=True)
+    G = np.zeros((len(us), len(ut))); row_act = np.zeros(len(src))
+    Tj = np.zeros((len(lt), len(ut))); Tj[np.arange(len(lt)), uj] = 1.0
+    Tj *= tg[:, None]
+    with _full_precision_matmul(torch_):
+        for start, stop in blocks.ranges:
+            _, cb = blocks.coupling_block(start, stop, pot.log_u, pot.log_v)
+            A = cb.detach().double().numpy() * sg[start:stop, None]
+            row_act[start:stop] = (A * tg[None, :]).sum(1)
+            np.add.at(G, ui[start:stop], A @ Tj)
+    check = float(np.abs(row_act - pd.to_numeric(src.mass_active).to_numpy()).max())
+    return pd.DataFrame(G, index=us, columns=ut), check
+
+
+def celegans(root: Path, out: Path, threads: int) -> None:
     cfg, a = ctx(root, "celegans")
     rows = []
     for key, u, ts, tt in cfg["pairs"]:
-        f = pd.read_csv(a.ot / u / "flows_lineage.tsv", sep="\t", dtype={"source_group": str, "target_group": str},
-                        keep_default_na=False)
-        f = f[f.support == "active"]
-        total = f.mass.sum()
-        f = f[~f.source_group.isin(T10.BLANK) & ~f.target_group.isin(T10.BLANK)]   # both names annotated, as 09
-        T = f.mass.sum()
+        G, check = lineage_group_mass(cfg, a, u, ts, tt, threads)
+        total = float(G.values.sum())
+        G = G.loc[[x for x in G.index if x != "unannotated"], [y for y in G.columns if y != "unannotated"]]  # both named, as 09
+        T = float(G.values.sum())
         if T <= 0:
-            rows.append({"pair": key, "unit": u, "status": "no annotated retained mass"}); continue
-        r = f.groupby("source_group").mass.sum() / T; c = f.groupby("target_group").mass.sum() / T
-        comp = np.array([S09.compatible(x, y) for x, y in zip(f.source_group, f.target_group)])
-        us, ut = r.index.to_numpy(), c.index.to_numpy()
-        ind = sum(r[x] * c[y] for x in us for y in ut if S09.compatible(x, y))
-        rows.append({"pair": key, "unit": u, "status": "ok", "mass_annotated_block": float(T / total),
-                     "compatible_mass_share": float(f.mass[comp].sum() / T), "independent_expectation": float(ind),
-                     "source_names": len(us), "target_names": len(ut)})
+            rows.append({"pair": key, "unit": u, "status": "no annotated retained mass", "row_mass_check": check}); continue
+        r = G.sum(1) / T; c = G.sum(0) / T
+        comp = np.array([[S09.compatible(x, y) for y in G.columns] for x in G.index])
+        rows.append({"pair": key, "unit": u, "status": "ok", "mass_annotated_block": T / total,
+                     "compatible_mass_share": float(G.values[comp].sum() / T),
+                     "independent_expectation": float((r.to_numpy()[:, None] * c.to_numpy()[None, :])[comp].sum()),
+                     "source_names": int(G.shape[0]), "target_names": int(G.shape[1]),
+                     "row_mass_active_max_abs_diff_vs_cells_tsv": check})
+        print(rows[-1], flush=True)
     pd.DataFrame(rows).to_csv(out / "celegans_lineage.tsv", sep="\t", index=False)
     print("celegans done", flush=True)
 
@@ -234,13 +266,14 @@ def main() -> None:
     p.add_argument("--gmt", type=Path, required=True, help="MSigDB hallmark, human")
     p.add_argument("--gmx", type=Path, required=True, help="WOT tutorial gene_sets.gmx")
     p.add_argument("--out", type=Path, required=True)
-    p.add_argument("--datasets", nargs="+", default=["celegans", "sciplex2", "larry_in", "kang", "schiebinger"])
+    p.add_argument("--threads", type=int, default=16)
+    p.add_argument("--datasets", nargs="+", default=["sciplex2", "larry_in", "kang", "schiebinger", "celegans"])
     a = p.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
     for ds in a.datasets:
         {"kang": lambda: kang(a.root, a.gmt, a.out), "larry_in": lambda: larry(a.root, a.out),
          "sciplex2": lambda: sciplex2(a.root, a.out), "schiebinger": lambda: schiebinger(a.root, a.gmx, a.out),
-         "celegans": lambda: celegans(a.root, a.out)}[ds]()
+         "celegans": lambda: celegans(a.root, a.out, a.threads)}[ds]()
     (a.out / "README.json").write_text(json.dumps({"script": "13_c1_claims_check.py", "datasets": a.datasets}, indent=1))
 
 
