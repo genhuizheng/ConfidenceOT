@@ -175,35 +175,66 @@ def ital(g):
 
 
 # ------------------------------------------------------------------------------------------------------- panel a
+def _bar(ax, x0, y, w, h, frac_rej):
+    ax.add_patch(Rectangle((x0, y - h / 2), w * (1 - frac_rej), h, fc=RET, lw=0))
+    ax.add_patch(Rectangle((x0 + w * (1 - frac_rej), y - h / 2), w * frac_rej, h, fc=REJC, lw=0))
+
+
 def panel_a(sh, C, summ, x, y, w, h):
-    ax = sh.ax(x, y, w, h); ax.set_xlim(0, 1); ax.set_ylim(0, 1); ax.axis("off")
-    xs = np.linspace(0.11, 0.89, 4)
+    """Design: four time points (cells, hearts), three fitted pairs; under each pair, as a table aligned to its arrow:
+    the rejected share of its source and target cells (bar in the b2 colours), the coupling mass on
+    retained x retained over the total coupling mass (fit.json), and the calibration check. Inches inside the panel."""
+    ax = sh.ax(x, y, w, h); ax.set_xlim(0, w); ax.set_ylim(0, h); ax.axis("off")
     n = C.groupby("time").size(); hearts = C.groupby("time").replicate.nunique()
+    bw, bh, ytop = 0.42, 0.36, h - 0.18
+    xs = np.linspace(bw / 2 + 0.03, w - bw / 2 - 0.03, 4)
     for t, xx in zip(TIMES, xs):
-        ax.add_patch(Rectangle((xx - 0.095, 0.66), 0.19, 0.22, fc="white", ec=st.INK, lw=0.6))
-        ax.text(xx, 0.805, TLAB[t], ha="center", va="center", fontsize=st.FS_TITLE, color=st.INK)
-        ax.text(xx, 0.715, f"{n[t]:,} cells\n{hearts[t]} hearts", ha="center", va="center", fontsize=st.FS_SUB,
-                color=st.INK, linespacing=1.15)
-    ax.text(0.11, 0.95, "uninjured", ha="center", fontsize=st.FS_SUB, color=st.INK)
-    ax.text(0.62, 0.95, "days post cryoinjury", ha="center", fontsize=st.FS_SUB, color=st.INK)
-    rows = [("source cells rejected", lambda r: f"{r.source_rejected:.0%}", REJC),
-            ("target cells rejected", lambda r: f"{r.target_rejected:.0%}", REJC),
-            ("coupling mass on\nretained\u2192retained", lambda r: f"{r.active_mass:.2f}", st.INK),
-            ("calibration: held-out\nacceptance \u2265 0.99", lambda r: "yes" if bool(r.m4e_inference_valid) else "no",
-             st.INK)]
+        ax.add_patch(Rectangle((xx - bw / 2, ytop - bh), bw, bh, fc="white", ec=st.INK, lw=0.6))
+        ax.text(xx, ytop - 0.10, TLAB[t], ha="center", va="center", fontsize=st.FS_TITLE, color=st.INK)
+        ax.text(xx, ytop - 0.245, f"{n[t]:,} cells\n{hearts[t]} hearts", ha="center", va="center",
+                fontsize=st.FS_MIN, color=st.INK, linespacing=1.2)
+    ax.text(xs[0], ytop + 0.06, "uninjured", ha="center", va="bottom", fontsize=st.FS_SUB, color=st.INK)
+    ax.plot([xs[1] - bw / 2, xs[3] + bw / 2], [ytop + 0.04] * 2, color=st.INK, lw=0.5)
+    ax.text(xs[2], ytop + 0.06, "days after cryoinjury", ha="center", va="bottom", fontsize=st.FS_SUB, color=st.INK)
+    ya = ytop - bh / 2
+    yh = ytop - bh - 0.14                                   # pair header row
+    rows = [yh - 0.19, yh - 0.37, yh - 0.60, yh - 0.84]      # source, target, mass, calibration
+    labels = ["source cells", "target cells", "coupling mass:\nretained / all", "held-out acceptance\nreaches 0.99"]
+    cols = [0.98, 1.60, 2.22]                               # table columns, each joined to its arrow
+    for yy, lab in zip(rows, labels):
+        ax.text(0.0, yy, lab, ha="left", va="center", fontsize=st.FS_MIN, color=st.INK, linespacing=1.15)
     for i, (k, u, s, t) in enumerate(PAIRS):
         r = summ.loc[u]
-        x0, x1 = xs[i] + 0.10, xs[i + 1] - 0.10
-        ax.add_patch(FancyArrowPatch((x0, 0.77), (x1, 0.77), arrowstyle="-|>", mutation_scale=5, lw=0.6,
-                                     color=st.INK))
-        xm = 0.47 + i * 0.205
-        ax.text(xm, 0.55, PLAB[k], ha="center", fontsize=st.FS_SUB, color=st.INK)
-        for j, (lab, f, c) in enumerate(rows):
-            ax.text(xm, 0.45 - j * 0.11, f(r), ha="center", va="center", fontsize=st.FS_SUB, color=c)
-    for j, (lab, f, c) in enumerate(rows):
-        ax.text(0.0, 0.45 - j * 0.11, lab, ha="left", va="center", fontsize=st.FS_MIN, color=st.INK,
-                linespacing=1.1)
-    ax.text(0.0, 0.02, "untreated arm; morphine and IWR-1 arms not shown", fontsize=st.FS_SUB, color=st.INK)
+        tot = json.load(open(OT / u / "fit.json"))["total_mass"]
+        xa, xb = xs[i] + bw / 2 + 0.015, xs[i + 1] - bw / 2 - 0.015
+        ax.add_patch(FancyArrowPatch((xa, ya), (xb, ya), arrowstyle="-|>", mutation_scale=5, lw=0.6, color=st.INK))
+        xm = cols[i]
+        xc = (xa + xb) / 2
+        ax.plot([xc, xc, xm, xm], [ya - 0.03, yh + 0.11, yh + 0.11, yh + 0.07], color=st.INK, lw=0.4,
+                ls=(0, (1, 1)))
+        ax.text(xm, yh, PLAB[k], ha="center", va="center", fontsize=st.FS_SUB, color=st.INK)
+        for yy, f in zip(rows[:2], (r.source_rejected, r.target_rejected)):
+            _bar(ax, xm - 0.22, yy, 0.30, 0.075, f)
+            ax.text(xm + 0.10, yy, f"{f:.0%}", ha="left", va="center", fontsize=st.FS_MIN, color=st.INK)
+        ax.text(xm, rows[2], f"{r.active_mass:.2f} / {tot:.2f}", ha="center", va="center", fontsize=st.FS_MIN,
+                color=st.INK)
+        ok = bool(r.m4e_inference_valid)
+        ax.text(xm, rows[3], "yes" if ok else "no", ha="center", va="center",
+                fontsize=st.FS_MIN, color=st.INK, fontstyle="normal" if ok else "italic")
+    ax.text(0.0, 0.12, "bars: cells retained (navy) and rejected (magenta); number: % rejected",
+            ha="left", va="bottom", fontsize=st.FS_MIN, color=st.INK)
+
+
+def render_a_only(version):
+    out = RES / "figures" / "zebrafish" / "panel_a" / version
+    out.mkdir(parents=True, exist_ok=True)
+    C = pd.read_csv(AN / "cells.tsv.gz", sep="\t", usecols=["time", "replicate"])
+    summ = pd.read_csv(RES / "summary_all_units.tsv", sep="\t").set_index("unit")
+    st.apply()
+    sh = st.Sheet(2.60, 2.05)
+    panel_a(sh, C, summ, 0.05, 0.05, 2.45, 1.85)
+    sh.panel("a", 0.02, 1.90)
+    sh.save(out, "panel_a", dpi=600)
 
 
 # ------------------------------------------------------------------------------------------------------- panel b
@@ -546,7 +577,10 @@ def b3_key(sh, x, y):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--version", required=True)
+    ap.add_argument("--only-a", action="store_true")
     a = ap.parse_args()
+    if a.only_a:
+        render_a_only(a.version); return
     out = RES / "figures" / "zebrafish" / a.version
     out.mkdir(parents=True, exist_ok=True)
     C, flows, links, summ, deg_i, gsea, pb, cj = load()
