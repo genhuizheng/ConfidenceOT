@@ -186,21 +186,23 @@ def panel_a(sh, C, summ, x, y, w, h):
                 color=st.INK, linespacing=1.15)
     ax.text(0.11, 0.95, "uninjured", ha="center", fontsize=st.FS_SUB, color=st.INK)
     ax.text(0.62, 0.95, "days post cryoinjury", ha="center", fontsize=st.FS_SUB, color=st.INK)
-    rows = [("source rejected", lambda r: f"{r.source_rejected:.0%}", REJC),
-            ("target rejected", lambda r: f"{r.target_rejected:.0%}", REJC),
-            ("active mass", lambda r: f"{r.active_mass:.2f}", st.INK),
-            ("held-out acc. \u2265 0.99", lambda r: "yes" if bool(r.m4e_inference_valid) else "no", st.INK)]
+    rows = [("source cells rejected", lambda r: f"{r.source_rejected:.0%}", REJC),
+            ("target cells rejected", lambda r: f"{r.target_rejected:.0%}", REJC),
+            ("coupling mass on\nretained\u2192retained", lambda r: f"{r.active_mass:.2f}", st.INK),
+            ("calibration: held-out\nacceptance \u2265 0.99", lambda r: "yes" if bool(r.m4e_inference_valid) else "no",
+             st.INK)]
     for i, (k, u, s, t) in enumerate(PAIRS):
         r = summ.loc[u]
         x0, x1 = xs[i] + 0.10, xs[i + 1] - 0.10
         ax.add_patch(FancyArrowPatch((x0, 0.77), (x1, 0.77), arrowstyle="-|>", mutation_scale=5, lw=0.6,
                                      color=st.INK))
-        xm = (xs[i] + xs[i + 1]) / 2 + 0.10
-        ax.text(xm, 0.54, PLAB[k], ha="center", fontsize=st.FS_SUB, color=st.INK)
+        xm = 0.47 + i * 0.205
+        ax.text(xm, 0.55, PLAB[k], ha="center", fontsize=st.FS_SUB, color=st.INK)
         for j, (lab, f, c) in enumerate(rows):
-            ax.text(xm, 0.44 - j * 0.09, f(r), ha="center", fontsize=st.FS_SUB, color=c)
+            ax.text(xm, 0.45 - j * 0.11, f(r), ha="center", va="center", fontsize=st.FS_SUB, color=c)
     for j, (lab, f, c) in enumerate(rows):
-        ax.text(0.0, 0.44 - j * 0.09, lab, ha="left", fontsize=st.FS_SUB, color=st.INK)
+        ax.text(0.0, 0.45 - j * 0.11, lab, ha="left", va="center", fontsize=st.FS_MIN, color=st.INK,
+                linespacing=1.1)
     ax.text(0.0, 0.02, "untreated arm; morphine and IWR-1 arms not shown", fontsize=st.FS_SUB, color=st.INK)
 
 
@@ -335,7 +337,7 @@ def story_top(sh, C, mask, name, legend_groups, x0, y0, tag, boxmask=None, q=(0.
     ax = sh.ax(x0 + s1 + 0.06, y0, s1, s1); umap_ax(ax); bg(ax, C, s=0.4)
     scatter(ax, D.umap1.values, D.umap2.values, D.group.map(COL).values, s=0.45, z=2)
     crop(ax, box)
-    title(ax, f"{tag}2  local zoom")
+    title(ax, f"{tag}2  zoom, colours as b1")
     for sp in ax.spines.values():
         sp.set_visible(True); sp.set_linestyle((0, (2, 1.5))); sp.set_linewidth(0.5); sp.set_color(st.INK)
     cw, g = 0.40, 0.035
@@ -493,23 +495,54 @@ def violins(sh, C, contrast, progs, x, y, w, h, tag):
     return ax
 
 
+def _dot(ax, x, y, c, s=9, open_=False, lw=0.5):
+    ax.scatter([x], [y], s=s, c="white" if open_ else c, edgecolors=c, lw=lw if open_ else 0)
+
+
+def _txt(ax, x, y, t, **kw):
+    ax.text(x, y, t, va="center", fontsize=st.FS_LEGEND, color=st.INK, **kw)
+
+
 def keys_row(sh, x, y):
-    """One merged key for every retained / rejected, NES and expression encoding in b-e."""
-    ax = sh.ax(x, y, 7.0, 0.16); ax.axis("off"); ax.set_xlim(0, 7.0); ax.set_ylim(0, 1)
-    ax.scatter([0.05], [0.5], s=9, c=RET, lw=0); ax.text(0.12, 0.5, "retained", va="center", fontsize=st.FS_LEGEND)
-    ax.scatter([0.65], [0.5], s=9, c=REJC, lw=0); ax.text(0.72, 0.5, "rejected", va="center", fontsize=st.FS_LEGEND)
-    ax.scatter([1.30], [0.5], s=9, c=BG, lw=0); ax.text(1.37, 0.5, "other cells", va="center", fontsize=st.FS_LEGEND)
+    """The merged key for b2, d and e (two rows). Every encoding drawn in those panels is named here once."""
+    ax = sh.ax(x, y, 7.05, 0.34); ax.axis("off"); ax.set_xlim(0, 7.05); ax.set_ylim(0, 2)
+    # row 1: cells, zoom box, expression ramp, violin median
+    y1 = 1.5
+    _txt(ax, 0.0, y1, "cells (b2, d, e):")
+    _dot(ax, 0.78, y1, RET); _txt(ax, 0.84, y1, "retained")
+    _dot(ax, 1.30, y1, REJC); _txt(ax, 1.36, y1, "rejected")
+    _dot(ax, 1.82, y1, BG); _txt(ax, 1.88, y1, "other cells")
+    ax.add_patch(Rectangle((2.55, y1 - 0.28), 0.16, 0.56, fill=False, ec=st.INK, lw=0.5, ls=(0, (2, 1.5))))
+    _txt(ax, 2.76, y1, "area shown in d2\u2013d4, e2\u2013e4")
     for i, f in enumerate(np.linspace(0, 1, 12)):
-        ax.add_patch(Rectangle((2.05 + i * 0.035, 0.25), 0.035, 0.5, fc=CMAP(f), lw=0))
-    ax.text(2.0, 0.5, "0", va="center", ha="right", fontsize=st.FS_MIN)
-    ax.text(2.52, 0.5, "99th pct. expression (d4, e4)", va="center", fontsize=st.FS_LEGEND)
-    x0 = 3.85
-    ax.text(x0, 0.5, "GSEA:", va="center", fontsize=st.FS_LEGEND)
+        ax.add_patch(Rectangle((4.18 + i * 0.03, y1 - 0.28), 0.03, 0.56, fc=CMAP(f), lw=0))
+    _txt(ax, 4.12, y1, "0", ha="right")
+    _txt(ax, 4.56, y1, "99th percentile, log1p CP10k (d4, e4)")
+    ax.plot([6.30, 6.45], [y1, y1], color=st.INK, lw=0.8); _txt(ax, 6.50, y1, "median (violins)")
+    # row 2: volcano and GSEA
+    y2 = 0.45
+    _txt(ax, 0.0, y2, "d5, e5:")
+    _dot(ax, 0.40, y2, REJC, s=5); _txt(ax, 0.45, y2, "higher in rejected")
+    _dot(ax, 1.20, y2, RET, s=5); _txt(ax, 1.25, y2, "higher in retained")
+    _dot(ax, 2.00, y2, st.NEUTRAL, s=5); _txt(ax, 2.05, y2, "FDR \u2265 0.05")
+    ax.plot([2.60, 2.78], [y2, y2], **st.REF_KW); _txt(ax, 2.82, y2, "FDR 0.05")
+    x0 = 3.30
+    _txt(ax, x0, y2, "d6, e6:")
     for i, n in enumerate([1.5, 2.0, 2.5]):
-        ax.scatter([x0 + 0.42 + i * 0.30], [0.5], s=(n * 2.2) ** 1.6, c=REJC, lw=0.45, edgecolors=REJC)
-        ax.text(x0 + 0.49 + i * 0.30, 0.5, f"{n}", ha="left", va="center", fontsize=st.FS_MIN)
-    ax.text(x0 + 1.32, 0.5, "|NES|; magenta up in rejected; filled FDR < 0.05",
-            va="center", fontsize=st.FS_LEGEND)
+        ax.scatter([x0 + 0.38 + i * 0.24], [y2], s=(n * 2.2) ** 1.6, c="white", lw=0.45, edgecolors=st.INK)
+        _txt(ax, x0 + 0.44 + i * 0.24, y2, f"{n}")
+    _txt(ax, x0 + 1.10, y2, "|NES|;")
+    _dot(ax, x0 + 1.40, y2, REJC, s=12); _txt(ax, x0 + 1.46, y2, "NES > 0, higher in rejected;")
+    _dot(ax, x0 + 2.55, y2, RET, s=12); _txt(ax, x0 + 2.61, y2, "NES < 0;")
+    _dot(ax, x0 + 3.00, y2, st.INK, s=12, open_=True); _txt(ax, x0 + 3.06, y2, "FDR \u2265 0.05")
+
+
+def b3_key(sh, x, y):
+    ax = sh.ax(x, y, 3.5, 0.12); ax.axis("off"); ax.set_xlim(0, 3.5); ax.set_ylim(0, 1)
+    c = COL["Fibroblasts (col11a1a)"]
+    ax.plot([0.02, 0.30], [0.5, 0.5], color=c, lw=0.45)
+    ax.scatter([0.02], [0.5], s=3, c=c, lw=0); ax.scatter([0.30], [0.5], s=4, facecolors="white", edgecolors=c, lw=0.4)
+    _txt(ax, 0.36, 0.5, "filled: source cell, open: its target cell; colour: source cell type (b1)")
 
 
 # ---------------------------------------------------------------------------------------------------------- main
@@ -570,18 +603,21 @@ def main():
     volcano(sh, pb, FIB_VOLCANO, 2.15, y5 + 0.14, 1.30, 0.55, "d")
     markers_row(sh, C, box_m, MYE_MARKERS, 3.76, y5 + 0.05, 0.55, "e")
     volcano(sh, pb, MYE_VOLCANO, 5.80, y5 + 0.14, 1.30, 0.55, "e", info_y=0.62)
-    y6 = 0.28
+    y6 = 0.42
     progs = ["HALLMARK_EPITHELIAL_MESENCHYMAL_TRANSITION", "HALLMARK_OXIDATIVE_PHOSPHORYLATION",
              "HALLMARK_MYC_TARGETS_V1", "HALLMARK_TNFA_SIGNALING_VIA_NFKB"]
     cw = 0.085
     gsea_matrix(sh, allrows, terms, 1.55, y6, cw, 0.08, "d")
-    sh.text(0.05, y6 + 12 * 0.08 + 0.55, f"d6, e6  hallmark GSEA,\nrejected vs retained\n"
-            f"(sets with FDR < 0.05\nin \u2265 {MIN_HITS} of the 12 rows)", fontsize=st.FS_TITLE, color=st.INK,
-            va="top", linespacing=1.3)
+    sh.text(0.05, y6 + 12 * 0.08 + 0.55, "d6, e6  hallmark GSEA,\nrejected vs retained", fontsize=st.FS_TITLE,
+            color=st.INK, va="top", linespacing=1.3)
+    sh.text(0.05, y6 + 12 * 0.08 + 0.30, f"sets with FDR < 0.05 in \u2265 {MIN_HITS} of 12 rows;\n"
+            "rows: heart-level pseudobulk ranking,\n(cells) = cell-level, exploratory;\nblank: < 15 genes of the set ranked, not tested", fontsize=st.FS_MIN,
+            color=st.INK, va="top", linespacing=1.25)
     xv = 1.55 + cw * len(terms) + 0.45
     violins(sh, C, FIB_VIOLIN, progs, xv, y6 + 0.88, 7.10 - xv, 0.46, "d")
     violins(sh, C, MYE_VIOLIN, progs, xv, y6 + 0.12, 7.10 - xv, 0.46, "e")
-    keys_row(sh, 0.10, 0.02)
+    keys_row(sh, 0.08, 0.01)
+    b3_key(sh, 3.65, y2 + 0.16)
     # source data of every panel (the full DEG / GSEA / flow tables stay in analysis/zebrafish/)
     sd = out / "source_data"; sd.mkdir(exist_ok=True)
     pd.crosstab(C.time, C.group).reindex(index=TIMES, columns=GROUPS).to_csv(sd / "c1_composition_cells.tsv", sep="\t")
