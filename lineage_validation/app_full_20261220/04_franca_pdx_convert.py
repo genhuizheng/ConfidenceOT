@@ -67,22 +67,34 @@ CLUSTER_COL = {"persistence": "cluster_id_res0.3", "resistance": "cluster_id_res
 
 def read_counts(path: Path, chunk: int):
     """genes x cells csv -> (CSR cells x genes int32, gene index, cell index). The header has one field per cell and
-    the data rows carry the gene symbol first, so pandas takes column 0 as the index. Values are read as float64 and
-    checked to be non-negative integers before the cast; nothing is rounded away silently."""
+    the data rows carry the gene symbol first, so pandas takes column 0 as the index. No scalar dtype= is passed:
+    pandas applies it to the index column as well, and the gene symbols are not numbers. The dtype pandas infers is
+    recorded per chunk, and every value is checked to be numeric, non-negative, whole and int32-representable before
+    the cast; nothing is rounded away silently."""
     blocks, genes, cells, nonint, neg, t0 = [], [], None, 0, 0, time.time()
-    for k, ch in enumerate(pd.read_csv(path, index_col=0, chunksize=chunk, dtype=np.float64)):
+    dtypes, vmax = set(), 0
+    for k, ch in enumerate(pd.read_csv(path, index_col=0, chunksize=chunk)):
         if cells is None:
             cells = ch.columns.to_numpy().astype(str)
         elif not np.array_equal(ch.columns.to_numpy().astype(str), cells):
             raise SystemExit(f"{path.name}: column names change between chunks")
         V = ch.to_numpy()
-        nonint += int((V != np.round(V)).sum()); neg += int((V < 0).sum())
+        dtypes.add(str(V.dtype))
+        if not np.issubdtype(V.dtype, np.number):
+            bad = [str(c) for c in ch.columns if not np.issubdtype(ch[c].to_numpy().dtype, np.number)][:5]
+            raise SystemExit(f"{path.name}: chunk {k} parsed as {V.dtype}; first non-numeric columns {bad}")
+        if np.issubdtype(V.dtype, np.floating):
+            nonint += int((V != np.round(V)).sum())
+        neg += int((V < 0).sum())
+        vmax = max(vmax, float(V.max()) if V.size else 0.0)
+        if vmax > np.iinfo(np.int32).max:
+            raise SystemExit(f"{path.name}: chunk {k} holds {vmax}, which does not fit int32")
         genes.append(ch.index.to_numpy().astype(str))
         blocks.append(sp.csr_matrix(V.astype(np.int32)))
-        print(f"  chunk {k}: {V.shape} cumulative {sum(b.shape[0] for b in blocks)} genes "
+        print(f"  chunk {k}: {V.shape} {V.dtype} cumulative {sum(b.shape[0] for b in blocks)} genes "
               f"{round(time.time() - t0)}s", flush=True)
     G = sp.vstack(blocks, format="csr")
-    return G.T.tocsr(), np.concatenate(genes), cells, nonint, neg
+    return G.T.tocsr(), np.concatenate(genes), cells, nonint, neg, sorted(dtypes), vmax
 
 
 def convert(exp: str, a) -> dict:
@@ -91,9 +103,16 @@ def convert(exp: str, a) -> dict:
     counts = a.raw / f"GSE247690_pdx_{exp}_counts_all.csv.gz"
     meta_p = a.raw / f"GSE247690_pdx_{exp}_metadata_g1.tsv.gz"
     print(f"=== {exp}: {counts.name}", flush=True)
-    X, genes, cells, nonint, neg = read_counts(counts, a.chunk)
+    X, genes, cells, nonint, neg, dtypes, vmax = read_counts(counts, a.chunk)
     md = pd.read_csv(meta_p, sep="\t", dtype={"cell": str, "orig.ident": str})
     md[CLUSTER_COL[exp]] = md[CLUSTER_COL[exp]].astype(str)
+
+    # cells the authors analysed that are not columns of the deposited matrix. This is an inconsistency in the
+    # deposit itself, so the count and its per-sample breakdown are recorded in full and never summarised away;
+    # such a cell cannot enter any analysis here because it has no expression profile in the data.
+    missing = sorted(set(md.cell) - set(cells))
+    missing_by_sample = (pd.Series([c.rsplit("_", 1)[1] for c in missing]).value_counts()
+                         .sort_index().to_dict() if missing else {})
 
     rec = {"experiment": exp, "counts_file": counts.name, "metadata_file": meta_p.name,
            "genes": int(len(genes)), "cells_in_counts": int(len(cells)),
@@ -101,10 +120,14 @@ def convert(exp: str, a) -> dict:
            "duplicate_cell_ids": int(len(cells) - len(set(cells))),
            "non_integer_entries": nonint, "negative_entries": neg,
            "counts_are_nonnegative_integers": nonint == 0 and neg == 0,
+           "parsed_dtypes": dtypes, "max_count_value": vmax,
            "author_qc_applied_before_deposit": AUTHOR_QC[exp],
            "cells_in_metadata_g1": int(len(md)),
-           "metadata_cells_all_in_counts": bool(set(md.cell) <= set(cells)),
-           "metadata_cells_missing_from_counts": sorted(set(md.cell) - set(cells))[:20],
+           "metadata_cells_all_in_counts": bool(not missing),
+           "metadata_cells_missing_from_counts_n": int(len(missing)),
+           "metadata_cells_missing_from_counts_by_sample": missing_by_sample,
+           "metadata_cells_missing_from_counts": missing,
+           "cells_with_no_metadata_row_non_g1": int(len(cells) - (len(md) - len(missing))),
            "author_cluster_column": CLUSTER_COL[exp],
            "author_clusters": sorted(md[CLUSTER_COL[exp]].unique().tolist()),
            "mouse_gene_symbols_present": "none; the deposited matrices carry human symbols only (CellRanger "

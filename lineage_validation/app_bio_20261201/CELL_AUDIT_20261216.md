@@ -349,40 +349,52 @@ symbols only, so this cannot be re-checked from the deposit — it is recorded, 
 **Persistence / dose response (Illumina NextSeq 500, 10 samples).** Mice randomised at 100–200 mm³; talazoparib
 5 days a week by oral gavage; **treated tumours collected after 50–57 days, vehicles at the humane endpoint**.
 
-| GSM | GEO title | sample | condition | dose mg/kg | replicate | cells (authors' QC) | of which G1 |
-|---|---|---|---|---|---|---|---|
-| GSM7898945 | vehicle_V1_per | V1 | V | 0 | 1 | 1,662 | 765 |
-| GSM7898946 | vehicle_V2_per | V2 | V | 0 | 2 | 1,016 | 533 |
-| GSM7898947 | persister_D1-1 | D1.1 | D1 | 0.13 | 1 | 930 | 472 |
-| GSM7898948 | persister_D1-2 | D1.2 | D1 | 0.13 | 2 | 824 | 496 |
-| GSM7898949 | persister_D2-1 | D2.1 | D2 | 0.23 | 1 | 673 | 417 |
-| GSM7898950 | persister_D2-2 | D2.2 | D2 | 0.23 | 2 | 884 | 520 |
-| GSM7898951 | persister_D3-1 | D3.1 | D3 | 0.33 | 1 | 763 | 427 |
-| GSM7898952 | persister_D3-2 | D3.2 | D3 | 0.33 | 2 | 406 | 273 |
-| GSM7898953 | persister_D4-1 | D4.1 | D4 | 0.66 | 1 | 550 | 347 |
-| GSM7898954 | persister_D4-2 | D4.2 | D4 | 0.66 | 2 | 1,049 | 593 |
-| | | | | | **total** | **8,757** | **4,843** |
+| GSM | GEO title | sample | condition | dose mg/kg | replicate | cells (authors' QC) | listed in `metadata_g1` | of those, present in the matrix |
+|---|---|---|---|---|---|---|---|---|
+| GSM7898945 | vehicle_V1_per | V1 | V | 0 | 1 | 1,662 | 765 | 765 |
+| GSM7898946 | vehicle_V2_per | V2 | V | 0 | 2 | 1,016 | 533 | 533 |
+| GSM7898947 | persister_D1-1 | D1.1 | D1 | 0.13 | 1 | 930 | 472 | 472 |
+| GSM7898948 | persister_D1-2 | D1.2 | D1 | 0.13 | 2 | 824 | 496 | 496 |
+| GSM7898949 | persister_D2-1 | D2.1 | D2 | 0.23 | 1 | 673 | 417 | **403** |
+| GSM7898950 | persister_D2-2 | D2.2 | D2 | 0.23 | 2 | 884 | 520 | 520 |
+| GSM7898951 | persister_D3-1 | D3.1 | D3 | 0.33 | 1 | 763 | 427 | **398** |
+| GSM7898952 | persister_D3-2 | D3.2 | D3 | 0.33 | 2 | 406 | 273 | **241** |
+| GSM7898953 | persister_D4-1 | D4.1 | D4 | 0.66 | 1 | 550 | 347 | **333** |
+| GSM7898954 | persister_D4-2 | D4.2 | D4 | 0.66 | 2 | 1,049 | 593 | 593 |
+| | | | | | **total** | **8,757** | **4,843** | **4,754** |
 
 **Resistance / serial passaging (Illumina NovaSeq 6000, 7 samples).** Talazoparib 0.33 mg/kg. Passage 1: treatment
 caused remission, was interrupted, tumours relapsed, treatment was re-introduced and the tumours no longer regressed
 — that is R1. One passage-1 replicate (R1\*) was re-implanted for passage 2 (**R2, never sequenced**) and then for
 passage 3, which produced two treated tumours (R3.1, R3.2) and one vehicle tumour (R3.V).
 
-| GSM | GEO title | sample | condition | treatment | passage | cells (authors' QC) | of which G1 |
-|---|---|---|---|---|---|---|---|
-| GSM7898938 | vehicle_V1 | V1 | V | vehicle | 1 | 3,702 | 1,555 |
-| GSM7898939 | vehicle_V2 | V2 | V | vehicle | 1 | 2,719 | 1,611 |
-| GSM7898940 | resistant_R1-1 | R1.1 | R1 | talazoparib | 1 | 1,150 | 550 |
-| GSM7898941 | resistant_R1-2 | R1.2 | R1 | talazoparib | 1 | 2,686 | 1,306 |
-| GSM7898942 | resistant_R3-V | R3.V | R3V | vehicle | 3 | 5,855 | 2,292 |
-| GSM7898943 | resistant_R3-1 | R3.1 | R3 | talazoparib | 3 | 5,239 | 1,930 |
-| GSM7898944 | resistant_R3-2 | R3.2 | R3 | talazoparib | 3 | 4,654 | 1,674 |
-| | | | | | **total** | **26,005** | **10,918** |
+| GSM | GEO title | sample | condition | treatment | passage | cells (authors' QC) | listed in `metadata_g1` | of those, present in the matrix |
+|---|---|---|---|---|---|---|---|---|
+| GSM7898938 | vehicle_V1 | V1 | V | vehicle | 1 | 3,702 | 1,555 | 1,555 |
+| GSM7898939 | vehicle_V2 | V2 | V | vehicle | 1 | 2,719 | 1,611 | 1,611 |
+| GSM7898940 | resistant_R1-1 | R1.1 | R1 | talazoparib | 1 | 1,150 | 550 | 550 |
+| GSM7898941 | resistant_R1-2 | R1.2 | R1 | talazoparib | 1 | 2,686 | 1,306 | 1,306 |
+| GSM7898942 | resistant_R3-V | R3.V | R3V | vehicle | 3 | 5,855 | 2,292 | 2,292 |
+| GSM7898943 | resistant_R3-1 | R3.1 | R3 | talazoparib | 3 | 5,239 | 1,930 | 1,930 |
+| GSM7898944 | resistant_R3-2 | R3.2 | R3 | talazoparib | 3 | 4,654 | 1,674 | 1,674 |
+| | | | | | **total** | **26,005** | **10,918** | **10,918** |
 
-Cell counts are the columns of the deposited matrices, split on the barcode suffix; G1 counts are the rows of the
-`metadata_g1` files. The per-sample totals above come from the headers directly and are re-derived by
+Cell counts are the columns of the deposited matrices, split on the barcode suffix; the `metadata_g1` column counts
+the rows of the `metadata_g1` files, and the last column counts those rows whose barcode is also a column of the
+matrix. The per-sample totals above come from the headers directly and are re-derived by
 `04_franca_pdx_convert.py` into `audit/samples.tsv`. The persistence V1 figure (1,662) includes the first header
 field, which the quick suffix tally skipped.
+
+**89 cells the authors analysed are not in the deposited persistence matrix.** `metadata_g1` lists 4,843
+persistence cells; 4,754 of those barcodes are columns of `GSE247690_pdx_persistence_counts_all.csv.gz` and **89 are
+not**, all of them in four samples: D2.1 14, D3.1 29, D3.2 32, D4.1 14. The resistance deposit is complete
+(10,918 / 10,918). Checked both ways: no barcode is duplicated in either file, every barcode suffix maps to a known
+GSM, and the resistance file matching exactly rules out a column-offset error in how the header is read. This is an
+inconsistency in the deposit, not in our handling, and it is not recoverable here — a cell with no column has no
+expression profile. Those 89 cells therefore cannot enter any analysis, by us or by anyone working from GEO; the
+count, the per-sample breakdown and all 89 barcodes are written to `audit/counts_audit.json`
+(`metadata_cells_missing_from_counts*`). Every number in this section that involves the authors' G1 set is computed
+over the 4,754 that exist, and is labelled as such.
 
 **`V1` and `V2` are different animals in the two experiments** — different GSMs, different sequencing platforms — so
 the sample ids are kept experiment-prefixed everywhere, and the per-cell id is `cell_uid = <experiment>_<barcode>_<sample>`.
@@ -401,10 +413,13 @@ the sample ids are kept experiment-prefixed everywhere, and the per-cell id is `
 So the cells excluded from the authors' final analysis are **the S and G2M cells**, and the reason is cell-cycle
 dominance, not quality.
 
-| Experiment | Cells passing the authors' QC | In `metadata_g1` | Dropped by the G1 restriction |
-|---|---|---|---|
-| Persistence | 8,757 | 4,843 | 3,914 (44.7%) |
-| Resistance | 26,005 | 10,918 | 15,087 (58.0%) |
+| Experiment | Cells passing the authors' QC | Listed in `metadata_g1` | Of those, in the matrix | Deposited cells outside the authors' G1 set |
+|---|---|---|---|---|
+| Persistence | 8,757 | 4,843 | 4,754 | 4,003 (45.7%) |
+| Resistance | 26,005 | 10,918 | 10,918 | 15,087 (58.0%) |
+
+The last column counts deposited cells with no row in `metadata_g1`, so for persistence it is 8,757 - 4,754 = 4,003,
+not 8,757 - 4,843: the 89 unmatched barcodes are not in the matrix to be counted either way.
 
 The authors' QC itself, applied before deposit (GEO data processing): mitochondrial fraction < 20%, > 500 genes, and
 > 1,000 UMIs (persistence) or > 500 UMIs (resistance).
@@ -454,15 +469,20 @@ dose and passage response, and their analysis cannot see it:
 
 | Persistence | V | D1 (0.13) | D2 (0.23) | D3 (0.33) | D4 (0.66) |
 |---|---|---|---|---|---|
-| G1 fraction | 0.485 | 0.552 | 0.602 | 0.599 | 0.588 |
+| G1 fraction | 0.485 | 0.552 | 0.593 | 0.547 | 0.579 |
+| numerator / denominator | 1,298 / 2,678 | 968 / 1,754 | 923 / 1,557 | 639 / 1,169 | 926 / 1,599 |
 
 | Resistance | V (P1) | R1 (P1) | R3.V (P3 vehicle) | R3 (P3) |
 |---|---|---|---|---|
 | G1 fraction | 0.493 | 0.484 | 0.391 | 0.364 |
 
-(From the sample tables of 7.2; these are counts, not a model.) In the dose experiment the G1 fraction rises with any
-talazoparib dose and saturates by D2; in the resistance experiment the passage-3 tumours are the **least** G1, i.e.
-the most proliferative, whether or not they were treated in that passage.
+(From the sample tables of 7.2; these are counts, not a model. The numerator is the G1 cells that exist in the
+matrix, so the 89 unmatched barcodes lower it where they fall.) In the dose experiment every treated arm sits above
+vehicle, but the trend across dose is **not monotone**: D2 is highest and D3 lowest of the four. D3 is also where
+most of the missing barcodes sit — 61 of 89 — so it is the least secure value of the five; computed from the
+authors' listed counts instead it would be 0.599. In the resistance experiment the passage-3 tumours are the
+**least** G1, i.e. the most proliferative, whether or not they were treated in that passage, and that deposit is
+complete.
 
 This connects to a result the authors themselves report **in vitro only**: in Kuramochi under olaparib, the higher
 dose gave a larger G1 fraction and a smaller S fraction than the lower dose (Supplementary Fig. 2d; their
@@ -516,8 +536,9 @@ Hallmark GSEA is the project standard and is used in addition, never instead.
      |                              nCount / nFeature / percent.mt re-derived and compared
      v
  17 per-sample h5ad; obs carries is_g1 and author_cluster
-     |   metadata_g1 covers 4,843 / 8,757 and 10,918 / 26,005 cells (Phase == "G1")
-     |   -> the 3,914 and 15,087 S / G2M cells are KEPT and labelled, not dropped
+     |   metadata_g1 lists 4,843 and 10,918 cells (Phase == "G1"); 4,754 and 10,918 of those
+     |   are columns of the matrix -> 89 persistence barcodes are listed but not deposited
+     |   -> the 4,003 and 15,087 non-G1 cells are KEPT and labelled, not dropped
      |   01_prepare.py franca_pdx   replicates of a condition pooled; no cap, no subsample
      v
  9 condition sides -> 11 units
@@ -540,13 +561,13 @@ section is a measurement.
 
 | | |
 |---|---|
-| Metric | fraction of a condition's cells present in the authors' deposited `metadata_g1` table, which is Seurat `CellCycleScoring` `Phase == "G1"` and nothing else |
+| Metric | fraction of a condition's deposited cells that are **both** a column of the counts matrix and a row of the authors' `metadata_g1` table, which is Seurat `CellCycleScoring` `Phase == "G1"` and nothing else |
 | Computed over | every cell of the condition that passed the authors' QC; the condition's samples pooled |
 | Scored against | no null is fitted. The within-experiment reference is the vehicle arm: 0.485 (persistence) and 0.493 (resistance). The comparison is between arms of one experiment only; the two experiments were sequenced on different instruments and are not compared to each other |
-| N | persistence 8,757 cells in 10 samples; resistance 26,005 in 7. The full deposit, no subsample |
+| N | persistence 8,757 cells in 10 samples; resistance 26,005 in 7. The full deposit, no subsample. Numerators 4,754 and 10,918 |
 | Implementation | counted from the deposited files; no model, no package |
 | Scope | both numbers are counts over the same kind of object (QC-passed cells of one arm), so the arms within an experiment are comparable |
-| Exclusions | none. Every deposited cell is counted |
+| Exclusions | every deposited cell is counted. 89 persistence barcodes listed in `metadata_g1` are absent from the deposited matrix (D2.1 14, D3.1 29, D3.2 32, D4.1 14) and cannot be counted on either side; they are reported here rather than dropped silently, and they lower the D2, D3 and D4 fractions |
 
 **What has not been measured yet:** no OT has been fitted on these data, so nothing in this section reports a gate,
 a rejected fraction, a transported mass, a DEG or a GSEA result. The code paths for all of those were exercised on
@@ -562,3 +583,106 @@ synthetic inputs only, to check that they run; those runs produced no number abo
 - `tacc/franca_pdx_prep.slurm` — convert → reference → prepare → input audit.
 
 **Status: scripts committed (b76d71b, 40fa627), nothing run on TACC yet.**
+
+## 8. Zebrafish untreated arm, Figure 3 (2026-12-23)
+
+Ctrl → 3 → 7 → 30 dpi, untreated arm only. The figure reads the section 6 rerun outputs and nothing else: no OT
+refit, no preprocessing reselection, no gate or calibration change, no growth-aware or post-OT variant, and no C1
+result. The morphine and IWR-1 arms are fitted (section 6) and are left out of the main figure, as the spec asked.
+
+```
+ rerun units (section 6, frozen configuration, every author QC cell)
+   Ctrl-3  23,036 x 27,164     3-7  27,164 x 73,827 (blockwise)     7-30  73,827 x 16,352
+      |
+      |  10_application_tables.py zebrafish  (jobs 1264088 cells, 1264089 deg+gsea, 1264090 links; commit 6d60d70)
+      v
+ cells      140,379 cells x 31,466 genes; each inner time point loaded from both units that hold it:
+            3 dpi 27,164 and 7 dpi 73,827 cells, 0 count entries differ between the two holders
+            joint UMAP: CP10k -> log1p -> HVG seurat 2000 -> PCA 50 (seed 0) -> umap-learn 15 / 0.3 (seed 0); display only
+ deg        rejected vs retained inside ONE time point x pair x side x author Cell_type
+              cells: scanpy Wilcoxon, tie-corrected (exploratory)      hearts: pydeseq2 ~heart + status (>= 2 hearts
+                                                                       with >= 10 cells in both groups)
+ gsea       hallmark prerank (ZFIN orthologs), 1,000 permutations, seed 0; positive NES = higher in rejected cells
+ links      coupling rebuilt on CPU float64 from potentials.npz; per-cell masses vs cells.tsv.gz: max |diff| 1.3e-19
+      |
+      v
+ 20_zebrafish_figure.py  ->  results/app_full_20261220/figures/zebrafish/{V1,V2,V3,V4,final}/
+```
+
+### 8.1 Checks
+
+| Check | Result |
+|---|---|
+| Cells in the figure | 140,379 = 23,036 + 27,164 + 73,827 + 16,352, i.e. every cell of the three untreated units |
+| Hearts | Ctrl 4, 3 dpi 4, 7 dpi 7 (10 libraries), 30 dpi 3 |
+| Shared time points | 3 dpi and 7 dpi identical in both units holding them (0 differing count entries) |
+| Coupling rebuild | per-cell `mass_all` and `mass_active`, max abs difference 8.1e-20 to 1.3e-19; active mass 0.390 / 0.447 / 0.669 equals `summary_all_units.tsv` |
+| Markers missing from the matrix | *lox*, *ccn2a*, *cdh19*, *vmhc* (not drawn) |
+| Calibration | Ctrl-3 and 3-7: `m4e_inference_valid` False (held-out acceptance below 0.99); 7-30: True. `calibration_valid` False in all three (strict conjunction, section 6.4). Shown in panel a, not hidden |
+| Pairs not covered | none in the untreated arm; morphine and IWR-1 arms excluded from the figure by design |
+| Myelin cells in the UMAP | 415 cells; 52.5% of each cell's 15 UMAP neighbours are Myelin cells (label share 0.3%); they sit in two islands, so the local zoom (e2) is a 10-90% quantile box |
+
+### 8.2 The C1 stories, re-verified on the rerun
+
+| C1 claim | Rerun result | Verdict |
+|---|---|---|
+| *col11a1a* fibroblasts at 3 dpi: MYC / glycolysis | target of Ctrl→3: 579/597 rejected (97%); source of 3→7: 365/597 (61%). 3→7 source, 2 hearts: MYC V1 +2.39, MYC V2 +2.14, E2F +1.79, G2M +1.61, glycolysis +1.51 (FDR 0.047), EMT −2.42 | holds |
+| *col12a1a* fibroblasts at 7 dpi: rejected cells EMT NES 2.71 | source of 7→30: 1,092/1,418 rejected (77%); 5 hearts: EMT +2.20, TNFα −2.17, G2M +1.93 (all FDR < 0.01). Target of 3→7: 236/1,418 (17%), EMT −1.85 | NES 2.71 → 2.20; direction holds on the source side only, reverses on the target side |
+| *nppc* fibroblasts at 7 dpi: rejected cells EMT / OXPHOS | target of 3→7 (483/966, 3 hearts): OXPHOS +2.54, MYC V1 +2.12, EMT +1.81, TNFα −2.69, p53 −2.30. Source of 7→30 (425/966, 3 hearts): OXPHOS +2.43, MYC V1 +2.26, EMT +2.05, TNFα −2.81 | holds on both sides; TNFα / p53 lower in rejected cells is the strongest signal |
+| *col11a1a* → *col12a1a* 0.54 (C1: balanced OT refit on retained cells) | real coupling, 3→7: 0.469 of the retained→retained mass leaving *col11a1a* lands on *col12a1a*; that group holds 0.015 of all retained→retained target mass. Over all support: 0.141 | replaced by the coupling's own number; correspondence, not lineage |
+| (new) *nppc* fibroblasts and endocardium | retained→retained mass from *nppc* lands on endocardium: Ctrl→3 0.526 ventricle + 0.382 atrium (target shares 0.137, 0.130); 7→30 0.538 atrium + 0.354 ventricle (0.140, 0.164) | transcriptional correspondence only; says nothing about origin |
+| (new) Myelin cells | rejected 27/37 (Ctrl src), 23/41 (3 dpi tgt), 27/41 (3 dpi src), 181/287 (7 dpi tgt), 102/287 (7 dpi src), 11/50 (30 dpi tgt). 7 dpi target, 3 hearts: MYC V1 −2.87, OXPHOS −2.48, E2F −2.08, TNFα +2.59, EMT +2.06; 7 dpi source, 5 hearts: MYC V1 −2.56, E2F −2.19, EMT +1.97. Pseudobulk DEG at 7 dpi target: 1 gene at FDR < 0.05 (*hmgn2*, lower in rejected) | exploratory: pathway level only, gene level has almost no power with 3 hearts |
+
+### 8.3 Statistics, declared
+
+| | |
+|---|---|
+| Rejected fraction | rejected / all cells of an author Cell_type at one time point, for one pair and one side; no null fitted; the reference is the same quantity for other cell types of the same side |
+| Transition share (c2) | per source display group, share of its retained→retained coupling mass that lands in each target display group (rows sum to 1; groups with no retained mass blank). Baseline quoted in 8.2: the target group's share of all retained→retained mass |
+| DEG | cells: Wilcoxon, exploratory, cells are not independent. Hearts: pydeseq2 Wald, ~heart + status, BH FDR; the volcano panels use hearts only |
+| GSEA | hallmark, gseapy prerank; heart-level ranking where it exists, else cell-level (rows marked "(cells)"). Shown terms: FDR < 0.05 in ≥ 3 of the 12 rows (19 of 50); every term for every row is in `source_data/d6_e6_gsea_rows_shown_all_terms.tsv` and `analysis/zebrafish/gsea_hallmark.tsv.gz` |
+| Program scores | scanpy `score_genes` on log1p CP10k, hallmark sets through ZFIN orthologs, ctrl_size 50, seed 0 |
+| N | every cell of the three untreated units, no subsample |
+| Exclusions | none. Groups with too few cells for a test are recorded as not run in `deg_index.tsv` |
+
+### 8.4 Iteration log (each version rendered at 400 dpi and viewed whole)
+
+| Version | Focus | What was wrong and changed |
+|---|---|---|
+| V1 | data correctness | counts, pairs, rebuild and alignment checks pass. Layout: panel a flag text overlapping, footer cut; b2 labels over cells; fibroblast crop covered the whole UMAP (2-98% box on the seven named fibroblast states from V2); Myelin crop not local; d1/e1 titles colliding; GSEA title over term labels; NES size labels clipped |
+| V2 | narrative and layout | pair facts as a small table in a; b1 title left; d/e side by side. Still: b2 labels clipped, e3 cut at the right edge, d3 counts over cells, volcano labels overlapping, no key for the expression ramp. GSEA display rule changed from ≥ 2 rows (25 terms) to ≥ 3 rows (19 terms) to fit; the full table is unchanged |
+| V3 | publication polish | b2 and d3/e3 counts under each panel; redundant d2 colour labels removed (b1 legend keys them); expression ramp added to the merged key; volcano labels with leader lines. Still: d3 counts colliding, one heatmap title touched by b2, "target group" over d3 |
+| V4 | polish | counts shortened, single heatmap axis caption, d/e row moved down. Long GSEA term names still touched the d5 axis label |
+| V4b | polish | term names shortened (UPR, estrogen early / late, inflammatory); volcano leader lines start at the text edge |
+| V5 | legends (user 2026-12-28: some legends unclear or missing) | added a key under b3 (filled = source cell, open = its target, colour = source cell type); panel a rows renamed (coupling mass on retained→retained; calibration: held-out acceptance ≥ 0.99); d2/e2 titled "colours as b1"; merged two-row key: cells, zoom box, expression ramp, violin median, volcano colours / grey / FDR line, GSEA size, sign, open circle. The GSEA note crowded the row labels and the key was clipped on the right |
+| V6, final | legends | GSEA note moved above the row labels and shortened; key row condensed; blank GSEA cells explained (fewer than 15 genes of the set ranked, gseapy min_size 15, not tested) |
+| final (2026-12-28) | legends | the retained / rejected / other-cells key moved next to the b2 title (user could not tell navy from magenta; the key had been at the page foot only); the foot row now says d and e use the b2 colours; b2 and b3 titles aligned |
+
+### 8.5 Caption
+
+**Figure 3 | ConfidenceOT on zebrafish heart regeneration (untreated arm).** **a**, Design: uninjured (Ctrl) and 3,
+7 and 30 days after cryoinjury (Hu et al., Nat. Genet. 2022), cells and hearts per time point, and the three
+consecutive pairs fitted with ConfidenceOT-UOT under the frozen configuration on every author QC cell. Per pair:
+rejected fraction of source and target cells, transported mass on retained×retained support, and whether the held-out
+acceptance reached 0.99 (no for Ctrl→3 and 3→7; their rejection calls carry that calibration warning). **b1**, Joint
+UMAP of all 140,379 cells (CP10k, log1p, 2,000 HVGs, 50 PCs, 15 neighbours, min_dist 0.3, seed 0), coloured by the
+authors' cell types; display only, not used by OT. **b2**, Retained (navy) and rejected (magenta) cells of each time
+point, separately as target of the previous pair and source of the next. **b3**, For each pair, the single largest
+retained→retained coupling entry per source author cell type, drawn from source cell (filled) to target cell (open).
+**c1**, Composition per time point. **c2**, Share of each source group's retained→retained mass landing in each target
+group. **d**, Fibroblasts: d1 location, d2 local zoom of the same coordinates, d3 retained / rejected per pair and side
+(rejected/all cells of the fibroblast states), d4 *col11a1a*, *col12a1a*, *nppc* expression, d5 pseudobulk DEG of
+rejected vs retained *col12a1a* fibroblasts at 7 dpi as source of 7→30 dpi (5 hearts, DESeq2 paired by heart, BH
+FDR), d6 hallmark GSEA (top: one row per time point × pair × side × cell type; heart-level ranking unless marked
+"cells", in which case exploratory) and program scores (right). **e**, Myelin cells, same layout; e5 at 7 dpi as
+target of 3→7 dpi (3 hearts). Rejection means no reliable transcriptional counterpart in the paired time point under
+this model; it does not mean cell death or a new cell population, and OT correspondence is not lineage. No claim on
+remyelination is made.
+
+### 8.6 Paths
+
+- Code: `lineage_validation/app_full_20261220/10_application_tables.py` (tables), `20_zebrafish_figure.py` (figure).
+- Tables: `results/app_full_20261220/analysis/zebrafish/` (cells, DEG cells and pseudobulk, GSEA, links, argmax,
+  rebuild check); TACC `$R/analysis/zebrafish/`.
+- Figure: `results/app_full_20261220/figures/zebrafish/final/Figure3_zebrafish.{pdf,png}` and `source_data/`;
+  V1-V4 beside it.
