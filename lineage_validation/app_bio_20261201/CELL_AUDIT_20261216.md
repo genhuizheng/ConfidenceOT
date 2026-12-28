@@ -1787,3 +1787,39 @@ mass accounting, composition, hearts and libraries), `source_data_deg_counts.tsv
 | S3 | robustness pages added; types x hearts with empty top and colour bar off the page; robustness c without a colour key |
 | S4 | molecular and technical pages added; Myelin zoom drew no cells (the shared helper looked up the old group names, fixed with a legacy grouping); technical group headers misplaced |
 | S5, final | fixed; matrices on one shared scale per page with one colour bar (per-matrix bars collided); bar label wrapped |
+
+## 10. C1-era claims rechecked on the full-cell rerun: Kang, LARRY in vitro, sciPlex2, Schiebinger, C. elegans (2026-12-28)
+
+User 2026-12-28: downstream for Kang and LARRY in vitro, then "按照你的意见也可以" (also sciPlex2, Schiebinger, C. elegans).
+
+**Pipeline.** Tables: `10_application_tables.py` (059f7e6), TACC jobs 1285300-1285304 (cells, deg, gsea, links; LARRY also
+clones). Claims: `13_c1_claims_check.py` (5ec2e20, ed1f4cb), job 1285734 (1285670 stopped: lineage has no flows table where
+it has > 200 names; the coupling is now rebuilt from potentials.npz). No readout is new: each reuses the code of the
+script that defined it (09_score_apps, 10_score_schiebinger_signatures, 11_posthoc_baselines part_depth). Fit: rerun,
+ranknm512-expected|none|scale|cos|pca50, W_full + min, ConfidenceOT-UOT M4-E, every cell. Local copies:
+`results/app_full_20261220/analysis/{kang,larry_in,sciplex2,schiebinger,celegans,c1_claims}/` (small tables only).
+
+**Verification of the tables.** Cells: Kang 24,679, LARRY 130,887, sciPlex2 23,733, Schiebinger 68,339, C. elegans 86,024;
+time points shared by two units hold identical counts (0 differing entries). Rebuilt couplings vs saved masses: max
+|diff| <= 1.1e-16 in all 66 fits; blockwise gates = primary gates in 66/66. Gates per side = OT summary in every side
+(Kang donor group: source 813 / target 551 rejected = sum of the eight donor fits). C. elegans mito genes: 0 matched the
+'MTCE.' prefix, so its mito_fraction column is 0 (QC display only). Missing markers: Mki67 (LARRY), H1-0 (sciPlex2).
+
+**Claims.** The C1 numbers came from different fits (capped cells, C1 preprocessing); differences are reported, not attributed.
+
+| Claim (C1) | Rerun | Holds? |
+|---|---|---|
+| Kang: myeloid rejected more than lymphoid (pooled CD14 Mono 0.39, DC 0.29, FCGR3A 0.19 vs T / B / NK <= 0.03) | Pooled source: CD14 Mono 0.295, DC 0.261, FCGR3A 0.124, Mk 0.107 vs B / T / NK 0.011-0.018. Within depth quartiles CD14 Mono 0.28-0.36 vs lymphoid <= 0.07. Donor fits: medians CD14 0.052, FCGR3A 0.073, DC 0.026 vs lymphoid 0.007-0.016, but CD14 Mono is 0.51 (1015) and 0.42 (107), 0.12 (1244), <= 0.06 in the other five | Yes pooled and depth-stratified; in donor fits driven by 2-3 donors |
+| Kang: rejected CD4 T are ISG-high (8/8 donors) | IFN-alpha hallmark score, rejected vs retained CD4 T, target side: AUROC 0.64-0.92 in 8/8 donor fits (2-64 rejected cells each); source side 0.14-0.66 | Yes on the stimulated side, few cells |
+| LARRY: barcoded day-2 cells with a target sister rejected more (LK, survived depth) | LK d2->d4 0.52 vs 0.37 (higher in all 4 depth quartiles); LK d2->d6 0.96 vs 0.83 (all quartiles); LSK d2->d4 0.31 vs 0.35, d2->d6 0.63 vs 0.66 | Yes for LK, not for LSK (as before). Direction: cells whose clone has day-4/6 descendants are rejected MORE |
+| sciPlex2: source rejection rises with dose (Spearman Nutlin 0.86, SAHA 0.54, BMS 0.32, Dex 0.13) | Nutlin 1.00 (0.002 -> 0.77; 100 uM has 86 target cells); SAHA 0.39 (0.004, 0.39, then 0.86-0.88 plateau from 1 uM); BMS 0.46 (peak 0.74 at 1 uM, non-monotone, 129-512 target cells above 0.5 uM); Dex 0.50 but every dose <= 0.021 | Nutlin yes; SAHA step-and-plateau; BMS no; Dex stays ~0 (its Spearman is over noise) |
+| sciPlex2: rejected source cells G2M-high | Nutlin >= 5 uM AUROC 0.61-0.82 and 0.51-0.89 within depth quartiles; SAHA >= 1 uM 0.71-0.74 overall but 0.26-0.69 within quartiles | Nutlin yes; SAHA not depth-robust |
+| Schiebinger: serum D16->iPSC source rejection falls with Pluripotency (Q1-Q4 0.98/0.99/0.73/0.03, AUROC 0.02) | 0.99/0.99/0.81/0.09, AUROC 0.02; within depth quartiles AUROC 0.01-0.07 | Yes |
+| Schiebinger: serum D12->D16 MEF / SASP rejected higher; serum D10->D12 target Trophoblast 0.91; D12->D16 target Neural 0.75 | MEF AUROC 0.81, SASP 0.74; Trophoblast Q4 0.87, AUROC 0.91; Neural Q4 0.77, AUROC 0.77 | Yes |
+| Schiebinger 2i D16->iPSC weak / reversed | Pluripotency Q1-Q4 0.55/0.93/0.86/0.74, AUROC 0.61 | Still weak |
+| C. elegans: retained mass on lineage-compatible pairs 0.22-0.33 vs independent 0.01-0.02 (bins 100-510) | 0.18-0.26 vs 0.008-0.055 from 100-130 to 450-510 (10-24x from 130-170 on); late bins: annotated block 0.1-0.5% of retained mass, no signal | Yes, slightly lower shares |
+
+**Caveats carried over (section 3 / post hoc 2026-11-30).** Identity and fate readouts (here: C. elegans lineage
+compatibility) are also reached by kNN in the OT geometry and are not OT-specific evidence; the gate readouts are the
+argument. m4e_inference_valid is false for the Kang pooled fit and for 4 of 8 donor fits, 10/28 sciPlex2, 8/11
+C. elegans, 5/14 Schiebinger, 1/4 LARRY (kept and marked, never dropped).
