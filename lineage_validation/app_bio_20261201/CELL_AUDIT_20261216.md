@@ -1038,23 +1038,35 @@ cells deg gsea links`, reading only the fits of job 1284916. 36,351 cells, one j
 stage, so the replicate-level test is not possible and the script records that rather than inventing replicates.
 
 **Figure.** `25_pancreas_figure.py` -> `lineage_validation/app_full_20261220/fig_pancreas/` (gitignored):
-`Figure5_pancreas` and panels a-f at V1-V4, PDF and PNG, 183 x 312 mm.
+`Figure5_pancreas_V7`, PDF and PNG, **180 x 247 mm, the full-page limit**, plus the V1-V6 renders and a
+`source_data/` folder holding the joint-UMAP coordinates, the side composition, the per-pair rejection, the
+compartment mass matrix, the marker scales and the GSEA table.
+
+**Rebuilt in the project's figure language (user 2026-12-28).** V1-V4 were an independent design and read as an
+algorithm description rather than a result. V5-V7 follow `23_ltl331_figure.py` and `22_zebrafish_fig3_nbt.py`
+exactly: a plain-language line above every panel, blocks allocated from the top with written arithmetic so no two
+can collide, **one alluvial across the whole time course** instead of three separate pairs, compartment-to-
+compartment mass as row-normalised matrices with a red frame where the active mass is below 0.10 (declared before
+drawing), the 120 largest **real coupling links** on the UMAP, marker panels that each carry their own 1st-99th
+percentile range, and a hallmark GSEA heat map.
 
 | | |
 |---|---|
-| a | design: four stages, cells per stage, and the statement that NVF+ progenitors were FACS-enriched |
-| b | the joint UMAP three ways: stage, the authors' 16 clusters, the authors' Cycling / Non-Cycling call |
-| c | both sides of all three pairs: retained grey, rejected red |
-| d | composition bars stacked by the authors' cluster with the retained-to-retained coupling as ribbons |
-| e | left, the authors' composition across the four stages; right, rejection inside each label, per pair and side |
-| f | the authors' lineage markers in the labels that thin out and in those that appear |
+| a | NVF embryos -> dissection -> FACS enrichment -> 10x; a timeline with cells per stage and the three fitted pairs drawn under it |
+| b | the joint UMAP of all 36,351 cells, coloured by the authors' 16 clusters |
+| b2 | one stage at a time, cells of other stages in light grey |
+| c | retained and rejected, every pair x side; a middle stage carries two independent gates, never merged |
+| d | one alluvial across E12.5 to E15.5: composition stacked by cluster, solid retained and hatched rejected, ribbons carrying the retained-to-retained mass |
+| e | compartment -> compartment mass, row-normalised, and the 120 largest links of the first and last pair |
+| f | eleven markers on the same UMAP, each with its own percentile range |
+| g | hallmark GSEA, rejected against retained, within one stage x pair side x cluster, restricted to groups of >= 300 cells (declared before drawing): 10 sets x 41 columns |
 
-**Four rendered iterations.** V1 correctness - it showed that `proliferation` holds the authors' words "Cycling" /
-"Non-Cycling", not a boolean, so the third view had been painted one colour; the 16-level cluster key also ran
-into the next panel's key. V2 narrative and sizes - the cluster key became six rows of three, the bar header lines
-were moved out of the ribbons, and the bands were separated so e and f no longer overlapped. V3 publication pass -
-header spacing, the redundant note removed, the marker title made explicit. V4 - the marker group key moved off
-the first violin.
+**Seven rendered iterations.** V1 correctness - the authors' `proliferation` column holds "Cycling" /
+"Non-Cycling", not a boolean, and the 16-level key ran into the next panel. V2 keys and bands. V3 publication
+pass. V4 the marker key. **V5 the rebuild in the project's language.** V6 the vertical budget written out, and the
+GSEA cut to the groups that carry >= 300 cells, which took it from 68 unreadable columns to 41. V7 the last
+collisions: the alluvial's stage labels against the next panel's line, the marker ranges against the panel edge,
+and the left margin for the longest hallmark name.
 
 **What the figure shows.** Rejection is 22% / 7%, 14% / 10% and 39% / 36% on the three pairs, and the effective
 couplings are 72%, 77% and 38%, so there is real transported mass to draw in every pair. The structure is
