@@ -304,24 +304,29 @@ def panel_bars(sh, C, flows, S, x, y, w, h):
     for ki, (k, _, _, _) in enumerate(PAIRS):
         xs_, xt_ = ki + gap / 2, ki + 1 - gap / 2 - bw
         ys, rs = bar(xs_, k, "source"); yt, rt = bar(xt_, k, "target")
+        # Ribbon thickness is the transported mass itself, on the same axis as the bars. The marginals are
+        # uniform, so a cell's nominal mass is 1/n on its side and a group's nominal mass equals its share of the
+        # side's cells: mass and bar height are the same units. Verified on these seven pairs before drawing -
+        # the flow table sums exactly to fit.json's active_mass, and no state's outgoing (incoming) mass exceeds
+        # its retained share, the largest ratio being 0.748 of a row and 0.798 of a column. NOTHING is normalised
+        # per pair: a pair that transports 0.015 draws ribbons covering 1.5% of a bar, and the uncovered part of
+        # a retained segment is retained mass that went nowhere on the retained x retained block.
         M = state_flow(flows, k).to_numpy()
-        rowtot, coltot = M.sum(1), M.sum(0)
-        with np.errstate(invalid="ignore", divide="ignore"):
-            Rn = np.nan_to_num(M / np.where(rowtot[:, None] > 0, rowtot[:, None], np.nan))
-            Cn = np.nan_to_num(M / np.where(coltot[None, :] > 0, coltot[None, :], np.nan))
         o_s, o_t = ys.copy(), yt.copy()
         xl, xr = xs_ + bw, xt_
         xx = np.linspace(xl, xr, 40); ww = (1 - np.cos(np.pi * (xx - xl) / (xr - xl))) / 2
         for i, state in enumerate(STATES):
             for j in range(len(STATES)):
-                ha, hb = rs[i] * Rn[i, j], rt[j] * Cn[i, j]
-                if ha <= 0 and hb <= 0:
+                ha = hb = M[i, j]
+                if ha <= 0:
                     continue
                 top = o_s[i] + (o_t[j] - o_s[i]) * ww
                 bot = o_s[i] + ha + (o_t[j] + hb - o_s[i] - ha) * ww
                 o_s[i] += ha; o_t[j] += hb
                 ax.add_patch(Polygon(np.c_[np.r_[xx, xx[::-1]], np.r_[top, bot[::-1]]], closed=True,
-                                     facecolor=SCOL[state], alpha=0.40, lw=0))
+                                     facecolor=SCOL[state], alpha=0.45, lw=0))
+        assert (o_s - ys <= rs + 1e-9).all(), f"{k}: ribbons leave more mass than the source side retains"
+        assert (o_t - yt <= rt + 1e-9).all(), f"{k}: ribbons bring more mass than the target side retains"
     plt.rcParams["hatch.linewidth"] = hl
     ax.set_xlim(-0.06, len(PAIRS) + 0.06); ax.set_ylim(1.0, -0.12)
     ax.set_xticks(range(len(TIMES))); ax.set_xticklabels([TLAB[t] for t in TIMES], fontsize=st.FS_TICK)
@@ -461,6 +466,19 @@ def panel_f(sh, gsea, x, y, cw, rh, nsets=12):
         for j in range(M.shape[1]):
             if np.isfinite(F.iat[i, j]) and F.iat[i, j] < 0.05:
                 ax.plot(j, i, marker="o", ms=1.4, color=st.INK, mec="none")
+    # one white rule between pairs and a strip above saying which pair and which side, so a column can be
+    # placed without reading its label
+    pk = [c.split(" ")[0] for c in M.columns]
+    sd_ = [c.split(" ")[1] for c in M.columns]
+    for j in range(1, len(pk)):
+        if pk[j] != pk[j - 1]:
+            ax.axvline(j - 0.5, color="white", lw=1.4)
+    n = M.shape[0]
+    for j, (k_, side_) in enumerate(zip(pk, sd_)):
+        col = {kk: SCOL[ss] for kk, ss in zip([], [])}.get(k_, st.RULE)
+        ax.add_patch(Rectangle((j - 0.5, -0.5 - 0.95), 1, 0.42,
+                               facecolor=st.INK if side_ == "s" else st.NEUTRAL, lw=0, clip_on=False))
+    ax.text(-0.9, -0.5 - 0.74, "side", ha="right", va="center", fontsize=st.FS_MIN, color=st.INK)
     return im, M, F, G
 
 
@@ -535,8 +553,8 @@ def main():
     panel_bars(sh, C, flows, S, 0.62, y4, 6.15, dh)
     sh.panel("d", 0.02, y4 + dh + 0.14)
     ttl(sh, 0.18, y4 + dh + 0.14,
-        "composition of every fitted side, stacked by state \u00b7 solid retained, hatched rejected, % below each "
-        "bar \u00b7 ribbons carry the retained\u2192retained mass")
+        "composition of every fitted side, stacked by state \u00b7 solid retained, hatched rejected, % above each "
+        "bar \u00b7 ribbon thickness is the transported mass itself, never rescaled per pair")
 
     # ---- e state x state matrices and two pairs of real links
     dcell = 0.060
@@ -581,6 +599,10 @@ def main():
     cbf.ax.tick_params(labelsize=st.FS_MIN, length=1.5, color=st.RULE, labelcolor=st.INK)
     cbf.set_label("NES", fontsize=st.FS_MIN, labelpad=1, color=st.INK)
     sh.text(fx, y7 + 0.44, "dot: FDR < 0.05", fontsize=st.FS_MIN, color=st.INK)
+    kg = sh.ax(fx, y7 + 0.52, 0.80, 0.22); blank(kg); kg.set_xlim(0, 1); kg.set_ylim(0, 1)
+    for i, (c_, t_) in enumerate(((st.INK, "source side"), (st.NEUTRAL, "target side"))):
+        kg.add_patch(Rectangle((0.0, 0.62 - i * 0.44), 0.14, 0.30, facecolor=c_, lw=0))
+        kg.text(0.20, 0.77 - i * 0.44, t_, va="center", fontsize=st.FS_MIN, color=st.INK)
 
     sh.save(out, "Figure4_ltl331", dpi=400)
     json.dump({"version": a.version, "cells": int(len(C)),

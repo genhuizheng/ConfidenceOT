@@ -1453,3 +1453,100 @@ cluster, for the clusters the paper places at the centre of the transition. Dots
 `deg_pseudobulk` is empty by design rather than by failure, and no claim here is a statement about tumours in
 general.**
 
+### 9.9 The ribbon geometry, checked and corrected
+
+The first bar panel (V5-V10) scaled each ribbon end by a conditional share: the source end was the state's
+retained share times its **row** share of the pair's mass, the target end its **column** share. Those shares sum
+to one by construction, so the ribbons filled the retained segment of every bar **whatever the pair actually
+transported**. A pair carrying an active mass of 0.015 therefore looked as connected as one carrying 0.604. That
+is the renormalisation the specification forbids, and it was in the figure.
+
+**What was checked before changing it.** The marginals of this fit are uniform, so a cell's nominal mass is 1/n on
+its side and a group's nominal mass is its share of that side's cells: mass and bar height are the same units.
+Measured on all seven pairs:
+
+| pair | active mass | sum of the flow table | largest row mass / that state's retained share | same for columns |
+|---|---|---|---|---|
+| preCx->2 | 0.0758 | 0.0758 | 0.443 | 0.477 |
+| 2->4 | 0.6038 | 0.6038 | 0.737 | 0.798 |
+| 4->8 | 0.2168 | 0.2168 | 0.647 | 0.481 |
+| 8->12 | 0.3818 | 0.3818 | 0.671 | 0.716 |
+| 12->16 | 0.0947 | 0.0947 | 0.536 | 0.508 |
+| 16->20R | 0.0155 | 0.0155 | 0.385 | 0.357 |
+| 20R->22R | 0.2943 | 0.2943 | 0.748 | 0.531 |
+
+The flow table sums **exactly** to `fit.json`'s active mass, and no state ever transports more than its retained
+share, the largest ratio being 0.748 of a row and 0.798 of a column.
+
+**The correction.** A ribbon's thickness is now the transported mass itself, the same at both ends, on the same
+axis as the bars, and nothing is normalised per pair. The uncovered part of a retained segment is therefore
+retained mass that went nowhere on the retained x retained block, and 16 -> 20 weeks draws ribbons covering 1.5%
+of a bar - visibly almost disconnected. The drawing code asserts on every pair that the ribbons leaving a bar do
+not exceed its retained height; the assertion has held on all seven.
+
+### 9.10 Supplementary Figures S4 and S5: the 18-cluster result in full
+
+`24_ltl331_supplementary.py`. Every one of the 18 clusters appears in every panel; none is dropped for being
+small, for being almost entirely rejected, or for having no cells on a side.
+
+| | |
+|---|---|
+| S4 a | the fixed joint UMAP, all 18 clusters, each numbered at its median position |
+| S4 b | the same UMAP, one time point at a time |
+| S4 c | cluster composition per time point, the shape of the paper's own Fig. 3A |
+| S4 d | stacked retained / rejected bars per fitted side at cluster resolution, with the mass-true ribbons of 9.9 |
+| S4 e | rejected % per cluster x pair, source side and target side separately. **A combination with no cells reads N/A, never a rejected fraction of zero**; fewer than 10 cells is marked with a dotted outline and still shown |
+| S4 f | what the eight-state merge hides: the state's own rejected fraction against the range its clusters span |
+| S5 g | the seven 18 x 18 correspondence matrices, row-normalised |
+| S5 h | the same seven as transported mass, each on its own scale with its maximum printed |
+
+Cluster colours are shades of their state's colour and the cluster order follows the eight states, so the
+supplementary reads directly against the main figure.
+
+### 9.11 What the eight-state merge does and does not hide
+
+Same coupling, two resolutions; nothing refitted.
+
+**It hides large differences in rejection inside one state.** The widest cases, all of them AR-low PRAD:
+
+| pair | side | state rejected | clusters span | cells |
+|---|---|---|---|---|
+| 12->16 | source | 0.816 | 0.117 (c12) to 0.910 | 11,062 |
+| preCx->2 | target | 0.699 | 0.014 to 0.842 | 5,061 |
+| 4->8 | source | 0.631 | 0.117 to 0.828 | 4,846 |
+| 12->16 | target | 0.269 | 0.000 to 0.722 | 614 |
+| 16->20R | target | 0.805 | 0.000 to 1.000 | 41 |
+
+The 41-cell rows are read with their n, not as fractions. The 11,062-cell row is not: at 12 -> 16 weeks the
+state-level figure of 82% rejected is an average over clusters running from 12% to 91%.
+
+**Some state flows are one cluster pair wearing a state's name.** For every state -> state flow worth more than
+5% of its pair's active mass:
+
+| pair | flow | share of the pair's active mass | cluster pairs carrying it | largest single pair |
+|---|---|---|---|---|
+| 16->20R | ASCL1+ -> ASCL1+ | 0.506 | **1** | **1.000** |
+| 20R->22R | ASCL1+ -> terminal NEPC | 0.079 | **1** | **1.000** |
+| preCx->2 | AR-high -> pre / early EMT | 0.171 | 4 | 0.951 |
+| 12->16 | pre / early EMT -> itself | 0.193 | 4 | 0.748 |
+| 4->8 | pre / early EMT -> AR-low PRAD | 0.111 | 10 | 0.719 |
+| 16->20R | AR-low PRAD -> other NEPC | 0.136 | 12 | 0.706 |
+
+The first row matters: **half of everything 16 -> 20 weeks transports is a single cluster mapping to itself
+(c10 -> c10)**, inside a pair whose active mass is 0.015 to begin with. At state resolution that cell of the
+matrix is the darkest one in the pair; at cluster resolution it is one square.
+
+**What does not change.** The shape of the result is the same at both resolutions: correspondence within PRAD
+through 2, 4, 8 and 12 weeks, correspondence within NEPC at 20 and 22 weeks, and almost none across the
+transdifferentiation switch. The near-empty pairs are near-empty at cluster resolution too. **No conclusion in
+the main figure rests on the merge**; what the merge costs is the spread inside AR-low PRAD, and S4 e and f are
+there so that cost is visible.
+
+### 9.12 Iterations V11 to V13
+
+| Version | Checked | Found and changed |
+|---|---|---|
+| V11 | the ribbon geometry, and the complete cluster-level reporting | **The ribbon was renormalised per pair** (9.9) - corrected to mass-true, with the inequality verified on all seven pairs and asserted at draw time. S4 and S5 written: all 18 clusters in every panel, N/A where a cluster has no cell. **Found**: S4 left 2.5 in of dead space, S5's h title ran through g's second row |
+| V12 | the two supplementary sheets | S4's foot now carries panel f, the merge-versus-cluster comparison; S5's blocks separated and its matrices enlarged. **Found**: the GSEA columns of the main figure still could not be placed without reading a long label |
+| V13 | all three sheets together | Main g gained a white rule between pairs and a source / target strip with its own key; S4 gained air between c and d; S5's matrices enlarged again to use the sheet. Rendered and inspected; no overlap, no clipping |
+
