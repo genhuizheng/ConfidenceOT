@@ -947,12 +947,12 @@ rejection agree in both directions, which no other candidate gives:
 
 | cell type | E12.5 | E13.5 | E14.5 | E15.5 | source rejection | target rejection |
 |---|---|---|---|---|---|---|
-| Multipotent | 1,113 | 194 | 28 | 1 | 0.76, 0.58 | 0.13 |
-| Tip | 2,753 | 1,820 | 304 | 6 | 0.11, 0.13, **1.00** | 0.02, 0.01 |
-| Trunk | 409 | 154 | 262 | 16 | 0.68, 0.87, 0.99 | 0.19, 0.42 |
-| Alpha | 246 | 126 | 1,276 | 481 | 0.01, 0.00, 0.06 | 0.05, **0.44**, 0.01 |
-| Beta | 7 | 106 | 1,172 | 591 | 0.00, 0.02 | 0.04, **0.53**, 0.00 |
-| Mat. Acinar | 0 | 0 | 216 | 6,959 | 0.31 | 0.20, **0.52** |
+| Multipotent | 1,113 | 97 | 14 | 1 | 0.76, 0.58, 1.00 | 0.13, 0.36, 1.00 |
+| Tip | 2,753 | 910 | 152 | 6 | 0.11, 0.13, **1.00** | 0.02, 0.01, 0.33 |
+| Trunk | 409 | 77 | 131 | 16 | 0.68, 0.87, 0.99 | 0.20, 0.42, 0.81 |
+| Alpha | 246 | 63 | 638 | 481 | 0.01, 0.00, 0.06 | 0.05, **0.44**, 0.01 |
+| Beta | 7 | 53 | 586 | 591 | 0.00, 0.00, 0.02 | 0.04, **0.53**, 0.00 |
+| Mat. Acinar | 0 | 0 | 108 | 6,959 | 0.32 | 0.20, **0.52** |
 
 Progenitors that vanish are rejected on the **source** side, in the step where they vanish; differentiated types
 that appear are rejected on the **target** side, in the step where they appear. The composition table is the
@@ -1074,17 +1074,26 @@ two-directional and matches the authors' own composition, which is drawn beside 
 
 | cell type | E12.5 | E13.5 | E14.5 | E15.5 | source rejection | target rejection |
 |---|---|---|---|---|---|---|
-| Multipotent | 1,113 | 194 | 28 | 1 | 0.76, 0.58 | 0.13 |
-| Tip | 2,753 | 1,820 | 304 | 6 | 0.11, 0.13, **1.00** | 0.02, 0.01 |
-| Trunk | 409 | 154 | 262 | 16 | 0.68, 0.87, 0.99 | 0.19, 0.42 |
-| Alpha | 246 | 126 | 1,276 | 481 | 0.01, 0.00, 0.06 | 0.05, **0.44**, 0.01 |
-| Beta | 7 | 106 | 1,172 | 591 | 0.00, 0.02 | 0.04, **0.53**, 0.00 |
-| Mat. Acinar | 0 | 0 | 216 | 6,959 | 0.31 | 0.20, **0.52** |
+| Multipotent | 1,113 | 97 | 14 | 1 | 0.76, 0.58, 1.00 | 0.13, 0.36, 1.00 |
+| Tip | 2,753 | 910 | 152 | 6 | 0.11, 0.13, **1.00** | 0.02, 0.01, 0.33 |
+| Trunk | 409 | 77 | 131 | 16 | 0.68, 0.87, 0.99 | 0.20, 0.42, 0.81 |
+| Alpha | 246 | 63 | 638 | 481 | 0.01, 0.00, 0.06 | 0.05, **0.44**, 0.01 |
+| Beta | 7 | 53 | 586 | 591 | 0.00, 0.00, 0.02 | 0.04, **0.53**, 0.00 |
+| Mat. Acinar | 0 | 0 | 108 | 6,959 | 0.32 | 0.20, **0.52** |
 
 Labels that thin out are rejected on the **source** side in the step where they thin out; labels that appear are
 rejected on the **target** side in the step where they appear. In panel d the E14.5-E15.5 target bar carries a
 large hatched Mature Acinar block - the cells that appeared and have no E14.5 counterpart - while the ribbons
 into the rest of the bar stay thick.
+
+
+**Correction, 2026-12-28.** An earlier version of the two tables above gave the E13.5 and E14.5 counts at twice
+their true value - Multipotent 194 and 28, Tip 1,820 and 304, Alpha 126 and 1,276, Mature Acinar 216. They were
+counted from the concatenated per-unit tables, in which a middle stage appears once as the target of one pair and
+once as the source of the next, so the two middle stages were counted twice. The stage totals (10,790 / 5,042 /
+9,633 / 10,886) were never affected, because they come from `cells.json`; and no rendered figure was affected,
+because the figures read the one-row-per-cell analysis table. Only the text was wrong. The source rejection of
+Mature Acinar at E14.5 rests on **108** cells, not 216.
 
 **What may not be said about it.** NVF+ endocrine progenitors were FACS-enriched before sequencing, so every
 composition here is of a **sorted population**: no developmental loss or gain rate may be read from it, and the
