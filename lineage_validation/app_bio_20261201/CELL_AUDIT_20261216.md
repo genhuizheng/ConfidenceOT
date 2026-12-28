@@ -1821,5 +1821,5 @@ time points shared by two units hold identical counts (0 differing entries). Reb
 
 **Caveats carried over (section 3 / post hoc 2026-11-30).** Identity and fate readouts (here: C. elegans lineage
 compatibility) are also reached by kNN in the OT geometry and are not OT-specific evidence; the gate readouts are the
-argument. m4e_inference_valid is false for the Kang pooled fit and for 4 of 8 donor fits, 10/28 sciPlex2, 8/11
+argument. m4e_inference_valid is false for the Kang pooled fit and for 4 of 8 donor fits, 12/28 sciPlex2, 8/11
 C. elegans, 5/14 Schiebinger, 1/4 LARRY (kept and marked, never dropped).
