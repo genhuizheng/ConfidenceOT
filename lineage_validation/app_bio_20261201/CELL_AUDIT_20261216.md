@@ -1029,6 +1029,75 @@ three units use all of them, `source_priority_kept = 0`, no cap.
    result directly beside a published OT analysis of the same cells. That is an opportunity - independent OT
    evidence exists to compare against - and a risk, and it is the user's call, not ours.
 
+### 7.14 Figure 5: the embryonic pancreas (GSE132188)
+
+**Tables.** TACC job **1285692** (gg, 3 min 45 s, all four stages exit 0): `10_application_tables.py pancreas
+cells deg gsea links`, reading only the fits of job 1284916. 36,351 cells, one joint UMAP on all of them
+(CP10k, log1p, 2,000 HVG, PCA 50, 15 neighbours, min_dist 0.3, seed 0, `subsample: none`), all 33 markers of
+`PANCREAS_MARKERS` present (`markers_missing: []`). `deg_pseudobulk.tsv.gz` is empty by design: one sample per
+stage, so the replicate-level test is not possible and the script records that rather than inventing replicates.
+
+**Figure.** `25_pancreas_figure.py` -> `lineage_validation/app_full_20261220/fig_pancreas/` (gitignored):
+`Figure5_pancreas` and panels a-f at V1-V4, PDF and PNG, 183 x 312 mm.
+
+| | |
+|---|---|
+| a | design: four stages, cells per stage, and the statement that NVF+ progenitors were FACS-enriched |
+| b | the joint UMAP three ways: stage, the authors' 16 clusters, the authors' Cycling / Non-Cycling call |
+| c | both sides of all three pairs: retained grey, rejected red |
+| d | composition bars stacked by the authors' cluster with the retained-to-retained coupling as ribbons |
+| e | left, the authors' composition across the four stages; right, rejection inside each label, per pair and side |
+| f | the authors' lineage markers in the labels that thin out and in those that appear |
+
+**Four rendered iterations.** V1 correctness - it showed that `proliferation` holds the authors' words "Cycling" /
+"Non-Cycling", not a boolean, so the third view had been painted one colour; the 16-level cluster key also ran
+into the next panel's key. V2 narrative and sizes - the cluster key became six rows of three, the bar header lines
+were moved out of the ribbons, and the bands were separated so e and f no longer overlapped. V3 publication pass -
+header spacing, the redundant note removed, the marker title made explicit. V4 - the marker group key moved off
+the first violin.
+
+**What the figure shows.** Rejection is 22% / 7%, 14% / 10% and 39% / 36% on the three pairs, and the effective
+couplings are 72%, 77% and 38%, so there is real transported mass to draw in every pair. The structure is
+two-directional and matches the authors' own composition, which is drawn beside it:
+
+| cell type | E12.5 | E13.5 | E14.5 | E15.5 | source rejection | target rejection |
+|---|---|---|---|---|---|---|
+| Multipotent | 1,113 | 194 | 28 | 1 | 0.76, 0.58 | 0.13 |
+| Tip | 2,753 | 1,820 | 304 | 6 | 0.11, 0.13, **1.00** | 0.02, 0.01 |
+| Trunk | 409 | 154 | 262 | 16 | 0.68, 0.87, 0.99 | 0.19, 0.42 |
+| Alpha | 246 | 126 | 1,276 | 481 | 0.01, 0.00, 0.06 | 0.05, **0.44**, 0.01 |
+| Beta | 7 | 106 | 1,172 | 591 | 0.00, 0.02 | 0.04, **0.53**, 0.00 |
+| Mat. Acinar | 0 | 0 | 216 | 6,959 | 0.31 | 0.20, **0.52** |
+
+Labels that thin out are rejected on the **source** side in the step where they thin out; labels that appear are
+rejected on the **target** side in the step where they appear. In panel d the E14.5-E15.5 target bar carries a
+large hatched Mature Acinar block - the cells that appeared and have no E14.5 counterpart - while the ribbons
+into the rest of the bar stay thick.
+
+**What may not be said about it.** NVF+ endocrine progenitors were FACS-enriched before sequencing, so every
+composition here is of a **sorted population**: no developmental loss or gain rate may be read from it, and the
+figure says so in panel a. The sorting is the same at every stage, so the direction of a change across stages is
+still informative; the absolute proportions are not those of the embryonic pancreas. There is one sample per
+stage, so there is no biological replicate and no replicate-level test. And the series carries a second linked
+publication - the moscot paper, Klein et al., Nature 2025 - so this is one of moscot's own demonstration
+datasets; a reader will compare the two, which is a reason to keep every claim to what the gate decided.
+
+**Caption.** *ConfidenceOT on the embryonic pancreas, GSE132188.* **a**, Pancreatic epithelium of Ngn3-Venus
+fusion mice at E12.5, E13.5, E14.5 and E15.5 (Bastidas-Ponce et al., Development 2019), 10X, one sample per
+stage, three consecutive pairs fitted on every cell of both sides. NVF+ endocrine progenitors were enriched by
+FACS, so every composition shown is that of a sorted population. **b**, One joint UMAP of all 36,351 cells
+(CP10k, log1p, 2,000 HVG, PCA 50, 15 neighbours, min_dist 0.3, seed 0, no subsampling), coloured by stage, by the
+authors' cluster and by their cell-cycle call; the same coordinates carry every panel and are display only.
+**c**, Both sides of each pair: the binary rejection gate, one decision per cell, from ConfidenceOT-UOT against a
+within-side split null at acceptance 0.99. **d**, Composition of every fitted side, stacked by the authors'
+cluster, solid retained and hatched rejected, with the retained-to-retained mass drawn as ribbons whose thickness
+is that mass in the bars' own units, never renormalised per pair; all three MNN correction gates are open and the
+active shares are 72%, 77% and 38%. **e**, The authors' composition across the four stages, and the rejected
+fraction inside each label (n >= 50) per pair and side; no baseline is derived from the composition. **f**, The
+authors' lineage markers in the labels that thin out and in those that appear. Fits: job 1284916,
+`ranknm512-expected|none|scale|cos|pca50`, W_full with the symmetric min MNN gate, ConfidenceOT-UOT M4-E,
+epsilon 0.1, lambda 1, every cell; tables: job 1285692.
+
 ### 7.8 Code and status
 
 - `lineage_validation/app_full_20261220/04_franca_pdx_convert.py` — deposit → one h5ad per GSM, with the audit.

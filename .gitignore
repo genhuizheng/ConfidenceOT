@@ -147,3 +147,6 @@ lineage_validation/app_bio_20261201/fig_zf_application/
 
 # Franca PDX figure deliverables (generated from TACC job 1284916; see CELL_AUDIT section 7)
 lineage_validation/app_full_20261220/fig_franca_pdx/
+
+# Pancreas Figure 5 deliverables (generated; see CELL_AUDIT section 7)
+lineage_validation/app_full_20261220/fig_pancreas/
