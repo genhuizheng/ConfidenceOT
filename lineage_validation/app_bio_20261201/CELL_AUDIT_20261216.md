@@ -859,6 +859,60 @@ persistence experiment whose rejection is confounded with sample and replicate. 
 claimed. Nothing in the algorithm, the preprocessing, the gate, the calibration or the sample set was changed at
 any point, and no run, unit or warning was dropped.
 
+### 7.11 Decision on this application, and the state of the other sixteen
+
+**Decision (2026-12-28): the Franca HGSOC PDX is not put in the manuscript, in the main text or in the
+supplementary.** Everything is kept - the 11 fits, the tables, `11_franca_pdx_figure.py`, the V1-V9 figures and
+this report section - and the reason is recorded here rather than in a new file.
+
+Why not:
+1. **Persistence is confounded.** Source rejection does not track dose (0.056-0.488), and splitting each pair's
+   own source side by the two biological replicates gives 0.019-0.849 with the rejected replicate *flipping*
+   between arms. Replicate and processing batch are completely confounded in this design, so the heterogeneity
+   cannot be assigned to biology or to technique. No dose statement survives.
+2. **Three of the four resistance pairs carry 0.6-0.74% of the transported mass**, so the only quantities they
+   support are the gate decision itself and the statement that the two sides share almost no structure in this
+   geometry.
+3. **The one interpretable pair, `R3.V`-`R3` (66.69%), compares a passage-3 vehicle arm with its treated
+   siblings**, and that vehicle arm descends from a tumour already treated in passage 1. It is a real
+   correspondence, but it is not a treatment contrast, and there is one tumour per arm.
+4. The cluster-9 observation, after being reported in every pair it enters rather than one, is 0.95 rejected
+   against vehicle on a near-empty coupling and about half retained against `R3.V` on the full one. It does not
+   carry a conclusion.
+
+No algorithm, preprocessing, gate, calibration or sample-set change was made at any point to improve this, and
+nothing is removed from the record.
+
+**The other applications, as of 2026-12-28.** Read from the repository, the TACC job history and the fits of
+`app_full_20261220`; nothing here is a plan and no job was submitted to produce it. OT fitting is complete for
+**all 17 datasets, 165 units**. Downstream figure tables exist for 10, and figures for 3.
+
+| dataset | units | MNN gates open | median active / total | downstream tables | figure |
+|---|---|---|---|---|---|
+| kang | 9 | 9/9 | 0.94 | yes | - |
+| franca_pc9 | 10 | 7/10 | 0.97 | - | - |
+| sciplex2 | 28 | 14/28 | 0.74 | yes | - |
+| pancreas | 3 | 3/3 | 0.72 | - | - |
+| franca_a375 | 8 | 4/8 | 0.69 | - | - |
+| celegans | 11 | 8/11 | 0.65 | yes (no GSEA) | - |
+| **franca_pdx** | 11 | 8/11 | 0.59 | yes | V9, not for the manuscript |
+| franca_kuramochi | 11 | 9/11 | 0.52 | - | - |
+| **zebrafish** | 8 | 6/8 | 0.50 | yes | Figure 3 + supplementaries |
+| cll | 8 | 5/8 | 0.46 | - | - |
+| larry_invitro | 4 | 2/4 | 0.33 | yes | - |
+| **ltl331** | 7 | 1/7 | 0.29 | yes | Figure 4 a-g + 18-cluster supplementary |
+| schiebinger | 14 | 7/14 | 0.22 | - | - |
+| splintr | 16 | 6/16 | 0.13 | - | - |
+| larry_invivo | 3 | 0/3 | 0.05 | - | - |
+| watermelon | 6 | 0/6 | 0.03 | - | - |
+| kuramochi_acute_adapted | 8 | 0/8 | 0.01 | - | - |
+
+The two right-hand columns of that table are **properties of the fits, not verdicts**: a low median active share
+says the retained-to-retained coupling is small under this model and gate, not that the data are uninformative.
+Biology has been read out on this rerun for zebrafish, LTL331 and this dataset only; the findings recorded for
+the other applications in earlier notes were produced under the **previous** configuration and do not carry over
+to `app_full_20261220` without being redone.
+
 ### 7.8 Code and status
 
 - `lineage_validation/app_full_20261220/04_franca_pdx_convert.py` — deposit → one h5ad per GSM, with the audit.
