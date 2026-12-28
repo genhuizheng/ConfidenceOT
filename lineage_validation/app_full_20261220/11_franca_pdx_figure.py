@@ -163,8 +163,8 @@ def key_row(sh, x, y, w, items, ms=4.0, fs=None, gap=None):
 
 
 # ------------------------------------------------------------------ panel a: compact design
-def mouse(ax, x, y, r=0.012, col=S.INK):
-    W = ax.figure.get_figwidth() / ax.figure.get_figheight()
+def mouse(ax, x, y, r=0.012, col=S.INK, aspect=None):
+    W = aspect if aspect else ax.figure.get_figwidth() / ax.figure.get_figheight()
     ax.add_patch(Circle((x + r * 1.30, y + r * 0.95 * W), r * 0.50, fc="white", ec=col,
                         lw=S.LW_BOX * 0.9, zorder=2))
     ax.plot([x - r * 1.25, x - r * 2.45, x - r * 2.55],
@@ -177,8 +177,10 @@ def mouse(ax, x, y, r=0.012, col=S.INK):
             color=col, lw=S.LW_BOX * 0.9, zorder=4, solid_capstyle="round")
 
 
-def tumour(ax, x, y, r=0.009, col="#A24A28"):
-    W = ax.figure.get_figwidth() / ax.figure.get_figheight()
+def tumour(ax, x, y, r=0.009, col="#A24A28", aspect=None):
+    """The flank tumour. aspect is the AXES width / height in inches: panel a sits on sheets of
+    very different heights, so the figure ratio is wrong on every composite."""
+    W = aspect if aspect else ax.figure.get_figwidth() / ax.figure.get_figheight()
     ax.add_patch(Ellipse((x, y), r * 1.9, r * 1.6 * W, fc=col, ec="none", alpha=0.9, zorder=5))
 
 
@@ -193,20 +195,24 @@ def panel_a(sh, x0, y0, w, h, data):
     ax = sh.ax(x0, y0, w, h)
     blank(ax); ax.set_xlim(0, 1); ax.set_ylim(0, 1)
     pc, rc = data["per"]["cells"], data["res"]["cells"]
-    R = 0.020
+    AR = w / h
+    R = 0.0115
 
     ax.text(0.0, 1.00, "Parallel dose response", fontsize=S.FS_TITLE, color=S.INK, va="top", ha="left")
     ax.text(0.0, 0.875, "BRCA2-mutant HGSOC PDX 66799, talazoparib 5 d/week, 50-57 d",
             fontsize=S.FS_SUB, color=S.INK, va="top", ha="left")
-    xs = np.linspace(0.045, 0.40, 5)
-    ax.add_patch(Circle((0.0, 0.73), 0.010, fc="white", ec=S.INK, lw=S.LW_BOX, zorder=4))
-    tumour(ax, 0.0, 0.73, r=0.005)
-    ax.plot([0.0, 0.0], [0.73, 0.64], color=S.INK, lw=S.LW_BOX)
-    ax.plot([0.0, xs[-1]], [0.64, 0.64], color=S.INK, lw=S.LW_BOX)
+    xs = np.linspace(0.030, 0.40, 5)
+    ax.add_patch(Ellipse((0.012, 0.73), 0.020, 0.020 * AR, fc="white", ec=S.INK,
+                         lw=S.LW_BOX, zorder=4))
+    tumour(ax, 0.012, 0.73, r=0.005, aspect=AR)
+    ax.text(0.030, 0.73, "one tumour, 10 mice", fontsize=S.FS_CARTOON, color=S.INK,
+            ha="left", va="center")
+    ax.plot([0.012, 0.012], [0.73 - 0.010 * AR, 0.64], color=S.INK, lw=S.LW_BOX)
+    ax.plot([0.012, xs[-1]], [0.64, 0.64], color=S.INK, lw=S.LW_BOX)
     for x, cond in zip(xs, PER_ORDER):
         arrow(ax, x, 0.64, x, 0.53)
-        mouse(ax, x, 0.46, r=R)
-        tumour(ax, x - 0.010, 0.452, r=0.014, col=PER_COL[cond])
+        mouse(ax, x, 0.46, r=R, aspect=AR)
+        tumour(ax, x - 0.006, 0.455, r=0.0085, col=PER_COL[cond], aspect=AR)
         ax.text(x, 0.355, "Veh" if cond == "per_V" else PER_NAME[cond], fontsize=S.FS_CARTOON,
                 color=PER_COL[cond], ha="center", va="top")
         ax.text(x, 0.295, f"{int((pc.condition == cond).sum()):,}", fontsize=S.FS_SUB,
@@ -226,28 +232,28 @@ def panel_a(sh, x0, y0, w, h, data):
     for yy in (0.640, 0.430):
         arrow(ax, 0.540, yy, 0.562, yy)
     for nm, (x, y, cond, name) in nodes.items():
-        mouse(ax, x, y, r=R)
-        tumour(ax, x - 0.010, y - 0.007, r=0.014, col=RES_COL[cond])
-        ax.text(x + 0.052, y + 0.020, name, fontsize=S.FS_CARTOON, color=RES_COL[cond],
+        mouse(ax, x, y, r=R, aspect=AR)
+        tumour(ax, x - 0.006, y - 0.004, r=0.0085, col=RES_COL[cond], aspect=AR)
+        ax.text(x + 0.036, y + 0.022, name, fontsize=S.FS_CARTOON, color=RES_COL[cond],
                 ha="left", va="center")
-        ax.text(x + 0.052, y - 0.028, f"{int((rc.condition == cond).sum()):,}",
+        ax.text(x + 0.036, y - 0.024, f"{int((rc.condition == cond).sum()):,}",
                 fontsize=S.FS_SUB, color=S.INK, ha="left", va="center")
     hist = (0, (1.8, 1.5))
-    ax.add_patch(Rectangle((0.730, 0.395), 0.090, 0.072, fc="white", ec=S.INK, lw=S.LW_BOX,
+    ax.add_patch(Rectangle((0.738, 0.388), 0.090, 0.086, fc="white", ec=S.INK, lw=S.LW_BOX,
                            ls=(0, (2.2, 1.6))))
-    ax.text(0.775, 0.431, "R2\nno data", fontsize=S.FS_CARTOON, color=S.INK, ha="center",
-            va="center", linespacing=1.3)
-    arrow(ax, 0.668, 0.430, 0.725, 0.430, ls=hist, lw=S.LW_BOX * 0.9)
-    arrow(ax, 0.823, 0.430, 0.880, 0.430, ls=hist, lw=S.LW_BOX * 0.9)
-    arrow(ax, 0.823, 0.447, 0.880, 0.625, ls=hist, lw=S.LW_BOX * 0.9)
+    ax.text(0.783, 0.430, "R2\nno data", fontsize=S.FS_CARTOON, color=S.INK, ha="center",
+            va="center", linespacing=1.45)
+    arrow(ax, 0.694, 0.430, 0.737, 0.430, ls=hist, lw=S.LW_BOX * 0.9)
+    arrow(ax, 0.829, 0.430, 0.884, 0.430, ls=hist, lw=S.LW_BOX * 0.9)
+    arrow(ax, 0.829, 0.447, 0.884, 0.622, ls=hist, lw=S.LW_BOX * 0.9)
     ax.text(0.53, 0.215, "Cells per tumour. R3.V is the passage-3 VEHICLE ARM of a lineage\n"
                          "already treated in passage 1, not a drug-naive control.",
             fontsize=S.FS_CARTOON, color=S.INK, ha="left", va="top", linespacing=1.35)
-    ax.text(0.0, 0.065, "Every deposited cell is a human malignant epithelial tumour cell - CellRanger ran in "
-                        "multi-species mode and only human-assigned cells were kept - so this PDX has no immune "
+    ax.text(0.0, 0.075, "Every deposited cell is a human malignant epithelial tumour cell - CellRanger ran in "
+                        "multi-species mode and only human-assigned cells were kept - so this PDX has\nno immune "
                         "or stromal compartment and no cell-type axis. The identity axis is transcriptional "
-                        "state: the authors' clusters, numbered by them in order of decreasing vehicle share.",
-            fontsize=S.FS_CARTOON, color=S.INK, ha="left", va="top", linespacing=1.35)
+                        "state: the authors' clusters, numbered by decreasing vehicle share.",
+            fontsize=S.FS_CARTOON, color=S.INK, ha="left", va="top", linespacing=1.4)
 
 
 # ------------------------------------------------------------------ panels b / d: four biological views
