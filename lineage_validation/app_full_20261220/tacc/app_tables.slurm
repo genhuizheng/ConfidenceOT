@@ -37,7 +37,7 @@ extra=""
 case "$ds" in franca_per|franca_res) extra="--programs $R/reference/franca2024_programs.tsv";; esac
 gmt=$R/reference/h.all.v2025.1.Hs.symbols.gmt
 # mouse data: MSigDB mouse hallmark (MH); Schiebinger also scores the WOT tutorial gene_sets.gmx signatures
-case "$ds" in larry_in|schiebinger) gmt=$R/reference/mh.all.2025.1.Mm.symbols.gmt;; esac
+case "$ds" in larry_in|schiebinger|pancreas) gmt=$R/reference/mh.all.2025.1.Mm.symbols.gmt;; esac
 [ "$ds" = "schiebinger" ] && extra="--programs $O/app_search_20261117/data/schiebinger_wot_tutorial/data/gene_sets.gmx"
 [ -f "$gmt" ] || { echo "missing $gmt"; exit 1; }
 echo "job ${SLURM_JOB_ID:-local} $ds on $(hostname); commit $(git rev-parse --short HEAD); $(date -Iseconds)"
