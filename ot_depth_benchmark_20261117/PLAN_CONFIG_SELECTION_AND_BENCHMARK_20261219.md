@@ -757,7 +757,14 @@ Definitions and caption notes are in `figure2_splatter/FIGURE2_FINAL_METHODS_MET
 - **Geometry of the 284 DONE rows vs Phase 2** (`out_aligned_v1/GEOMETRY_CHECK.tsv`):
   - MNN gate decision identical in 284 / 284;
   - coordinates never bit-identical (GPU env packages);
-  - anchor count identical in 236 / 284, a few anchors different in 48;
+  - anchor count identical in 236 / 284 rows; a few anchors different in 48 rows = 24 units (BOT and UOT rows share the geometry);
   - cost-median relative difference: median 2.5e-7, max 8.6e-4.
 
   The aligned-vs-default comparison therefore also carries a small environment difference in the MNN correction. Decision pending: how to treat the 4 rows and this difference.
+- **Geometry check (user 2026-12-28; no full rerun, thresholds unchanged).** `p2_geom.py` (17fbd58), `$P2/geomcheck_20261228/`.
+  - Job 1284991 (gg) rebuilds the geometry of 26 units (the 24 anchor-differing units and the 2 stopped units) in the Phase 2 env. Hash-checked against the stored record, these are the frozen Phase 2 coordinates.
+  - It also rebuilds the same 26 units in the GPU env, then compares: weighted coordinates before the MNN correction, the MNN evidence (anchors, shift), the correction and the corrected target, and the full cost matrix (max / relative Frobenius / nearest-neighbour agreement).
+  - Job 1284993 (gh, after 1284991) fits on the frozen geometry with the moscot-aligned parameters unchanged:
+    1. the 4 stopped rows, into `out_aligned_v1` (their ERROR kept as `ERROR_geometry_check_20261224`);
+    2. a controlled comparison of 3 units × BOT / UOT, into `out_aligned_geomcheck_v1`. The units are the largest relative cost differences among the 24, a rule fixed before any gate or metric was seen. The comparison is against the GPU-env fits of 1263814.
+- **WOT (user 2026-12-28).** The authors' preprocessing, including the 15,000-UMI downsampling, is kept and recorded in Methods. No refit.
