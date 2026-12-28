@@ -1196,9 +1196,10 @@ must not be read that way, and the caption says so.
 | a | Design: PDX, kidney-capsule graft, castration, 8 collections, scRNA-seq | cell counts per time point | one tumour per time point; no replicate |
 | b | One joint UMAP, coloured by the four states; 8 chronological snapshots | fraction of the time point's cells in each state | all 51,726 cells, no subsample |
 | c | Retained / rejected on the same UMAP, **source side and target side of every pair separately** | rejected fraction = rejected cells / that side's cells | 14 panels, one per pair x side |
-| d | State-level correspondence: heatmap of retained->retained mass, plus a few real coupling links on the UMAP | share of the pair's active mass; MNN gate state and active mass printed on every pair | pairs with active mass < 0.10 are drawn as near-empty, not as a correspondence |
-| e | Key states on the fixed UMAP: AR / KLK3, NCAM1 / CHGA / SYP, ASCL1, FOXA2, EMT (VIM, ZEB1, SNAI2), and the authors' AD / NE / EMT UCell panels | log1p CP10k expression; `scanpy.tl.score_genes`, ctrl_size 50, n_bins 25, seed 0 | descriptive; no test across tumours is possible |
-| f | DEG and hallmark GSEA, retained vs rejected within one time point, pair side and cluster | Wilcoxon rank-sum per cell; hallmark GSEA prerank | **cell-level only, exploratory**: one tumour per time point means no pseudobulk and no replicate-level test. `deg_pseudobulk.tsv.gz` is empty by design, not by failure |
+| d | **The bar panel** (added 2026-12-28 on the user's instruction, the grammar of `22_zebrafish_fig3_nbt.py` panel d): one stacked bar per fitted side, states stacked, solid retained and hatched rejected, with the side's rejected percentage under the bar; ribbons between a pair's two bars carry its retained->retained mass | each segment is that state's cells over **that side's** cells; the solid part is its retained cells over the same denominator; a ribbon's thickness at the source end is the state's retained share times its row share of the pair's mass, and at the target end its column share | a middle time point gets two adjacent bars, never one; ribbons exist only where mass is transported |
+| e | State-level correspondence: 4 x 4 heatmap of retained->retained mass per pair, plus the real coupling links of one open-gate and one near-empty pair | share of the source state's transported mass; MNN gate state and active mass printed on every pair | pairs with active mass < 0.10 are framed and read as near-empty, not as a correspondence |
+| f | Key states on the fixed UMAP: AR / KLK3, NCAM1, ASCL1, FOXA2, VIM, and the authors' AD / NE / EMT UCell panels | log1p CP10k expression; `scanpy.tl.score_genes`, ctrl_size 50, n_bins 25, seed 0 | descriptive; each panel on its own 1st-99th percentile range, so no shared colour bar |
+| g | DEG and hallmark GSEA, retained vs rejected within one time point, pair side and cluster | Wilcoxon rank-sum per cell; hallmark GSEA prerank | **cell-level only, exploratory**: one tumour per time point means no pseudobulk and no replicate-level test. `deg_pseudobulk.tsv.gz` is empty by design, not by failure |
 
 **Nothing here is called lineage tracing.** The OT links expression states between two tumours collected at
 different times; it does not follow a cell to its descendant.
@@ -1268,6 +1269,10 @@ code alone. Outputs in `results/app_full_20261220/figures/ltl331/<version>/` (gi
 | V2 | biological narrative, UMAP layout, logic between panels | Layout rebuilt as explicit top-down blocks, so no two panels can collide; f's columns ordered by the experiment; a second links panel added so that an open gate and a near-empty one are shown side by side. **Found**: the twelve panels of e each had their own colour range but shared one colour bar, which asserts a scale that is not drawn; the c key had drifted next to d; "no mass" and "share 0" were both white in d |
 | V3 | the encodings themselves | Shared colour bar on e removed and each panel's 1st-99th percentile range printed in its own corner; "no mass" in d given its own grey with a key entry. **Found**: the c key now overlapped d's title, and e's second title line was clipped at the right edge |
 | V4 | final legibility pass | c's key moved into the free space beside its own bottom row; e's title split over two lines inside the sheet. No overlap, no clipping, every encoding keyed once |
+| V5 | **the bar panel added** (user: "还有bar plot哈，参考PPT的chat对话"). Its grammar is taken from `22_zebrafish_fig3_nbt.py` panel d, written the same day in the deck conversation: stacked composition per fitted side, solid retained / hatched rejected, rejected % under each bar, alluvial ribbons carrying the retained->retained mass. Panels relettered a-g and the sheet set to 180 x 247 mm, the full-page limit | The bar panel carries the whole narrative at a glance. **Found**: d's time-axis labels collided with e's title, the two links panels' titles ran into each other, f's per-panel ranges touched g's title |
+| V6 | the three collisions | Blocks re-spaced; links titles shortened. **Found**: b's title sat above the sheet edge, and the links titles still ran into e's section title |
+| V7 | the top and the right | b's UMAP and title moved inside; links titles cut to two lines. **Found**: e's section title was long enough to reach the links panels |
+| V8 | final | e's section title shortened, its second clause moved to the caption. No overlap, no clipping, nothing outside the sheet |
 
 ### 9.8 Figure 4 caption
 
@@ -1290,22 +1295,30 @@ Below, the same UMAP with one time point highlighted at a time.
 **(c)** Retained and rejected cells of every pair and side. Each middle time point appears twice with two
 independent gates, which are never merged: for example 12 weeks is 29% rejected as the target of 8->12 and 79%
 rejected as the source of 12->16. The percentage is rejected cells over that side's cells.
-**(d)** Correspondence between states. For each pair, the retained-to-retained transported mass between the four
+**(d)** Composition of every fitted side. Each pair contributes two bars, the source on the left of its interval
+and the target on the right, so a middle time point appears twice and its two gates are never pooled. Within a
+bar the four states are stacked as fractions of that side's cells; the solid part of a segment is its retained
+cells and the hatched part its rejected cells, and the percentage printed under the bar is the whole side's
+rejected fraction. Ribbons between a pair's two bars carry its retained-to-retained transported mass, coloured by
+the source state: a ribbon's thickness at the source end is that state's retained share times its share of the
+mass leaving it, and at the target end its share of the mass arriving. Where a pair transports almost nothing the
+ribbons are correspondingly thin; nothing is rescaled to fill the gap.
+**(e)** Correspondence between states. For each pair, the retained-to-retained transported mass between the four
 states, normalised within each source state; grey marks a source state that transports no mass at all. Above each
 matrix: whether the MNN **correction** gate is open - it decides only whether the local displacement correction is
 applied, and is open for 2->4 weeks alone - and the active mass, the total retained-to-retained mass. A red frame
 marks the pairs whose active mass is below 0.10, a threshold stated before the figure was drawn; for those pairs
-the correspondence is effectively empty and is shown as such rather than drawn as a transition. Below, the 120
-largest real retained-to-retained links for one pair with an open gate and high active mass (2->4 weeks, 0.604)
-and one with a closed gate and almost none (16->20 weeks, 0.015). **These links are optimal-transport
+the correspondence is effectively empty and is shown as such rather than drawn as a transition. At the right, the
+120 largest real retained-to-retained links for one pair with an open gate and high active mass (2->4 weeks,
+0.604) and one with a closed gate and almost none (16->20 weeks, 0.015). **These links are optimal-transport
 correspondences between two tumours collected at different times; they are not lineage tracing, and a high
 rejected fraction is a statement about correspondence in this geometry, not about cell death or the loss of a
 population.**
-**(e)** Molecular evidence on the same UMAP: the AR axis (AR, KLK3), neuroendocrine markers (NCAM1, CHGA), the
-two NE subtype factors (ASCL1, FOXA2), EMT genes (VIM, SNAI2), and the authors' UCell panels scored with
+**(f)** Molecular evidence on the same UMAP: the AR axis (AR, KLK3), the neuroendocrine marker NCAM1, the two NE
+subtype factors (ASCL1, FOXA2), the EMT gene VIM, and the authors' AD, NE and EMT UCell panels scored with
 `scanpy.tl.score_genes` (ctrl_size 50, 25 bins, seed 0). Each panel is scaled to its own 1st-99th percentile,
 printed in its corner; there is deliberately no shared colour bar.
-**(f)** Hallmark GSEA of rejected against retained cells, within one time point, one pair side and one author
+**(g)** Hallmark GSEA of rejected against retained cells, within one time point, one pair side and one author
 cluster, for the clusters the paper places at the centre of the transition. Dots mark FDR < 0.05.
 **This is a cell-level, exploratory comparison: with one tumour per time point there is no replicate-level test,
 `deg_pseudobulk` is empty by design rather than by failure, and no claim here is a statement about tumours in

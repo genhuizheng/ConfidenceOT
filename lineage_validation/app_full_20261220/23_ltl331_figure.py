@@ -30,7 +30,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.collections import LineCollection  # noqa: E402
-from matplotlib.patches import Rectangle, FancyArrowPatch, Ellipse, Circle  # noqa: E402
+from matplotlib.patches import Rectangle, FancyArrowPatch, Ellipse, Circle, Polygon  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
@@ -70,11 +70,10 @@ SLAB = {"AR-high PRAD": "AR-high PRAD", "AR-low PRAD": "AR-low PRAD",
 RET, REJ, BG = "#5F666B", "#C0392B", "#E3E6E8"
 
 # panel e: the evidence the preprint names for these states
-GENES_E = [("AR", "AR axis"), ("KLK3", "AR axis"), ("NCAM1", "NE"), ("CHGA", "NE"),
-           ("ASCL1", "NE subtype"), ("FOXA2", "NE subtype"), ("VIM", "EMT"), ("SNAI2", "EMT")]
+GENES_E = [("AR", "AR axis"), ("KLK3", "AR axis"), ("NCAM1", "NE"),
+           ("ASCL1", "NE subtype"), ("FOXA2", "NE subtype"), ("VIM", "EMT")]
 PROGS_E = [("AUTHORS_canonical_annotation_AD", "AD panel"), ("AUTHORS_canonical_annotation_NE", "NE panel"),
-           ("AUTHORS_canonical_annotation_EMT", "EMT panel"),
-           ("AUTHORS_Fig2D_program_panel_Proliferation", "Proliferation panel")]
+           ("AUTHORS_canonical_annotation_EMT", "EMT panel")]
 GENES_SHOWN = {g for g, _ in GENES_E}
 
 # panel f: the clusters the preprint puts at the centre of the transition, each with the state it belongs to
@@ -233,6 +232,85 @@ def panel_c(sh, C, box, x, y, s, g):
     return pd.DataFrame(rows)
 
 
+def tint(c, f=0.35):
+    r, g, b = matplotlib.colors.to_rgb(c)
+    return (1 - f + f * r, 1 - f + f * g, 1 - f + f * b)
+
+
+def side_table(C):
+    """cells, rejected and retained per pair x side x state. One row per state of each fitted side; the same time
+    point appears twice, once as a target and once as a source, and the two are never pooled."""
+    rows = []
+    for k, _, ts, tt in PAIRS:
+        for side, t in (("source", ts), ("target", tt)):
+            col = f"retained__{k}__{side}"
+            sub = C[C[col].notna()]
+            for state in STATES:
+                g = sub[sub.state == state]
+                rows.append({"pair": k, "side": side, "time": t, "state": state, "cells": len(g),
+                             "rejected": int((~g[col].astype(bool)).sum()),
+                             "retained": int(g[col].astype(bool).sum()),
+                             "side_cells": len(sub)})
+    T = pd.DataFrame(rows)
+    T["share_of_side"] = T.cells / T.side_cells
+    T["rejected_fraction"] = np.where(T.cells > 0, T.rejected / T.cells.replace(0, np.nan), np.nan)
+    return T
+
+
+def panel_bars(sh, C, flows, S, x, y, w, h):
+    """Composition of every fitted side, stacked by state; solid = retained, hatched = rejected; ribbons between a
+    pair's two bars carry its retained->retained mass. A time point in the middle gets two adjacent bars."""
+    ax = sh.ax(x, y, w, h)
+    bw, gap = 0.085, 0.05
+    hl = plt.rcParams["hatch.linewidth"]; plt.rcParams["hatch.linewidth"] = 0.45
+
+    def bar(x0, k, side):
+        g = S[(S.pair == k) & (S.side == side)].set_index("state").reindex(STATES).fillna(0)
+        share = g.share_of_side.to_numpy()
+        ret = (g.retained / g.side_cells.replace(0, np.nan)).fillna(0).to_numpy()
+        y0 = np.concatenate([[0], np.cumsum(share)])[:-1]
+        for i, state in enumerate(STATES):
+            if share[i] <= 0:
+                continue
+            ax.add_patch(Rectangle((x0, y0[i]), bw, ret[i], facecolor=SCOL[state], lw=0))
+            if share[i] - ret[i] > 0:
+                ax.add_patch(Rectangle((x0, y0[i] + ret[i]), bw, share[i] - ret[i],
+                                       facecolor=tint(SCOL[state]), edgecolor=SCOL[state], hatch="//////", lw=0))
+        ax.text(x0 + (bw if side == "target" else 0), -0.025, f"{100 * (1 - ret.sum()):.0f}%",
+                ha="right" if side == "target" else "left", va="bottom", fontsize=st.FS_MIN, color=st.INK)
+        return y0, ret
+
+    for ki, (k, _, _, _) in enumerate(PAIRS):
+        xs_, xt_ = ki + gap / 2, ki + 1 - gap / 2 - bw
+        ys, rs = bar(xs_, k, "source"); yt, rt = bar(xt_, k, "target")
+        M = state_flow(flows, k).to_numpy()
+        rowtot, coltot = M.sum(1), M.sum(0)
+        with np.errstate(invalid="ignore", divide="ignore"):
+            Rn = np.nan_to_num(M / np.where(rowtot[:, None] > 0, rowtot[:, None], np.nan))
+            Cn = np.nan_to_num(M / np.where(coltot[None, :] > 0, coltot[None, :], np.nan))
+        o_s, o_t = ys.copy(), yt.copy()
+        xl, xr = xs_ + bw, xt_
+        xx = np.linspace(xl, xr, 40); ww = (1 - np.cos(np.pi * (xx - xl) / (xr - xl))) / 2
+        for i, state in enumerate(STATES):
+            for j in range(len(STATES)):
+                ha, hb = rs[i] * Rn[i, j], rt[j] * Cn[i, j]
+                if ha <= 0 and hb <= 0:
+                    continue
+                top = o_s[i] + (o_t[j] - o_s[i]) * ww
+                bot = o_s[i] + ha + (o_t[j] + hb - o_s[i] - ha) * ww
+                o_s[i] += ha; o_t[j] += hb
+                ax.add_patch(Polygon(np.c_[np.r_[xx, xx[::-1]], np.r_[top, bot[::-1]]], closed=True,
+                                     facecolor=SCOL[state], alpha=0.40, lw=0))
+    plt.rcParams["hatch.linewidth"] = hl
+    ax.set_xlim(-0.06, len(PAIRS) + 0.06); ax.set_ylim(1.0, -0.12)
+    ax.set_xticks(range(len(TIMES))); ax.set_xticklabels([TLAB[t] for t in TIMES], fontsize=st.FS_TICK)
+    ax.set_yticks([0, 0.5, 1]); ax.set_yticklabels(["0", "0.5", "1"], fontsize=st.FS_TICK)
+    ax.set_ylabel("fraction of the side's cells", fontsize=st.FS_AXLAB, labelpad=2)
+    ax.spines["left"].set_bounds(0, 1)
+    st.tidy(ax)
+    return ax
+
+
 # ---------------------------------------------------------------- d
 def state_flow(flows, k):
     """4x4 active retained->retained mass between states, and its row-normalised form."""
@@ -292,8 +370,8 @@ def panel_d_links(sh, C, links, fits, box, x, y, w, h, k, nmax=120):
     ax.add_collection(LineCollection(segs, colors=st.INK, linewidths=lw, alpha=0.55, zorder=3))
     ax.set_xlim(box[0], box[1]); ax.set_ylim(box[2], box[3])
     op = gate_open(fits[k]); am = fits[k]["active_mass"]
-    ax.set_title(f"{PLAB[k]}\nMNN {'open' if op else 'closed'} \u00b7 active mass {am:.3f}\n"
-                 f"{len(L)} largest retained\u2192retained links",
+    ax.set_title(f"{PSHORT[k]} \u00b7 MNN {'open' if op else 'closed'}\n"
+                 f"active {am:.3f} \u00b7 {len(L)} links",
                  fontsize=st.FS_MIN, color=st.INK, pad=1.6, linespacing=1.3)
     return len(L)
 
@@ -341,8 +419,8 @@ def gsea_matrix(gsea, nsets=12):
     return M.reindex(index=top, columns=cols), F.reindex(index=top, columns=cols), G
 
 
-def panel_f(sh, gsea, x, y, cw, rh):
-    M, F, G = gsea_matrix(gsea)
+def panel_f(sh, gsea, x, y, cw, rh, nsets=12):
+    M, F, G = gsea_matrix(gsea, nsets=nsets)
     ax = sh.ax(x, y, cw * M.shape[1], rh * M.shape[0])
     v = np.nanmax(np.abs(M.to_numpy())) if M.size else 1.0
     im = ax.imshow(M.to_numpy(), cmap="RdBu_r", vmin=-v, vmax=v, aspect="auto")
@@ -378,90 +456,98 @@ def main():
     C[["cell_id", "time", "seurat_clusters", "state", "umap1", "umap2"]].to_csv(
         sd / "joint_umap_coordinates.tsv.gz", sep="\t", index=False)
 
-    W, H = 7.20, 9.90
+    W, H = 7.09, 9.72                       # 180 x 247 mm, the full-page limit
     sh = st.Sheet(W, H)
+    S = side_table(C)
+    S.to_csv(sd / "d_side_composition.tsv", sep="\t", index=False)
 
-    # Layout is allocated from the top as explicit blocks so that no two panels can collide.
-    # ---- row 1: a (design) and b (joint UMAP)
-    r1h = 2.25
+    # Blocks are allocated from the top, so no two panels can collide.
+    # ---- a design, b joint UMAP
+    r1h = 1.90
     y1 = H - 0.12 - r1h
-    panel_a(sh, C, 0.10, y1, 3.95, r1h)
+    panel_a(sh, C, 0.10, y1, 3.80, r1h)
     sh.panel("a", 0.02, H - 0.12)
-    panel_b1(sh, C, box, 4.32, y1 + 0.05, 2.00, 2.00)
-    sh.panel("b", 4.18, H - 0.12)
-    kb = sh.ax(6.42, y1 + 0.60, 0.72, 1.10); blank(kb); kb.set_xlim(0, 1); kb.set_ylim(0, 1)
+    panel_b1(sh, C, box, 4.18, y1, 1.84, 1.84)
+    sh.panel("b", 4.04, H - 0.12)
+    kb = sh.ax(6.16, y1 + 0.52, 0.80, 1.05); blank(kb); kb.set_xlim(0, 1); kb.set_ylim(0, 1)
     for i, state in enumerate(STATES):
         kb.scatter([0.07], [0.90 - i * 0.26], s=11, c=SCOL[state], linewidths=0)
         kb.text(0.19, 0.90 - i * 0.26, SLAB[state], va="center", fontsize=st.FS_MIN, color=st.INK,
                 linespacing=1.15)
-    ttl(sh, 4.32, y1 + 2.10, "joint UMAP, all 51,726 cells, authors' states")
+    ttl(sh, 4.18, y1 + 1.86, "joint UMAP, all 51,726 cells")
 
-    # ---- row 2: b2, the same UMAP per time point
-    b2s = 0.70
-    y2 = y1 - 0.14 - 0.14 - b2s
-    panel_b2(sh, C, box, 0.32, y2, b2s, 0.115)
-    ttl(sh, 0.12, y2 + b2s + 0.16, "the same UMAP, one time point at a time (cells of other times in light grey)")
+    # ---- b2, the same UMAP per time point
+    b2s = 0.58
+    y2 = y1 - 0.13 - 0.13 - b2s
+    panel_b2(sh, C, box, 0.34, y2, b2s, 0.10)
+    ttl(sh, 0.12, y2 + b2s + 0.15, "one time point at a time; cells of other times in light grey")
 
-    # ---- row 3: c, retained / rejected for every pair and side
-    cs = 0.70
-    y3top = y2 - 0.14 - 0.16 - 0.13 - cs          # y of the upper (source) sub-row
-    Rt = panel_c(sh, C, box, 0.34, y3top, cs, 0.115)
+    # ---- c retained / rejected per pair and side
+    cs = 0.58
+    y3top = y2 - 0.12 - 0.14 - 0.12 - cs
+    Rt = panel_c(sh, C, box, 0.38, y3top, cs, 0.10)
     Rt.to_csv(sd / "c_rejected_per_pair_side.tsv", sep="\t", index=False)
-    sh.panel("c", 0.02, y3top + cs + 0.30)
-    ttl(sh, 0.18, y3top + cs + 0.30,
-        "retained and rejected cells of every pair \u00d7 side \u00b7 a middle time point carries two "
-        "independent gates and they are never merged")
-    y3bot = y3top - (cs + 0.115 + 0.13)
-    kc = sh.ax(6.02, y3bot + 0.12, 1.10, 0.46); blank(kc); kc.set_xlim(0, 1); kc.set_ylim(0, 1)
+    sh.panel("c", 0.02, y3top + cs + 0.29)
+    ttl(sh, 0.18, y3top + cs + 0.29,
+        "retained and rejected cells, every pair \u00d7 side \u00b7 a middle time point carries two independent "
+        "gates, never merged")
+    y3bot = y3top - (cs + 0.10 + 0.12)
+    kc = sh.ax(5.72, y3bot + 0.10, 1.10, 0.46); blank(kc); kc.set_xlim(0, 1); kc.set_ylim(0, 1)
     for i, (c, t) in enumerate(((RET, "retained"), (REJ, "rejected"), (BG, "cell of another time"))):
         kc.scatter([0.06], [0.82 - i * 0.30], s=11, c=c, linewidths=0)
         kc.text(0.17, 0.82 - i * 0.30, t, va="center", fontsize=st.FS_MIN, color=st.INK)
 
-    # ---- row 4: d, state-level correspondence
-    dcell = 0.115
-    y4 = y3bot - 0.30 - 0.26 - 4 * dcell
-    im_d, Td = panel_d(sh, fits, flows, 0.50, y4, dcell, dcell, 0.38)
-    Td.to_csv(sd / "d_state_flows.tsv", sep="\t", index=False)
-    sh.panel("d", 0.02, y4 + 4 * dcell + 0.44)
-    ttl(sh, 0.18, y4 + 4 * dcell + 0.44,
-        "state \u2192 state retained\u2192retained mass, each pair row-normalised "
-        "(red frame: active mass < 0.10, declared before drawing)")
-    cax = sh.ax(6.82, y4 + 0.04, 0.045, 0.38)
+    # ---- d the composition bars with the coupling ribbons
+    dh = 1.00
+    y4 = y3bot - 0.14 - 0.14 - dh
+    panel_bars(sh, C, flows, S, 0.62, y4, 6.15, dh)
+    sh.panel("d", 0.02, y4 + dh + 0.14)
+    ttl(sh, 0.18, y4 + dh + 0.14,
+        "composition of every fitted side, stacked by state \u00b7 solid retained, hatched rejected, % below each "
+        "bar \u00b7 ribbons carry the retained\u2192retained mass")
+
+    # ---- e state x state matrices and two pairs of real links
+    dcell = 0.085
+    y5 = y4 - 0.22 - 0.16 - 0.16 - 0.92          # d's tick labels, a gap, then e's title
+    im_d, Td = panel_d(sh, fits, flows, 0.44, y5 + 0.30, dcell, dcell, 0.22)
+    Td.to_csv(sd / "e_state_flows.tsv", sep="\t", index=False)
+    nl_open = panel_d_links(sh, C, links, fits, box, 4.28, y5, 0.92, 0.92, "w2-4")
+    nl_empty = panel_d_links(sh, C, links, fits, box, 5.28, y5, 0.92, 0.92, "w16-20R")
+    sh.panel("e", 0.02, y5 + 1.04)
+    ttl(sh, 0.18, y5 + 1.04,
+        "state \u2192 state mass, row-normalised \u00b7 red frame: active mass < 0.10, set before drawing")
+    cax = sh.ax(6.42, y5 + 0.34, 0.040, 0.30)
     cb = plt.colorbar(im_d, cax=cax); cb.outline.set_visible(False)
     cb.ax.tick_params(labelsize=st.FS_MIN, length=1.5, color=st.RULE, labelcolor=st.INK)
     cb.set_label("share of row", fontsize=st.FS_MIN, labelpad=1, color=st.INK)
-    kd = sh.ax(6.74, y4 - 0.20, 0.46, 0.14); blank(kd); kd.set_xlim(0, 1); kd.set_ylim(0, 1)
-    kd.add_patch(Rectangle((0.0, 0.25), 0.22, 0.5, facecolor=BG, edgecolor="none"))
-    kd.text(0.28, 0.5, "no mass", va="center", fontsize=st.FS_MIN, color=st.INK)
+    kd = sh.ax(6.36, y5 + 0.10, 0.60, 0.12); blank(kd); kd.set_xlim(0, 1); kd.set_ylim(0, 1)
+    kd.add_patch(Rectangle((0.0, 0.25), 0.20, 0.5, facecolor=BG, edgecolor="none"))
+    kd.text(0.26, 0.5, "no mass", va="center", fontsize=st.FS_MIN, color=st.INK)
 
-    # ---- row 5: real coupling links (one open gate, one near-empty) and e, the molecular evidence
-    es = 0.56
-    y5top = y4 - 0.24 - 0.22 - 0.16 - es
-    nl_open = panel_d_links(sh, C, links, fits, box, 0.22, y5top - 0.50, 1.08, 1.08, "w2-4")
-    nl_empty = panel_d_links(sh, C, links, fits, box, 1.38, y5top - 0.50, 1.08, 1.08, "w16-20R")
-    Esc, ne = panel_e(sh, C, box, 2.66, y5top, es, 0.095, ncol=6)
-    Esc.to_csv(sd / "e_panel_scales.tsv", sep="\t", index=False)
-    sh.panel("e", 2.52, y5top + es + 0.30)
-    ttl(sh, 2.66, y5top + es + 0.30, "marker and programme evidence, same UMAP \u00b7 dark = high")
-    sh.text(2.66, y5top + es + 0.18, "each panel has its own range (1st\u201399th percentile), printed in its "
-                                     "corner; there is no shared colour bar",
-            fontsize=st.FS_MIN, color=st.INK, va="bottom")
-    ttl(sh, 0.22, y5top + es + 0.30, "two pairs in full: real coupling links")
+    # ---- f markers and programmes
+    es = 0.58
+    y6 = y5 - 0.14 - 0.14 - 0.16 - es
+    Esc, ne = panel_e(sh, C, box, 0.40, y6, es, 0.09, ncol=9)
+    Esc.to_csv(sd / "f_panel_scales.tsv", sep="\t", index=False)
+    sh.panel("f", 0.02, y6 + es + 0.28)
+    ttl(sh, 0.18, y6 + es + 0.28, "marker and programme evidence, same UMAP \u00b7 dark = high \u00b7 each panel "
+                                  "has its own 1st\u201399th percentile range, printed in its corner")
 
-    # ---- row 6: f, hallmark GSEA
-    frh = 0.058
-    y6 = 0.52
-    im_f, Mf, Ff, Gf = panel_f(sh, gsea, 1.30, y6, 0.060, frh)
-    Mf.to_csv(sd / "f_gsea_nes.tsv", sep="\t"); Ff.to_csv(sd / "f_gsea_fdr.tsv", sep="\t")
-    sh.panel("f", 0.02, y6 + frh * Mf.shape[0] + 0.14)
-    ttl(sh, 0.18, y6 + frh * Mf.shape[0] + 0.14,
+    # ---- g hallmark GSEA
+    frh = 0.055
+    y7 = 0.56
+    im_f, Mf, Ff, Gf = panel_f(sh, gsea, 1.25, y7, 0.057, frh, nsets=10)
+    Mf.to_csv(sd / "g_gsea_nes.tsv", sep="\t"); Ff.to_csv(sd / "g_gsea_fdr.tsv", sep="\t")
+    sh.panel("g", 0.02, y7 + frh * Mf.shape[0] + 0.14)
+    ttl(sh, 0.18, y7 + frh * Mf.shape[0] + 0.14,
         "hallmark GSEA, rejected vs retained within one time point, pair side and author cluster \u00b7 "
         "cell level, exploratory: one tumour per time point, so no replicate test exists")
-    fax = sh.ax(1.30 + 0.060 * Mf.shape[1] + 0.12, y6, 0.045, 0.40)
+    fx = 1.25 + 0.057 * Mf.shape[1] + 0.12
+    fax = sh.ax(fx, y7, 0.040, 0.34)
     cbf = plt.colorbar(im_f, cax=fax); cbf.outline.set_visible(False)
     cbf.ax.tick_params(labelsize=st.FS_MIN, length=1.5, color=st.RULE, labelcolor=st.INK)
     cbf.set_label("NES", fontsize=st.FS_MIN, labelpad=1, color=st.INK)
-    sh.text(1.30 + 0.060 * Mf.shape[1] + 0.12, y6 + 0.52, "dot: FDR < 0.05", fontsize=st.FS_MIN, color=st.INK)
+    sh.text(fx, y7 + 0.44, "dot: FDR < 0.05", fontsize=st.FS_MIN, color=st.INK)
 
     sh.save(out, "Figure4_ltl331", dpi=400)
     json.dump({"version": a.version, "cells": int(len(C)),
