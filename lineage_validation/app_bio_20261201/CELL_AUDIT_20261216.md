@@ -1173,12 +1173,31 @@ point the cells are preCx 1,661 | 2 wk 6,004 | 4 wk 5,264 | 8 wk 1,139 | 12 wk 1
 preprint's grouping and recomputes every composition statement. The grouping is quoted from the preprint Results,
 not inferred:
 
-| State | Clusters | Verbatim source |
+**Eight states, not four.** The first pass of the figure grouped the 18 clusters into four states and lost exactly
+the distinctions the paper is about - the pre-EMT clusters, the intermediate, and ASCL1-positive against
+ASCL1-negative NEPC. The map below is the eight-state one, each line with the sentence that fixes it:
+
+| State | Clusters | Verbatim source in the preprint |
 |---|---|---|
 | AR-high PRAD | 11, 15 | "(1) ARhigh PRAD clusters (11 and 15): Dominated the preCX tumor (80%)" |
-| AR-low PRAD | 0, 2, 4, 5, 6, 8, 12, 16 | "(2) ARlow PRAD clusters (0, 2, 4, 5, 6, 8, 12, and 16)" |
-| Intermediate (AR-low / NE-low) | 17 | "(3) Intermediate cluster (17): Emerged at 8-12 weeks postCX." |
-| NEPC | 1, 3, 7, 9, 10, 13, 14 | "(4) NEPC clusters (1, 3, 7, 9, 10, 13, and 14): Absent in the preCX tumor" |
+| AR-low PRAD | 0, 2, 5, 8, 12, 16 | "(2) ARlow PRAD clusters (0, 2, 4, 5, 6, 8, 12, and 16)", less 4 and 6 |
+| pre / early EMT | 4, 6 | "positioned PRAD clusters 4 and 6 as pre or early EMT states"; 6 is also GEP7, ciliogenesis |
+| intermediate EMT / stem | 17 | "(3) Intermediate cluster (17): Emerged at 8-12 weeks postCX." |
+| NEPC ASCL1+ | 10 | Table 1 "GEP6 NEPC ASCL1 positive: 10"; "clusters 13 (ASCL1 negative) and 10 (ASCL1 positive)" |
+| early NEPC ASCL1- | 13 | "its relatively low NE gene signature score ... suggests that it represents an early NEPC state" |
+| terminal NEPC ASCL1- | 7 | "four terminal states ... in clusters 11, 0, 6, 8, and one terminal state in NEPC cluster 7" |
+| other NEPC ASCL1- | 1, 3, 9, 14 | the rest of Table 1's "GEP1 NEPC ASCL1 negative: 7, 9, 1, 13, 14, 3"; 3 is the proliferative NEPC cluster, and 10 and 13 "converge onto cluster 14" |
+
+The coarse three-way split the paper phrases its composition claims in is kept beside it: PRAD = the first three
+states (10 clusters), intermediate = 17, NEPC = the last four (7 clusters), which is what the claim table checks.
+
+**Two differences from the map this project used before 2026-12-28, both decided by the preprint, not by
+preference:**
+
+| Cluster | Earlier project map | What the preprint says |
+|---|---|---|
+| 4 | AR-low PRAD | "positioned PRAD clusters **4 and 6** as pre or early EMT states", so 4 joins 6 |
+| 1 and 9 | terminal NEPC with 7 | "four terminal states ... in clusters 11, 0, 6, 8, and **one terminal state in NEPC cluster 7**" - among the NE clusters only 7 is terminal, and the other four CellRank terminal states are PRAD clusters. 1 and 9 therefore sit with 3 and 14 as other ASCL1-negative NEPC |
 
 **Result: 21 of 22 checkable claims agree.** Cell count 51,726, 18 clusters, 8 time points, 10 PRAD and 7 NEPC
 clusters, preCx cluster 11 = 62.9% (paper 63%) and cluster 15 = 15.4% (paper 15%), AR-high = 78.2% of preCx (paper
@@ -1335,6 +1354,8 @@ code alone. Outputs in `results/app_full_20261220/figures/ltl331/<version>/` (gi
 | V6 | the three collisions | Blocks re-spaced; links titles shortened. **Found**: b's title sat above the sheet edge, and the links titles still ran into e's section title |
 | V7 | the top and the right | b's UMAP and title moved inside; links titles cut to two lines. **Found**: e's section title was long enough to reach the links panels |
 | V8 | final | e's section title shortened, its second clause moved to the caption. No overlap, no clipping, nothing outside the sheet |
+| V9 | the user showed the deck's own LTL331 alluvial and asked whether the figure was only half done | **It was.** Four states hid the pre-EMT clusters, the intermediate and the ASCL1 split, which is what the paper is about. Rebuilt on the eight states of 9.3 with the deck's palette, and the retained / rejected key moved next to the state key in b so one legend serves b, c and d. **Found**: eight-state matrices in e no longer fit beside the links panels |
+| V10 | the e row | Matrices shrunk to 0.06 in cells with no tick labels - eight labels cannot fit - and the state order carried instead by colour strips down the left and along the bottom of every matrix, keyed by b's legend. No overlap; the diagonal walking from PRAD to NEPC across the seven pairs is legible |
 
 ### 9.8 Figure 4 caption
 
@@ -1349,10 +1370,12 @@ castrated and tumours are collected at eight time points, two of them after rela
 Cell numbers are those passing the authors' quality control, which was applied before deposit. **One tumour was
 collected per time point, so the design contains no biological replicate.** Arrows: the seven adjacent-pair OT
 fits; a middle time point enters two of them, as target of one and source of the next.
-**(b)** The joint UMAP coloured by the authors' states. The 18 published clusters are grouped as AR-high PRAD
-(11, 15), AR-low PRAD (0, 2, 4, 5, 6, 8, 12, 16), the intermediate AR-low / NE-low cluster (17) and NEPC
-(1, 3, 7, 9, 10, 13, 14), quoted from Sar et al., bioRxiv 2025.04.25.650369v2; the Genome Medicine version of
-that paper could not be retrieved while this figure was made and its annotation is not assumed to be identical.
+**(b)** The joint UMAP coloured by the authors' states. The 18 published clusters are grouped into eight states -
+AR-high PRAD (11, 15), AR-low PRAD (0, 2, 5, 8, 12, 16), pre / early EMT (4, 6), the intermediate EMT / stem
+cluster (17), ASCL1-positive NEPC (10), early ASCL1-negative NEPC (13), the terminal NEPC state (7) and the
+remaining ASCL1-negative NEPC clusters (1, 3, 9, 14) - each quoted from Sar et al., bioRxiv 2025.04.25.650369v2
+in section 9.3; the Genome Medicine version of that paper could not be retrieved while this figure was made and
+its annotation is not assumed to be identical. The legend also carries the retained / rejected fill used in d.
 Below, the same UMAP with one time point highlighted at a time.
 **(c)** Retained and rejected cells of every pair and side. Each middle time point appears twice with two
 independent gates, which are never merged: for example 12 weeks is 29% rejected as the target of 8->12 and 79%

@@ -58,14 +58,35 @@ PSHORT = {"w0-2": "pre\u21922", "w2-4": "2\u21924", "w4-8": "4\u21928", "w8-12":
 
 # Sar et al., bioRxiv 2025.04.25.650369v2, Results, quoted in 22_ltl331_annotation_check.py. The published Genome
 # Medicine version could not be read (Springer 503); the caption says so.
+# Eight states, every one quoted from Sar et al., bioRxiv 2025.04.25.650369v2:
+#   AR-high PRAD        "(1) ARhigh PRAD clusters (11 and 15)"
+#   AR-low PRAD         "(2) ARlow PRAD clusters (0, 2, 4, 5, 6, 8, 12, and 16)", less 4 and 6, which the
+#                       pseudotime section names separately
+#   pre / early EMT     "positioned PRAD clusters 4 and 6 as pre or early EMT states"; 6 is also GEP7, ciliogenesis
+#   intermediate        "(3) Intermediate cluster (17): Emerged at 8-12 weeks postCX."
+#   NEPC ASCL1+         GEP6 "NEPC ASCL1 positive: 10"; "clusters 13 (ASCL1 negative) and 10 (ASCL1 positive)"
+#   early NEPC ASCL1-   "cluster 13 ... its relatively low NE gene signature score ... represents an early NEPC state"
+#   terminal NEPC       "one terminal state in NEPC cluster 7"; "cluster 7 was identified as the sole terminal state
+#                       among the NE clusters". The four other CellRank terminal states (11, 0, 6, 8) are PRAD.
+#   other NEPC ASCL1-   the rest of GEP1 "NEPC ASCL1 negative: 7, 9, 1, 13, 14, 3": 1, 3, 9, 14. 3 is the
+#                       proliferative NEPC cluster (GEP5); 10 and 13 "converge onto cluster 14".
 STATE_MAP = {11: "AR-high PRAD", 15: "AR-high PRAD",
-             0: "AR-low PRAD", 2: "AR-low PRAD", 4: "AR-low PRAD", 5: "AR-low PRAD",
-             6: "AR-low PRAD", 8: "AR-low PRAD", 12: "AR-low PRAD", 16: "AR-low PRAD",
-             17: "Intermediate", 1: "NEPC", 3: "NEPC", 7: "NEPC", 9: "NEPC", 10: "NEPC", 13: "NEPC", 14: "NEPC"}
-STATES = ["AR-high PRAD", "AR-low PRAD", "Intermediate", "NEPC"]
-SCOL = {"AR-high PRAD": "#1F4E79", "AR-low PRAD": "#8FB2C6", "Intermediate": "#C9A227", "NEPC": "#A24A28"}
-SLAB = {"AR-high PRAD": "AR-high PRAD", "AR-low PRAD": "AR-low PRAD",
-        "Intermediate": "Intermediate\nAR-low / NE-low", "NEPC": "NEPC"}
+             0: "AR-low PRAD", 2: "AR-low PRAD", 5: "AR-low PRAD", 8: "AR-low PRAD",
+             12: "AR-low PRAD", 16: "AR-low PRAD",
+             4: "pre / early EMT", 6: "pre / early EMT",
+             17: "intermediate EMT / stem",
+             10: "NEPC ASCL1+", 13: "early NEPC ASCL1-", 7: "terminal NEPC ASCL1-",
+             1: "other NEPC ASCL1-", 3: "other NEPC ASCL1-", 9: "other NEPC ASCL1-",
+             14: "other NEPC ASCL1-"}
+STATES = ["AR-high PRAD", "AR-low PRAD", "pre / early EMT", "intermediate EMT / stem",
+          "NEPC ASCL1+", "early NEPC ASCL1-", "terminal NEPC ASCL1-", "other NEPC ASCL1-"]
+SCOL = {"AR-high PRAD": "#1A3A5C", "AR-low PRAD": "#9CC3E0", "pre / early EMT": "#1F8A5E",
+        "intermediate EMT / stem": "#A8D08D", "NEPC ASCL1+": "#E8A33D", "early NEPC ASCL1-": "#D83A2E",
+        "terminal NEPC ASCL1-": "#2D1B3D", "other NEPC ASCL1-": "#B9A3D6"}
+SLAB = {k: k for k in STATES}
+SSHORT = {"AR-high PRAD": "ARh", "AR-low PRAD": "ARl", "pre / early EMT": "pEMT",
+          "intermediate EMT / stem": "Int", "NEPC ASCL1+": "A1+", "early NEPC ASCL1-": "eNE",
+          "terminal NEPC ASCL1-": "tNE", "other NEPC ASCL1-": "oNE"}
 
 RET, REJ, BG = "#5F666B", "#C0392B", "#E3E6E8"
 
@@ -328,21 +349,26 @@ def panel_d(sh, fits, flows, x, y, cw, rh, g):
         M = state_flow(flows, k)
         tot = M.to_numpy().sum()
         R = M.div(M.sum(1).replace(0, np.nan), axis=0)
-        ax = sh.ax(x + i * (4 * cw + g), y, 4 * cw, 4 * rh)
+        ax = sh.ax(x + i * (len(STATES) * cw + g), y, len(STATES) * cw, len(STATES) * rh)
         cmap = plt.get_cmap("Blues").copy(); cmap.set_bad(BG)       # grey = the source state sends no mass at all
         im = ax.imshow(np.ma.masked_invalid(R.to_numpy()), cmap=cmap, vmin=0, vmax=1, aspect="auto")
         ims.append(im)
-        ax.set_xticks(range(4)); ax.set_yticks(range(4))
-        ax.set_xticklabels(["AR-h", "AR-l", "Int", "NE"], fontsize=st.FS_MIN, color=st.INK, rotation=90)
-        ax.set_yticklabels(["AR-h", "AR-l", "Int", "NE"] if i == 0 else [], fontsize=st.FS_MIN, color=st.INK)
-        ax.tick_params(length=1.0, width=st.LW_AXIS, pad=1.0)
+        ax.set_xticks([]); ax.set_yticks([])
+        # the state order is carried by colour strips on the left (source) and below (target); b's legend names them
+        n = len(STATES)
+        for j, state in enumerate(STATES):
+            ax.add_patch(Rectangle((-0.5 - 0.42, j - 0.5), 0.38, 1, facecolor=SCOL[state], lw=0,
+                                   clip_on=False))
+            ax.add_patch(Rectangle((j - 0.5, n - 0.5 + 0.04), 1, 0.38, facecolor=SCOL[state], lw=0,
+                                   clip_on=False))
         for s in ax.spines.values():
             s.set_linewidth(st.LW_AXIS); s.set_color(st.RULE)
         am = fits[k]["active_mass"]; op = gate_open(fits[k])
-        ax.set_title(f"{PSHORT[k]}\nMNN {'open' if op else 'closed'}\nactive {am:.3f}",
-                     fontsize=st.FS_MIN, color=st.INK, pad=1.6, linespacing=1.3)
+        ax.set_title(f"{PSHORT[k]} \u00b7 {'open' if op else 'closed'}\nactive {am:.3f}",
+                     fontsize=st.FS_MIN, color=st.INK, pad=3.6, linespacing=1.3)
         if am < 0.10:                      # declared in CELL_AUDIT 9.6 before the figure was drawn
-            ax.add_patch(Rectangle((-0.5, -0.5), 4, 4, facecolor="none", edgecolor=REJ, lw=0.8, zorder=5))
+            ax.add_patch(Rectangle((-0.5, -0.5), len(STATES), len(STATES), facecolor="none",
+                                   edgecolor=REJ, lw=0.9, zorder=5))
         T = M.reset_index(names="source_state").melt(id_vars="source_state", var_name="target_state",
                                                       value_name="mass")
         Rm = R.reset_index(names="source_state").melt(id_vars="source_state", var_name="target_state",
@@ -469,11 +495,17 @@ def main():
     sh.panel("a", 0.02, H - 0.12)
     panel_b1(sh, C, box, 4.18, y1, 1.84, 1.84)
     sh.panel("b", 4.04, H - 0.12)
-    kb = sh.ax(6.16, y1 + 0.52, 0.80, 1.05); blank(kb); kb.set_xlim(0, 1); kb.set_ylim(0, 1)
+    kb = sh.ax(6.08, y1 + 0.26, 0.95, 1.40); blank(kb); kb.set_xlim(0, 1); kb.set_ylim(0, 1)
     for i, state in enumerate(STATES):
-        kb.scatter([0.07], [0.90 - i * 0.26], s=11, c=SCOL[state], linewidths=0)
-        kb.text(0.19, 0.90 - i * 0.26, SLAB[state], va="center", fontsize=st.FS_MIN, color=st.INK,
-                linespacing=1.15)
+        kb.scatter([0.06], [0.95 - i * 0.095], s=9, c=SCOL[state], linewidths=0)
+        kb.text(0.15, 0.95 - i * 0.095, SLAB[state], va="center", fontsize=st.FS_MIN, color=st.INK)
+    hl0 = plt.rcParams["hatch.linewidth"]; plt.rcParams["hatch.linewidth"] = 0.45
+    for i, (lab_, solid) in enumerate((("retained", True), ("rejected", False))):
+        kb.add_patch(Rectangle((0.02, 0.12 - i * 0.10), 0.08, 0.065,
+                               facecolor=st.RULE if solid else tint(st.RULE),
+                               edgecolor=st.RULE, hatch=None if solid else "//////", lw=0))
+        kb.text(0.15, 0.152 - i * 0.10, lab_, va="center", fontsize=st.FS_MIN, color=st.INK)
+    plt.rcParams["hatch.linewidth"] = hl0
     ttl(sh, 4.18, y1 + 1.86, "joint UMAP, all 51,726 cells")
 
     # ---- b2, the same UMAP per time point
@@ -507,20 +539,21 @@ def main():
         "bar \u00b7 ribbons carry the retained\u2192retained mass")
 
     # ---- e state x state matrices and two pairs of real links
-    dcell = 0.085
+    dcell = 0.060
     y5 = y4 - 0.22 - 0.16 - 0.16 - 0.92          # d's tick labels, a gap, then e's title
-    im_d, Td = panel_d(sh, fits, flows, 0.44, y5 + 0.30, dcell, dcell, 0.22)
+    im_d, Td = panel_d(sh, fits, flows, 0.50, y5 + 0.22, dcell, dcell, 0.14)
     Td.to_csv(sd / "e_state_flows.tsv", sep="\t", index=False)
-    nl_open = panel_d_links(sh, C, links, fits, box, 4.28, y5, 0.92, 0.92, "w2-4")
-    nl_empty = panel_d_links(sh, C, links, fits, box, 5.28, y5, 0.92, 0.92, "w16-20R")
+    nl_open = panel_d_links(sh, C, links, fits, box, 4.82, y5 - 0.02, 0.84, 0.84, "w2-4")
+    nl_empty = panel_d_links(sh, C, links, fits, box, 5.72, y5 - 0.02, 0.84, 0.84, "w16-20R")
     sh.panel("e", 0.02, y5 + 1.04)
     ttl(sh, 0.18, y5 + 1.04,
-        "state \u2192 state mass, row-normalised \u00b7 red frame: active mass < 0.10, set before drawing")
-    cax = sh.ax(6.42, y5 + 0.34, 0.040, 0.30)
+        "state \u2192 state mass, row-normalised \u00b7 rows source, columns target, both in the legend's order "
+        "\u00b7 red frame: active mass < 0.10, set before drawing")
+    cax = sh.ax(6.68, y5 + 0.30, 0.038, 0.28)
     cb = plt.colorbar(im_d, cax=cax); cb.outline.set_visible(False)
     cb.ax.tick_params(labelsize=st.FS_MIN, length=1.5, color=st.RULE, labelcolor=st.INK)
     cb.set_label("share of row", fontsize=st.FS_MIN, labelpad=1, color=st.INK)
-    kd = sh.ax(6.36, y5 + 0.10, 0.60, 0.12); blank(kd); kd.set_xlim(0, 1); kd.set_ylim(0, 1)
+    kd = sh.ax(6.62, y5 + 0.08, 0.46, 0.12); blank(kd); kd.set_xlim(0, 1); kd.set_ylim(0, 1)
     kd.add_patch(Rectangle((0.0, 0.25), 0.20, 0.5, facecolor=BG, edgecolor="none"))
     kd.text(0.26, 0.5, "no mass", va="center", fontsize=st.FS_MIN, color=st.INK)
 
