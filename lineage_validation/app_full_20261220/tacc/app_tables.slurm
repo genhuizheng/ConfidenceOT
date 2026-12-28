@@ -12,6 +12,11 @@
 #   sbatch -J zf_links  lineage_validation/app_full_20261220/tacc/app_tables.slurm zebrafish links
 #   sbatch -J ltl_all   lineage_validation/app_full_20261220/tacc/app_tables.slurm ltl331 cells deg gsea links
 #   sbatch -J fper_all  lineage_validation/app_full_20261220/tacc/app_tables.slurm franca_per cells deg gsea links
+#   sbatch -J kang_all  lineage_validation/app_full_20261220/tacc/app_tables.slurm kang cells deg gsea links
+#   sbatch -J larry_all lineage_validation/app_full_20261220/tacc/app_tables.slurm larry_in cells clones deg gsea links
+#   sbatch -J sci_all   lineage_validation/app_full_20261220/tacc/app_tables.slurm sciplex2 cells deg gsea links
+#   sbatch -J sch_all   lineage_validation/app_full_20261220/tacc/app_tables.slurm schiebinger cells deg gsea links
+#   sbatch -J cel_all   lineage_validation/app_full_20261220/tacc/app_tables.slurm celegans cells deg links   (no gsea)
 # No set -e / -u / pipefail (TACC rules).
 
 O=/scratch/10119/ghzheng/OT_project
@@ -19,6 +24,8 @@ R=$O/app_full_20261220
 repo=${CONFIDENCEOT_REPO:-$O/code/ConfidenceOT}
 py=/scratch/10119/ghzheng/conda_envs/confidenceot_20261123/bin/python
 ds=$1; shift
+# dataset key -> rerun folder name (the two differ only where the key is shorter)
+cfg_ot() { case "$1" in larry_in) echo larry_invitro;; franca_per|franca_res) echo franca_pdx;; *) echo "$1";; esac; }
 out=$R/analysis/$ds
 mkdir -p "$out" "$R/logs" || exit 1
 cd "$repo" || exit 1
@@ -28,12 +35,17 @@ extra=""
 [ "$ds" = "zebrafish" ] && extra="--orth $R/reference/zfin_human_orthos.txt"
 [ "$ds" = "ltl331" ] && extra="--programs $R/reference/Sar2026_TableS2_markers.tsv"
 case "$ds" in franca_per|franca_res) extra="--programs $R/reference/franca2024_programs.tsv";; esac
+gmt=$R/reference/h.all.v2025.1.Hs.symbols.gmt
+# mouse data: MSigDB mouse hallmark (MH); Schiebinger also scores the WOT tutorial gene_sets.gmx signatures
+case "$ds" in larry_in|schiebinger) gmt=$R/reference/mh.all.2025.1.Mm.symbols.gmt;; esac
+[ "$ds" = "schiebinger" ] && extra="--programs $O/app_search_20261117/data/schiebinger_wot_tutorial/data/gene_sets.gmx"
+[ -f "$gmt" ] || { echo "missing $gmt"; exit 1; }
 echo "job ${SLURM_JOB_ID:-local} $ds on $(hostname); commit $(git rev-parse --short HEAD); $(date -Iseconds)"
 fail=0
 for st in "$@"; do
     echo "=== $st start $(date -Iseconds)"
     /usr/bin/time -v "$py" -W ignore lineage_validation/app_full_20261220/10_application_tables.py "$ds" "$st" \
-        --manifest "$R/inputs/$ds/manifest.csv" --ot "$R/ot/$ds" --gmt "$R/reference/h.all.v2025.1.Hs.symbols.gmt" $extra \
+        --manifest "$R/inputs/$(cfg_ot $ds)/manifest.csv" --ot "$R/ot/$(cfg_ot $ds)" --gmt "$gmt" $extra \
         --out "$out" --threads 16 > "$out/${st}_${SLURM_JOB_ID:-local}.log" 2>&1
     rc=$?; echo "=== $st exit $rc"; [ $rc -eq 0 ] || fail=1
     grep -E "Elapsed|Maximum resident|Error|Traceback|Assertion" "$out/${st}_${SLURM_JOB_ID:-local}.log" | cut -c1-250

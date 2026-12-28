@@ -14,6 +14,26 @@ Datasets (DATASETS below):
              passage-3 resistant R3 and the passage-3 vehicle arm R3V, 26,005 cells. 4 fitted pairs.
              Both Franca entries keep every authors' QC-passed cell; is_g1 marks the subset the authors analysed.
 
+  kang       Kang et al. 2018 IFN-beta PBMC (GSE96583 batch 2), ctrl -> stim; every authors' singlet (24,679 cells).
+             Two sets of gates on the same cells: the pooled fit (pair 'pooled') and the eight per-donor fits (group
+             'donor'; each cell takes the gate of its own donor's fit). The donor is the biological replicate.
+  larry_in   LARRY in vitro (Weinreb et al. 2020), day 2 -> day 4 and day 2 -> day 6 per starting population (LSK, LK),
+             130,887 cells. Day-2 cells of one population are the source of both of its pairs. Replicate = culture well
+             (day 2 is one well, so day-2 pseudobulk is not possible and is recorded). Stage 'clones' adds the lineage
+             barcode table.
+  sciplex2   sci-Plex2 A549 (Srivatsan et al. 2020), vehicle -> each of 7 doses for dexamethasone, nutlin-3a, SAHA and
+             BMS-345541 (28 fitted pairs); the vehicle cells of a drug are the source of its 7 pairs. Replicate = culture
+             well (hash well). One label value ('all'): A549 has no author cell types.
+  schiebinger Schiebinger et al. 2019 reprogramming, the pertpy 68,339-cell subset of GSE122662 (never the full data):
+             dox D0 -> D8, then 2i and serum branches from the same D8 cells to iPSC (14 fitted pairs). Replicate = GSM
+             (a time point deposited as more than one GSM). Label 'all'; programs = the WOT tutorial gene_sets.gmx.
+  celegans   C. elegans embryo (Packer et al. 2019), 11 adjacent embryo-time bins. Replicate = author batch. Labels:
+             author cell_type and lineage (blank = 'unannotated'). No human ortholog map here: gsea is not run.
+
+Cell IDs: zebrafish, ltl331 and Franca carry an author cell ID column. The other datasets were written with obs index
+<unit>_<side>_<i>, i being the row of the cell in the dataset's prepared matrix (the same cell has the same i in every unit
+that holds it, checked by load_cells); their cell ID is '<time>:<i>'.
+
 Stages (TACC, CPU; every stage uses every cell of the dataset's fitted pairs, no subsample):
   cells  One joint display embedding of all time points, the visualisation recipe of
          app_bio_20261201/20_framework_export.py: CP10k, log1p, 2,000 HVG (scanpy 'seurat'), PCA 50 (seed 0),
@@ -37,7 +57,10 @@ Stages (TACC, CPU; every stage uses every cell of the dataset's fitted pairs, no
   links  The coupling of each pair rebuilt from potentials.npz (torch CPU, float64, block by block), restricted to
          retained x retained bins (the support on which ConfidenceOT asserts a correspondence), checked against the
          saved per-cell masses. Exported: the 20 largest entries per source author label (first label column), the 500
-         largest overall, and every retained source cell's largest partner.
+         largest overall, and every retained source cell's largest partner. Group fits (Kang per donor) are rebuilt unit by unit.
+  clones (larry_in only) Per day-2 cell of every pair: its clone barcode (-1 = none), whether that clone has a cell in
+         the pair's target, the cell-type counts of those target sisters, gate and masses. Plus, per pair, the counts of
+         source cells by gate x has-sister x cell type. Counts only; no score is derived.
 """
 from __future__ import annotations
 
@@ -68,6 +91,28 @@ PCA_MARKERS = (
     "VIM", "ZEB1", "SNAI2", "TWIST1", "CDH2", "FN1", "COL1A1", "SPARC",
     "FOXJ1", "DNAH5", "YAP1", "JUN", "FOS", "HSPA1A", "MT-CO1")
 
+KANG_MARKERS = (
+    "CD14", "LYZ", "S100A8", "S100A9", "FCGR3A", "MS4A7", "CST3", "FCER1A", "CLEC10A", "CD3D", "CD3E", "CD4", "CD8A",
+    "IL7R", "CCR7", "SELL", "NKG7", "GNLY", "GZMB", "MS4A1", "CD79A", "PPBP", "PF4", "HBB",
+    "ISG15", "IFI6", "IFI27", "IFIT1", "IFIT2", "IFIT3", "IFITM3", "MX1", "MX2", "OAS1", "OAS2", "OASL", "RSAD2", "LY6E",
+    "CXCL10", "CCL2", "CCL8", "IRF7", "STAT1", "ISG20", "TNFSF10", "MKI67")
+LARRY_MARKERS = (
+    "Kit", "Cd34", "Flt3", "Procr", "Hlf", "Mecom", "Ly6a", "Elane", "Mpo", "Prtn3", "Ctsg", "Ltf", "Camp", "Ngp", "S100a8",
+    "Ly6c2", "Csf1r", "Cx3cr1", "Irf8", "Ccr2", "Fcgr3", "Gata1", "Klf1", "Car2", "Hba-a1", "Hbb-bs", "Pf4", "Itga2b",
+    "Gp9", "Prss34", "Mcpt8", "Cpa3", "Fcer1a", "Gata2", "Cma1", "Siglech", "Ccr7", "Cd74", "H2-Aa", "Dntt", "Il7r",
+    "Mki67", "Top2a")
+SCIPLEX_MARKERS = (
+    "CDKN1A", "MDM2", "TP53I3", "FAS", "GDF15", "SESN1", "BAX", "FKBP5", "TSC22D3", "PER1", "ZBTB16", "KLF9", "DUSP1",
+    "NFKBIA", "TNFAIP3", "RELB", "CCL2", "H1-0", "HIST1H1C", "TUBA1A", "MKI67", "TOP2A", "CCNB1", "PCNA", "E2F1", "SFTPB",
+    "NQO1", "TXNRD1", "AKR1C1", "VIM", "CDH1")
+SCHIEBINGER_MARKERS = (
+    "Nanog", "Pou5f1", "Sox2", "Zfp42", "Dppa5a", "Esrrb", "Obox6", "Klf4", "Myc", "Col1a1", "Col1a2", "Thy1", "Acta2",
+    "Tagln", "Fn1", "Postn", "Cdh1", "Epcam", "Krt8", "Krt18", "Shisa8", "Fgf5", "Tfap2c", "Gata3", "Krt7", "Cdx2", "Prl3d1",
+    "Tpbpa", "Sox10", "Pmp22", "Stmn2", "Tubb3", "Ngfr", "Mki67", "Top2a", "Cdkn2a", "Il6", "Cxcl5", "Ccl2")
+CELEGANS_MARKERS = (
+    "hlh-1", "myo-3", "unc-54", "pat-10", "elt-7", "elt-2", "ges-1", "end-1", "end-3", "pha-4", "myo-2", "ceh-22",
+    "lin-26", "dpy-7", "col-12", "elt-3", "nhr-25", "egl-18", "unc-86", "ttx-3", "che-2", "osm-6", "unc-119", "rab-3",
+    "sox-2", "lin-32", "hlh-2", "pes-10", "cey-1", "pgl-1", "glh-1", "mex-5", "cnd-1", "nmy-2")
 
 FRANCA_MARKERS = (
     # Fig. 4f of the paper (pdx_per.R genes_to_show, line 528)
@@ -141,9 +186,90 @@ DATASETS = {
               "author_nCount_RNA", "author_nFeature_RNA", "author_percent_mt", "n_counts", "n_genes", "mito_fraction"),
         replicate=lambda o: o["sample"].astype(str), replicate_name="tumour",
         mito_prefix="MT-", markers=FRANCA_MARKERS, orthologs=False, programs_format="franca"),
+    "kang": dict(
+        ot="kang", manifest="kang",
+        pairs=(("pooled", "Kang_ctrl_to_stim_pooled", "ctrl", "stim"),),
+        groups=(("donor", tuple(f"Kang_ctrl_to_stim_donor{d}" for d in
+                                ("101", "1015", "1016", "1039", "107", "1244", "1256", "1488")), "ctrl", "stim"),),
+        id_col=None, labels=("cell_type",), keep=("donor", "condition"),
+        replicate=lambda o: o["donor"].astype(str), replicate_name="donor",
+        mito_prefix="MT-", markers=KANG_MARKERS, orthologs=False),
+    "larry_in": dict(
+        ot="larry_invitro", manifest="larry_invitro",
+        pairs=tuple((f"{p}_d2-d{d}", f"LARRY_{p}_d2_to_d{d}", f"{p}_d2", f"{p}_d{d}") for p in ("LSK", "LK") for d in (4, 6)),
+        id_col=None, labels=("cell_type",), keep=("population", "well", "clone", "library"),
+        replicate=lambda o: o["well"].astype(str), replicate_name="culture well",
+        mito_prefix="mt-", markers=LARRY_MARKERS, orthologs=False),
+    "sciplex2": dict(
+        ot="sciplex2", manifest="sciplex2",
+        pairs=tuple((f"{dr}_0-{ds}", f"sciPlex2_{dr}_0_to_{ds}uM", f"{dr}_0", f"{dr}_{ds}")
+                    for dr in ("Dex", "Nutlin", "SAHA", "BMS") for ds in ("0.1", "0.5", "1", "5", "10", "50", "100")),
+        id_col=None, labels=("all",), keep=("drug", "dose", "well"),
+        replicate=lambda o: o["well"].astype(str), replicate_name="culture well",
+        mito_prefix="MT-", markers=SCIPLEX_MARKERS, orthologs=False),
+    "schiebinger": dict(
+        ot="schiebinger", manifest="schiebinger",
+        pairs=(("dox_D0-2", "Schiebinger_dox_D0_to_D2", "D0", "D2"), ("dox_D2-4", "Schiebinger_dox_D2_to_D4", "D2", "D4"),
+               ("dox_D4-6", "Schiebinger_dox_D4_to_D6", "D4", "D6"), ("dox_D6-8", "Schiebinger_dox_D6_to_D8", "D6", "D8"),
+               ("2i_D8-9", "Schiebinger_2i_D8_to_D9", "D8", "2i_D9"), ("2i_D9-10", "Schiebinger_2i_D9_to_D10", "2i_D9", "2i_D10"),
+               ("2i_D10-11", "Schiebinger_2i_D10_to_D11", "2i_D10", "2i_D11"),
+               ("2i_D11-12", "Schiebinger_2i_D11_to_D12", "2i_D11", "2i_D12"),
+               ("2i_D12-16", "Schiebinger_2i_D12_to_D16", "2i_D12", "2i_D16"),
+               ("2i_D16-iPSC", "Schiebinger_2i_D16_to_iPSC", "2i_D16", "2i_iPSC"),
+               ("serum_D8-10", "Schiebinger_serum_D8_to_D10", "D8", "serum_D10"),
+               ("serum_D10-12", "Schiebinger_serum_D10_to_D12", "serum_D10", "serum_D12"),
+               ("serum_D12-16", "Schiebinger_serum_D12_to_D16", "serum_D12", "serum_D16"),
+               ("serum_D16-iPSC", "Schiebinger_serum_D16_to_iPSC", "serum_D16", "serum_iPSC")),
+        id_col=None, labels=("all",), keep=("GSM", "stage", "condition"),
+        replicate=lambda o: o["GSM"].astype(str), replicate_name="GSM",
+        mito_prefix="mt-", markers=SCHIEBINGER_MARKERS, orthologs=False, programs_format="gmx"),
+    "celegans": dict(
+        ot="celegans", manifest="celegans",
+        pairs=tuple((f"{a}-{b}", f"Celegans_{a}_to_{b}", a, b) for a, b in zip(
+            ("lt100", "100-130", "130-170", "170-210", "210-270", "270-330", "330-390", "390-450", "450-510", "510-580", "580-650"),
+            ("100-130", "130-170", "170-210", "210-270", "270-330", "330-390", "390-450", "450-510", "510-580", "580-650", "gt650"))),
+        id_col=None, labels=("cell_type", "lineage"), keep=("embryo_time", "cell_subtype", "batch"),
+        replicate=lambda o: o["batch"].astype(str), replicate_name="batch",
+        mito_prefix="MTCE.", markers=CELEGANS_MARKERS, orthologs=False),
 }
 SEED = 0
 MIN_DETECT = 0.10
+BLANK = ("", "nan", "None", "NaN")
+
+
+def norm_label(x) -> np.ndarray:
+    """Author label as text; a blank / missing label is 'unannotated' (never dropped)."""
+    v = pd.Series(x).astype(str).to_numpy()
+    return np.where(np.isin(v, BLANK), "unannotated", v)
+
+
+def name_ids(names, t: str) -> np.ndarray:
+    """'<time>:<i>' from an obs index <unit>_<side>_<i> (06_prepare_tacc.Writer / 01_prepare.write_side)."""
+    return (t + ":" + pd.Series(np.asarray(names, dtype=str)).str.rsplit("_", n=1).str[1]).to_numpy()
+
+
+def unit_side(cfg, ot: Path, u: str, side: str, t: str) -> pd.DataFrame:
+    """One side of a fitted unit's cells.tsv, indexed by cell ID ('_cid'), labels normalised."""
+    c = unit_cells(ot, u)
+    s = c[c.side == side].copy()
+    s["_cid"] = name_ids(s.obs_name, t) if cfg["id_col"] is None else s[cfg["id_col"]].astype(str).to_numpy()
+    for lab in cfg["labels"]:
+        s[lab] = "all" if lab == "all" else norm_label(s[lab])
+    assert s._cid.is_unique, (u, side)
+    return s.set_index("_cid", drop=False)
+
+
+def gate_sides(cfg, a):
+    """(key, unit description, side, time, side table) for every pair and every group of fits. A group's side table
+    concatenates its member fits (disjoint cells, each with the gate of its own fit)."""
+    for key, u, ts, tt in cfg["pairs"]:
+        for side, t in (("source", ts), ("target", tt)):
+            yield key, u, side, t, unit_side(cfg, a.ot, u, side, t)
+    for key, units, ts, tt in cfg.get("groups", ()):
+        for side, t in (("source", ts), ("target", tt)):
+            s = pd.concat([unit_side(cfg, a.ot, u, side, t) for u in units])
+            assert s.index.is_unique, (key, side, "member fits overlap")
+            yield key, f"{len(units)} fits: " + ",".join(units), side, t, s
 MIN_PB_CELLS = 10
 
 
@@ -177,7 +303,7 @@ def load_cells(cfg, manifest: Path):
         loaded = []
         for u, side in holders[t]:
             A = ad.read_h5ad(m.loc[u, f"{side}_h5ad"])
-            A.obs_names = A.obs[cfg["id_col"]].astype(str).to_numpy()
+            A.obs_names = name_ids(A.obs_names, t) if cfg["id_col"] is None else A.obs[cfg["id_col"]].astype(str).to_numpy()
             assert A.obs_names.is_unique, (u, side)
             loaded.append((u, side, A))
         A = loaded[0][2]
@@ -196,6 +322,8 @@ def load_cells(cfg, manifest: Path):
     assert np.allclose(v[:5_000_000], np.round(v[:5_000_000])), "counts not integer"
     U.X = sp.csr_matrix(U.X, dtype=np.float32)
     U.obs["replicate"] = cfg["replicate"](U.obs) if cfg["replicate"] else U.obs["time"].astype(str)
+    for lab in cfg["labels"]:
+        U.obs[lab] = "all" if lab == "all" else norm_label(U.obs[lab])
     return U, checks
 
 
@@ -216,7 +344,14 @@ def gene_sets(cfg, a, genes: pd.Index) -> dict[str, list[str]]:
         zf = set(o.zf[o.hs.isin(hs)]) if o is not None else hs
         out[f[0]] = sorted(zf & set(genes))
     if a.programs:
-        if cfg.get("programs_format") == "franca":
+        if cfg.get("programs_format") == "gmx":
+            # WOT tutorial gene_sets.gmx: one set per column, row 1 name, row 2 description, genes below
+            g = pd.read_csv(a.programs, sep="\t", header=None, dtype=str)
+            for j in range(g.shape[1]):
+                gs = [x for x in g.iloc[2:, j].dropna().tolist() if x]
+                if len(set(gs)) >= 3:
+                    out[f"WOT_{g.iloc[0, j]}"] = sorted(set(gs) & set(genes))
+        elif cfg.get("programs_format") == "franca":
             # 05_franca_pdx_reference.py writes a plain set/gene table (Supplementary Tables 1, 7 and 8 and the
             # published panel gene lists); every set is kept, named as deposited
             t = pd.read_csv(a.programs, sep="\t", dtype=str).dropna()
@@ -257,10 +392,8 @@ def stage_cells(cfg, a) -> None:
     T["umap1"] = Y[:, 0]; T["umap2"] = Y[:, 1]
     T["total_counts"] = tot; T["detected_genes"] = ngenes; T["mito_fraction"] = mito
     gate_rec = []
-    for key, u, ts, tt in cfg["pairs"]:
-        c = unit_cells(a.ot, u)
-        for side, t in (("source", ts), ("target", tt)):
-            s = c[c.side == side].set_index(cfg["id_col"])
+    for key, u, side, t, s in gate_sides(cfg, a):
+        if True:
             here = (T.time == t).to_numpy()
             ids = T.cell_id[here]
             assert here.sum() == len(s) and set(ids) == set(s.index), (u, side)
@@ -353,10 +486,8 @@ def stage_deg(cfg, a) -> None:
     det = (C > 0).tocsr()
     rep_all = U.obs["replicate"].astype(str).to_numpy()
     idx, cell_rows, pb_rows = [], [], []
-    for key, u, ts, tt in cfg["pairs"]:
-        c = unit_cells(a.ot, u)
-        for side, t in (("source", ts), ("target", tt)):
-            s = c[c.side == side].set_index(cfg["id_col"])
+    for key, u, side, t, s in gate_sides(cfg, a):
+        if True:
             here = np.flatnonzero((U.obs.time == t).to_numpy())
             ret_all = s.loc[U.obs_names[here], "retained"].str.lower().eq("true").to_numpy()
             for lab in cfg["labels"]:
@@ -450,13 +581,14 @@ def stage_links(cfg, a) -> None:
     from confidenceot.blockwise import CoordinateCost, _full_precision_matmul, _rebuild
     torch.set_num_threads(a.threads)
     a.out.mkdir(parents=True, exist_ok=True)
-    lab = cfg["labels"][0]; idc = cfg["id_col"]
+    lab = cfg["labels"][0]; idc = "_cid"
     checks = []
-    for key, u, ts, tt in cfg["pairs"]:
+    fits = list(cfg["pairs"]) + [(f"{g}_{u.rsplit('_', 1)[1]}", u, ts, tt) for g, units, ts, tt in cfg.get("groups", ()) for u in units]
+    for key, u, ts, tt in fits:
         t0 = time.time()
         z = np.load(a.ot / u / "potentials.npz")
-        c = unit_cells(a.ot, u)
-        src = c[c.side == "source"].reset_index(drop=True); tgt = c[c.side == "target"].reset_index(drop=True)
+        src = unit_side(cfg, a.ot, u, "source", ts).reset_index(drop=True)
+        tgt = unit_side(cfg, a.ot, u, "target", tt).reset_index(drop=True)
         assert (src.order.astype(int).to_numpy() == np.arange(len(src))).all() and (tgt.order.astype(int).to_numpy() == np.arange(len(tgt))).all()
         sg = src.retained.str.lower().eq("true").to_numpy(); tg = tgt.retained.str.lower().eq("true").to_numpy()
         assert (z["primary_source_gate"] == sg).all() and (z["primary_target_gate"] == tg).all(), (u, "gates")
@@ -520,20 +652,52 @@ def stage_links(cfg, a) -> None:
     pd.DataFrame(checks).to_csv(a.out / "links_rebuild_check.tsv", sep="\t", index=False)
 
 
+# ------------------------------------------------------------------------------------------------------------ clones
+def stage_clones(cfg, a) -> None:
+    """LARRY lineage barcodes against the gates (counts only). Barcodes were never used in fitting."""
+    assert "clone" in cfg["keep"], "clones: dataset has no clone barcode"
+    a.out.mkdir(parents=True, exist_ok=True)
+    per_cell, tab = [], []
+    for key, u, ts, tt in cfg["pairs"]:
+        src = unit_side(cfg, a.ot, u, "source", ts); tgt = unit_side(cfg, a.ot, u, "target", tt)
+        tcl = tgt.clone.astype(int).to_numpy(); tct = tgt.cell_type.to_numpy()
+        types = sorted(set(tct))
+        cnt = pd.crosstab(tcl[tcl >= 0], tct[tcl >= 0]).reindex(columns=types, fill_value=0)
+        scl = src.clone.astype(int).to_numpy()
+        sis = np.isin(scl, cnt.index) & (scl >= 0)
+        d = pd.DataFrame({"pair": key, "unit": u, "cell_id": src._cid.to_numpy(), "cell_type": src.cell_type.to_numpy(),
+                          "well": src.well.to_numpy(), "library": src.library.to_numpy(), "clone": scl,
+                          "barcoded": scl >= 0, "has_target_sister": sis,
+                          "retained": src.retained.str.lower().eq("true").to_numpy(),
+                          "mass_active": pd.to_numeric(src.mass_active).to_numpy(), "mass_all": pd.to_numeric(src.mass_all).to_numpy()})
+        S = cnt.reindex(np.where(sis, scl, -9)).fillna(0).astype(int).to_numpy()
+        for k, ty in enumerate(types):
+            d[f"target_sisters__{ty}"] = S[:, k]
+        d["target_sisters_total"] = S.sum(1)
+        per_cell.append(d)
+        g = d.groupby(["retained", "barcoded", "has_target_sister", "cell_type"]).size().rename("source_cells").reset_index()
+        g.insert(0, "pair", key)
+        tab.append(g)
+        print(key, len(d), int(d.barcoded.sum()), int(sis.sum()), flush=True)
+    pd.concat(per_cell).to_csv(a.out / "clones_source_cells.tsv.gz", sep="\t", index=False)
+    pd.concat(tab).to_csv(a.out / "clones_counts.tsv", sep="\t", index=False)
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("dataset", choices=sorted(DATASETS))
-    p.add_argument("stage", choices=("cells", "deg", "gsea", "links"))
+    p.add_argument("stage", choices=("cells", "deg", "gsea", "links", "clones"))
     p.add_argument("--manifest", type=Path, required=True, help="inputs/<dataset>/manifest.csv of the rerun")
     p.add_argument("--ot", type=Path, required=True, help="ot/<dataset> of the rerun")
     p.add_argument("--gmt", type=Path, required=True, help="MSigDB hallmark, human symbols")
     p.add_argument("--orth", type=Path, help="ZFIN human_orthos.txt (zebrafish)")
-    p.add_argument("--programs", type=Path, help="authors' marker programs (LTL331: Sar et al. 2026 Table S2 tsv)")
+    p.add_argument("--programs", type=Path, help="marker programs (LTL331: Sar et al. 2026 Table S2 tsv; Franca: "
+                   "05_franca_pdx_reference.py table; Schiebinger: WOT tutorial gene_sets.gmx)")
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--threads", type=int, default=16)
     a = p.parse_args()
     cfg = DATASETS[a.dataset]
-    {"cells": stage_cells, "deg": stage_deg, "gsea": stage_gsea, "links": stage_links}[a.stage](cfg, a)
+    {"cells": stage_cells, "deg": stage_deg, "gsea": stage_gsea, "links": stage_links, "clones": stage_clones}[a.stage](cfg, a)
 
 
 if __name__ == "__main__":
