@@ -48,14 +48,28 @@ PAIRS = [("E12.5-E13.5", "Pancreas_E12.5_to_E13.5", "E12.5", "E13.5"),
 PSHORT = {"E12.5-E13.5": "12.5\u219213.5", "E13.5-E14.5": "13.5\u219214.5",
           "E14.5-E15.5": "14.5\u219215.5"}
 
-STATES = ["Multipotent", "Tip", "Prlf. Tip", "Trunk", "Prlf. Trunk", "Ductal", "Prlf. Ductal",
-          "Mat. Acinar", "Prlf. Acinar", "Ngn3 low EP", "Ngn3 high EP", "Fev+",
+STATES = ["Multipotent",
+          "Tip", "Prlf. Tip", "Prlf. Acinar", "Mat. Acinar",
+          "Trunk", "Prlf. Trunk", "Prlf. Ductal", "Ductal",
+          "Ngn3 low EP", "Ngn3 high EP", "Fev+",
           "Alpha", "Beta", "Delta", "Epsilon"]
-SCOL = {"Multipotent": "#3F3A6E", "Tip": "#6B63A8", "Prlf. Tip": "#9B94C9",
-        "Trunk": "#1F6F6F", "Prlf. Trunk": "#57A3A3", "Ductal": "#8FC4C4", "Prlf. Ductal": "#BFDEDE",
-        "Mat. Acinar": "#C0803C", "Prlf. Acinar": "#E0C49A",
-        "Ngn3 low EP": "#C98B70", "Ngn3 high EP": "#A24A28", "Fev+": "#6E2E22",
-        "Alpha": "#2C6E9B", "Beta": "#C0392B", "Delta": "#3F7A55", "Epsilon": "#A05FA8"}
+# Palette grouped by the authors' own lineage families, so a reader can tell the groups apart at print size.
+# The grouping is for the eye only: it does not redefine any lineage, and all 16 author clusters are kept.
+#   multipotent      one violet          tip / acinar      orange (tip) and brown (acinar)
+#   trunk / ductal   teal and blue       endocrine progenitor  pink to magenta
+#   endocrine        four separated hues, each far from the families above
+SCOL = {"Multipotent": "#3B2E6E",
+        "Tip": "#E07B00", "Prlf. Tip": "#F5B877",
+        "Mat. Acinar": "#7A3B12", "Prlf. Acinar": "#B5794A",
+        "Trunk": "#0F6E7A", "Prlf. Trunk": "#5FB3BD",
+        "Ductal": "#1F4E96", "Prlf. Ductal": "#86A9DC",
+        "Ngn3 low EP": "#F08CBA", "Ngn3 high EP": "#C2186E", "Fev+": "#7B1046",
+        "Alpha": "#2E8B57", "Beta": "#E31A1C", "Delta": "#8B5CC7", "Epsilon": "#FFB300"}
+FAMILY = {"multipotent": ["Multipotent"],
+          "tip / acinar": ["Tip", "Prlf. Tip", "Mat. Acinar", "Prlf. Acinar"],
+          "trunk / ductal": ["Trunk", "Prlf. Trunk", "Ductal", "Prlf. Ductal"],
+          "endocrine progenitor": ["Ngn3 low EP", "Ngn3 high EP", "Fev+"],
+          "endocrine": ["Alpha", "Beta", "Delta", "Epsilon"]}
 COMP = {"Multipotent": "multipotent", "Tip": "tip", "Prlf. Tip": "tip",
         "Trunk": "trunk", "Prlf. Trunk": "trunk", "Ductal": "ductal", "Prlf. Ductal": "ductal",
         "Mat. Acinar": "acinar", "Prlf. Acinar": "acinar",
@@ -162,8 +176,6 @@ def panel_a(sh, C, x, y, w, h):
     ax.add_patch(Rectangle((58, 83.0), 21, 10, **k))
     ax.text(68.5, 88, "10x scRNA-seq\none sample per stage", ha="center", va="center",
             fontsize=st.FS_CARTOON_SM, color=st.INK, linespacing=1.2)
-    ax.text(50, 71.5, "the composition below is that of a SORTED population, not of the embryonic "
-                      "pancreas", ha="center", va="top", fontsize=st.FS_CARTOON, color=st.INK)
 
     n = C.drop_duplicates("cell_id").time.astype(str).value_counts()
     xs = np.linspace(14, 84, len(TIMES))
@@ -179,21 +191,21 @@ def panel_a(sh, C, x, y, w, h):
     ax.text(0.5, 48, "cells", ha="left", va="top", fontsize=st.FS_CARTOON_SM, color=st.INK)
     ax.text(xs[-1] + 10, 56, "embryonic\nday", ha="center", va="bottom", fontsize=st.FS_CARTOON,
             color=st.INK, linespacing=1.2)
-    ax.text(50, 41, "one sample per stage: no biological replicate", ha="center", va="top",
+    ax.text(50, 40, "one sample per stage: no biological replicate", ha="center", va="top",
             fontsize=st.FS_CARTOON, color=st.INK)
 
-    ax.text(50, 33, "three adjacent-pair ConfidenceOT fits, all 36,351 cells", ha="center", va="top",
+    ax.text(50, 31, "three adjacent-pair ConfidenceOT fits, all 36,351 cells", ha="center", va="top",
             fontsize=st.FS_CARTOON, color=st.INK)
     for i in range(len(TIMES) - 1):
         xa, xb = xs[i], xs[i + 1]
-        yy = 23 - (i % 2) * 6
+        yy = 20 - (i % 2) * 6
         ax.annotate("", xy=(xb - 0.8, yy), xytext=(xa + 0.8, yy),
                     arrowprops=dict(arrowstyle="-|>", color=st.RULE, lw=st.LW_ARROW,
                                     mutation_scale=st.ARROW_MS))
         ax.plot([xa, xa], [yy, 50], color=st.GUIDE, lw=st.LW_GUIDE, zorder=0)
         ax.plot([xb, xb], [yy, 50], color=st.GUIDE, lw=st.LW_GUIDE, zorder=0)
-    ax.text(50, 4, "a middle stage is fitted twice: as the target of one pair\nand the source of the next",
-            ha="center", va="bottom", fontsize=st.FS_CARTOON, color=st.INK, linespacing=1.25)
+    ax.text(50, 2, "a middle stage is fitted twice: target of one pair, source of the next",
+            ha="center", va="bottom", fontsize=st.FS_CARTOON, color=st.INK)
 
 
 # ---------------------------------------------------------------- b
@@ -391,7 +403,7 @@ def panel_f(sh, C, box, x, y, s, g, ncol=11):
 
 
 # ---------------------------------------------------------------- g: hallmark GSEA
-def gsea_matrix(gsea, nsets=10, min_cells=GSEA_MIN_CELLS):
+def gsea_matrix(gsea, nsets=10, min_cells=0):
     G = gsea[(gsea.label == "cell_type") & (gsea.level == "cells")].copy()
     G["cells_in_group"] = G.rejected_cells + G.retained_cells
     G = G[G.cells_in_group >= min_cells]
@@ -433,6 +445,214 @@ def panel_g(sh, gsea, x, y, cw, rh, nsets=10):
     return im, M, F, G
 
 
+PROG = ["Multipotent", "Tip", "Prlf. Tip", "Trunk", "Prlf. Trunk"]
+ACIN = ["Prlf. Acinar", "Mat. Acinar"]
+
+
+def rejection_table(C):
+    """rejected fraction and n for every state x pair x side; NaN where the state is absent on that side."""
+    rows = []
+    for k, _, ts, tt in PAIRS:
+        for side, t in (("source", ts), ("target", tt)):
+            col = f"retained__{k}__{side}"
+            sub = C[C[col].notna()]
+            for s_ in STATES:
+                g = sub[sub.state == s_]
+                rows.append({"pair": k, "side": side, "time": t, "state": s_, "n": len(g),
+                             "rej": (1 - g[col].astype(bool).mean()) if len(g) else np.nan})
+    return pd.DataFrame(rows)
+
+
+def panel_c_heat(sh, R, x, y, cw, rh):
+    """One cell per state x (pair, side): rejected fraction, with the cell count printed. A state absent from a
+    side is N/A, never 0% rejection."""
+    cols = [(k, sd) for k, _, _, _ in PAIRS for sd in ("source", "target")]
+    M = np.full((len(STATES), len(cols)), np.nan)
+    N = np.zeros_like(M, dtype=int)
+    for j, (k, sd) in enumerate(cols):
+        for i, s_ in enumerate(STATES):
+            r = R[(R.pair == k) & (R.side == sd) & (R.state == s_)]
+            if len(r) and r.n.iat[0] > 0:
+                M[i, j] = r.rej.iat[0]; N[i, j] = int(r.n.iat[0])
+    ax = sh.ax(x, y, cw * len(cols), rh * len(STATES))
+    cmap = plt.get_cmap("Reds").copy(); cmap.set_bad("#FFFFFF")
+    im = ax.imshow(np.ma.masked_invalid(M), cmap=cmap, vmin=0, vmax=1, aspect="auto")
+    for i in range(len(STATES)):
+        for j in range(len(cols)):
+            if np.isnan(M[i, j]):
+                ax.text(j, i, "N/A", ha="center", va="center", fontsize=st.FS_MIN, color=st.RULE)
+            else:
+                ax.text(j, i, f"{N[i, j]:,}", ha="center", va="center", fontsize=st.FS_MIN,
+                        color="white" if M[i, j] > 0.55 else st.INK)
+    ax.set_yticks(range(len(STATES)))
+    ax.set_yticklabels(STATES, fontsize=st.FS_MIN, color=st.INK)
+    ax.set_xticks(range(len(cols)))
+    ax.set_xticklabels([f"{PSHORT[k]}\n{sd}" for k, sd in cols], fontsize=st.FS_MIN, color=st.INK,
+                       linespacing=1.2)
+    for i, s_ in enumerate(STATES):
+        ax.add_patch(Rectangle((-0.5 - 0.34, i - 0.5), 0.30, 1, facecolor=SCOL[s_], lw=0,
+                               clip_on=False))
+    ax.tick_params(length=1.0, width=st.LW_AXIS, pad=5.0)
+    for sp in ax.spines.values():
+        sp.set_linewidth(st.LW_AXIS); sp.set_color(st.RULE)
+    return im
+
+
+def panel_e_full(sh, fits, flows, x, y, cw, g):
+    """The full 16 x 16 state-to-state mass of each pair, row-normalised."""
+    im = None
+    for i, (k, _, _, _) in enumerate(PAIRS):
+        M = state_flow(flows, k)
+        R = M.div(M.sum(1).replace(0, np.nan), axis=0)
+        side = len(STATES) * cw
+        ax = sh.ax(x + i * (side + g), y, side, side)
+        cmap = plt.get_cmap("Blues").copy(); cmap.set_bad(BG)
+        im = ax.imshow(np.ma.masked_invalid(R.to_numpy()), cmap=cmap, vmin=0, vmax=1, aspect="equal")
+        ax.set_xticks([]); ax.set_yticks([])
+        nst = len(STATES)
+        for j, s_ in enumerate(STATES):
+            ax.add_patch(Rectangle((-0.5 - 0.70, j - 0.5), 0.60, 1, facecolor=SCOL[s_], lw=0,
+                                   clip_on=False))
+            ax.add_patch(Rectangle((j - 0.5, nst - 0.5 + 0.10), 1, 0.60, facecolor=SCOL[s_], lw=0,
+                                   clip_on=False))
+        for sp in ax.spines.values():
+            sp.set_linewidth(st.LW_AXIS); sp.set_color(st.RULE)
+        am = fits[k]["active_mass"]; tot = fits[k]["total_mass"]
+        ax.set_title(f"{PSHORT[k]} \u00b7 {'open' if gate_open(fits[k]) else 'closed'}\n"
+                     f"active {am:.3f} of {tot:.3f} total ({100 * am / tot:.0f}%)",
+                     fontsize=st.FS_MIN, color=st.INK, pad=3.2, linespacing=1.3)
+        if am < ACTIVE_FLOOR:
+            ax.add_patch(Rectangle((-0.5, -0.5), nst, nst, facecolor="none", edgecolor=REJ, lw=0.9,
+                                   zorder=5))
+    return im
+
+
+def panel_prog(sh, C, R, flows, box, x, y, w, h):
+    """Progenitor remodelling: where they sit, how they thin out, how they are rejected, and where the mass that
+    is retained actually goes."""
+    aw = (w - 3 * 0.16) / 4.0
+    ax1 = sh.ax(x, y, aw, h)
+    m = C.state.isin(PROG).to_numpy()
+    umap(ax1, C, box, C.state.map(SCOL).to_numpy(), s=0.30, bg=~m)
+    ax1.set_title("progenitor states", fontsize=st.FS_SUB, color=st.INK, pad=1.6)
+
+    ax2 = sh.ax(x + aw + 0.16, y, aw, h)
+    st.tidy(ax2)
+    one = C.drop_duplicates("cell_id")
+    tab = pd.crosstab(one.time.astype(str), one.state).reindex(index=TIMES, columns=PROG).fillna(0)
+    bottom = np.zeros(len(TIMES))
+    for s_ in PROG:
+        ax2.bar(np.arange(len(TIMES)), tab[s_].to_numpy(), 0.64, bottom=bottom, color=SCOL[s_], lw=0)
+        bottom += tab[s_].to_numpy()
+    for i, v in enumerate(bottom):
+        ax2.text(i, v + bottom.max() * 0.03, f"{int(v):,}", ha="center", va="bottom",
+                 fontsize=st.FS_MIN, color=st.INK)
+    ax2.set_xticks(range(len(TIMES))); ax2.set_xticklabels(TIMES, fontsize=st.FS_MIN, rotation=30,
+                                                           ha="right")
+    ax2.set_ylim(0, bottom.max() * 1.18)
+    ax2.set_ylabel("cells", fontsize=st.FS_AXLAB, labelpad=1)
+    ax2.set_title("they thin out", fontsize=st.FS_SUB, color=st.INK, pad=1.6)
+    ax2.tick_params(labelsize=st.FS_MIN, length=1.2, width=st.LW_AXIS)
+
+    ax3 = sh.ax(x + 2 * (aw + 0.16), y, aw, h)
+    st.tidy(ax3)
+    for i, s_ in enumerate(PROG):
+        v = [R[(R.pair == k) & (R.side == "source") & (R.state == s_)].rej.iat[0] for k, _, _, _ in PAIRS]
+        ax3.plot(range(len(PAIRS)), v, marker="o", ms=2.6, lw=0.8, color=SCOL[s_])
+    ax3.set_xticks(range(len(PAIRS)))
+    ax3.set_xticklabels([PSHORT[k] for k, _, _, _ in PAIRS], fontsize=st.FS_MIN, rotation=30,
+                        ha="right")
+    ax3.set_ylim(0, 1.05); ax3.set_yticks([0, 0.5, 1])
+    ax3.set_ylabel("source rejection", fontsize=st.FS_AXLAB, labelpad=1)
+    ax3.set_title("and are rejected as they go", fontsize=st.FS_SUB, color=st.INK, pad=1.6)
+    ax3.tick_params(labelsize=st.FS_MIN, length=1.2, width=st.LW_AXIS)
+
+    ax4 = sh.ax(x + 3 * (aw + 0.16), y, aw, h)
+    st.tidy(ax4)
+    k = PAIRS[1][0]
+    M = state_flow(flows, k)
+    rows = []
+    for s_ in PROG:
+        r = M.loc[s_]
+        tot = r.sum()
+        if tot <= 0:
+            continue
+        rows.append((s_, (r / tot).sort_values(ascending=False)))
+    ypos = np.arange(len(rows))[::-1]
+    for yy, (s_, r) in zip(ypos, rows):
+        left = 0.0
+        for tgt, frac in r.items():
+            if frac < 0.02:
+                continue
+            ax4.barh([yy], [frac], left=left, height=0.62, color=SCOL[tgt], lw=0)
+            left += frac
+    ax4.set_yticks(ypos); ax4.set_yticklabels([s_ for s_, _ in rows], fontsize=st.FS_MIN)
+    ax4.set_xlim(0, 1); ax4.set_xticks([0, 0.5, 1])
+    ax4.set_xlabel("share of that state's retained mass", fontsize=st.FS_AXLAB, labelpad=1)
+    ax4.set_title(f"where it goes, {PSHORT[k]}", fontsize=st.FS_SUB, color=st.INK, pad=1.6)
+    ax4.tick_params(labelsize=st.FS_MIN, length=1.2, width=st.LW_AXIS)
+
+
+def panel_acinar(sh, C, flows, box, x, y, w, h):
+    """The expanded mature acinar population of E15.5: which of it has an E14.5 counterpart, where that
+    counterpart is, and how the two halves differ in the authors' own markers."""
+    aw = (w - 3 * 0.16) / 4.0
+    k = PAIRS[2][0]
+
+    ax1 = sh.ax(x, y, aw, h)
+    m = (C.state.isin(ACIN) & C.time.astype(str).isin(["E14.5", "E15.5"])).to_numpy()
+    umap(ax1, C, box, C.state.map(SCOL).to_numpy(), s=0.30, bg=~m)
+    ax1.set_title("acinar states, E14.5 and E15.5", fontsize=st.FS_SUB, color=st.INK, pad=1.6)
+
+    ax2 = sh.ax(x + aw + 0.16, y, aw, h)
+    g = pd.to_numeric(C[f"retained__{k}__target"], errors="coerce")
+    sel = (C.state == "Mat. Acinar") & (C.time.astype(str) == "E15.5") & g.notna()
+    cols = np.where(g.fillna(False).astype(bool), RET, REJ)
+    umap(ax2, C, box, cols, s=0.30, bg=~sel.to_numpy())
+    nr = int(g[sel].sum()); nj = int((~g[sel].astype(bool)).sum())
+    ax2.set_title(f"E15.5 mature acinar\n{nr:,} retained, {nj:,} rejected",
+                  fontsize=st.FS_SUB, color=st.INK, pad=1.6, linespacing=1.2)
+
+    ax3 = sh.ax(x + 2 * (aw + 0.16), y, aw, h)
+    st.tidy(ax3)
+    M = state_flow(flows, k)
+    col = M["Mat. Acinar"].sort_values(ascending=False)
+    col = col[col > 0].head(5)[::-1]
+    ax3.barh(np.arange(len(col)), col.to_numpy(), height=0.6,
+             color=[SCOL[i] for i in col.index], lw=0)
+    for i, (nm, v) in enumerate(col.items()):
+        ax3.text(v + col.max() * 0.03, i, f"{100 * v / M['Mat. Acinar'].sum():.0f}%", va="center",
+                 fontsize=st.FS_MIN, color=st.INK)
+    ax3.set_yticks(range(len(col))); ax3.set_yticklabels(col.index, fontsize=st.FS_MIN)
+    ax3.set_xlabel("mass into E15.5 mature acinar", fontsize=st.FS_AXLAB, labelpad=1)
+    ax3.set_xlim(0, col.max() * 1.30)
+    ax3.set_title("almost all of it from the\nE14.5 proliferating pool", fontsize=st.FS_SUB,
+                  color=st.INK, pad=1.6, linespacing=1.2)
+    ax3.tick_params(labelsize=st.FS_MIN, length=1.2, width=st.LW_AXIS)
+
+    ax4 = sh.ax(x + 3 * (aw + 0.16), y, aw, h)
+    st.tidy(ax4)
+    genes = [g_ for g_ in ("Cpa1", "Mki67", "Sox9") if f"expr__{g_}" in C.columns]
+    sub = C[sel]
+    keep = g[sel].astype(bool).to_numpy()
+    for i, g_ in enumerate(genes):
+        v = sub[f"expr__{g_}"].to_numpy()
+        for j, (mask, colr) in enumerate(((keep, RET), (~keep, REJ))):
+            parts = ax4.violinplot([v[mask]], positions=[i + (j - 0.5) * 0.34], widths=0.30,
+                                   showextrema=False)
+            for b in parts["bodies"]:
+                b.set_facecolor(colr); b.set_alpha(0.65); b.set_edgecolor("none")
+            ax4.plot([i + (j - 0.5) * 0.34 - 0.08, i + (j - 0.5) * 0.34 + 0.08],
+                     [np.median(v[mask])] * 2, color=st.INK, lw=st.LW_COMP)
+    ax4.set_xticks(range(len(genes)))
+    ax4.set_xticklabels(genes, fontsize=st.FS_MIN, style="italic")
+    ax4.set_xlim(-0.6, len(genes) - 0.4)
+    ax4.set_ylabel("log CP10k", fontsize=st.FS_AXLAB, labelpad=1)
+    ax4.set_title("retained vs rejected,\nsame cells", fontsize=st.FS_SUB, color=st.INK, pad=1.6,
+                  linespacing=1.2)
+    ax4.tick_params(labelsize=st.FS_MIN, length=1.2, width=st.LW_AXIS)
+
+
 # ---------------------------------------------------------------- main
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
@@ -456,105 +676,192 @@ def main():
     sh = st.Sheet(W, H)
     S = side_table(C); S.to_csv(sd / "d_side_composition.tsv", sep="\t", index=False)
 
-    # Blocks are allocated from the top with explicit arithmetic, so no two can collide.
-    # ---- a design, b joint UMAP
-    r1h = 1.56
-    y1 = H - 0.10 - r1h
-    panel_a(sh, C, 0.10, y1, 3.74, r1h); sh.panel("a", 0.02, H - 0.10)
-    ax_b = sh.ax(4.14, y1, 1.56, 1.56)
+    # Blocks are allocated from the top with the arithmetic written out, so no two can collide.
+    R = rejection_table(C); R.to_csv(sd / "c_rejection_per_state.tsv", sep="\t", index=False)
+
+    # ---- a design | b joint UMAP | state key
+    r1 = 1.40
+    y1 = H - 0.18 - r1
+    panel_a(sh, C, 0.10, y1, 3.72, r1); sh.panel("a", 0.02, H - 0.10)
+    ax_b = sh.ax(3.96, y1 - 0.02, 1.46, 1.46)
     umap(ax_b, C, box, C.state.map(SCOL).to_numpy(), s=0.5)
-    sh.panel("b", 4.00, H - 0.10)
-    ttl(sh, 4.14, y1 + 1.58, "joint UMAP, all 36,351 cells")
-    kb = sh.ax(5.84, y1 + 0.02, 1.20, 1.52); blank(kb); kb.set_xlim(0, 1); kb.set_ylim(0, 1)
-    for i, s_ in enumerate(STATES):
-        kb.scatter([0.06], [0.97 - i * 0.065], s=8, c=SCOL[s_], linewidths=0)
-        kb.text(0.15, 0.97 - i * 0.065, s_, va="center", fontsize=st.FS_MIN, color=st.INK)
+    sh.panel("b", 3.86, H - 0.10)
+    ttl(sh, 3.96, y1 + 1.47, "joint UMAP, all 36,351 cells")
+    kb = sh.ax(5.56, y1 - 0.06, 1.48, 1.50); blank(kb); kb.set_xlim(0, 1); kb.set_ylim(0, 1)
+    yy = 0.985
+    for fam, mem in FAMILY.items():
+        kb.text(0.02, yy, fam, fontsize=st.FS_MIN, color=st.INK, va="center", style="italic")
+        yy -= 0.050
+        for s_ in mem:
+            kb.scatter([0.09], [yy], s=7, c=SCOL[s_], linewidths=0)
+            kb.text(0.17, yy, s_, va="center", fontsize=st.FS_MIN, color=st.INK)
+            yy -= 0.044
+        yy -= 0.006
 
-    # ---- b2, one stage at a time
-    b2s = 0.56
-    y2 = y1 - 0.26 - b2s
-    panel_b2(sh, C, box, 0.44, y2, b2s, 0.12)
-    ttl(sh, 0.12, y2 + b2s + 0.15, "one stage at a time; cells of other stages in light grey")
+    # ---- b2 one stage at a time
+    b2 = 0.74
+    y2 = y1 - 0.26 - b2
+    panel_b2(sh, C, box, 0.36, y2, b2, 0.12)
+    ttl(sh, 0.12, y2 + b2 + 0.15, "one stage at a time; cells of other stages in light grey")
 
-    # ---- c retained / rejected, pair x side
-    cs = 0.56
-    y3top = y2 - 0.40 - cs
-    Rt = panel_c(sh, C, box, 0.44, y3top, cs, 0.12)
+    # ---- c rejection UMAPs and the per-state rejection heat map
+    cs = 0.66
+    y3top = y2 - 0.34 - cs
+    Rt = panel_c(sh, C, box, 0.40, y3top, cs, 0.12)
     Rt.to_csv(sd / "c_rejected_per_pair_side.tsv", sep="\t", index=False)
-    sh.panel("c", 0.02, y3top + cs + 0.28)
-    ttl(sh, 0.18, y3top + cs + 0.28,
-        "retained and rejected cells, every pair \u00d7 side \u00b7 a middle stage carries two independent "
-        "gates, never merged")
-    y3bot = y3top - (cs + 0.12 + 0.15)
-    kc = sh.ax(2.95, y3bot + 0.04, 1.20, 0.48); blank(kc); kc.set_xlim(0, 1); kc.set_ylim(0, 1)
+    sh.panel("c", 0.02, y3top + cs + 0.30)
+    ttl(sh, 0.18, y3top + cs + 0.30,
+        "retained and rejected, every pair \u00d7 side \u00b7 a middle stage carries two independent gates "
+        "\u00b7 right: the same, inside every author state, with its cell count")
+    y3bot = y3top - (cs + 0.12 + 0.17)
+    im_c = panel_c_heat(sh, R, 4.38, y3bot + 0.16, 0.222, 0.078)
+    cch = sh.ax(6.78, y3bot + 0.42, 0.044, 0.50)
+    cbc = plt.colorbar(im_c, cax=cch); cbc.outline.set_linewidth(st.LW_AXIS)
+    cbc.ax.tick_params(labelsize=st.FS_MIN, length=1.2, width=st.LW_AXIS)
+    cbc.set_label("rejected fraction", fontsize=st.FS_MIN, labelpad=2)
+    kc = sh.ax(1.30, y3bot + 0.02, 1.30, 0.42); blank(kc); kc.set_xlim(0, 1); kc.set_ylim(0, 1)
     for i, (c_, t_) in enumerate(((RET, "retained"), (REJ, "rejected"), (BG, "cell of another stage"))):
         kc.scatter([0.06], [0.82 - i * 0.30], s=11, c=c_, linewidths=0)
         kc.text(0.17, 0.82 - i * 0.30, t_, va="center", fontsize=st.FS_MIN, color=st.INK)
 
     # ---- d one alluvial across the course
-    dh = 0.92
-    y4 = y3bot - 0.26 - dh
-    panel_bars(sh, C, flows, S, 0.66, y4, 5.00, dh)
-    kd = sh.ax(5.80, y4 + 0.30, 1.10, 0.36); blank(kd); kd.set_xlim(0, 1); kd.set_ylim(0, 1)
-    hl0 = plt.rcParams["hatch.linewidth"]; plt.rcParams["hatch.linewidth"] = 0.45
-    for i, (lab_, solid) in enumerate((("retained", True), ("rejected", False))):
-        kd.add_patch(Rectangle((0.04, 0.60 - i * 0.44), 0.16, 0.30,
-                               facecolor=st.RULE if solid else tint(st.RULE), edgecolor=st.RULE,
-                               hatch=None if solid else "//////", lw=0))
-        kd.text(0.26, 0.75 - i * 0.44, lab_, va="center", fontsize=st.FS_MIN, color=st.INK)
-    plt.rcParams["hatch.linewidth"] = hl0
+    dh = 0.84
+    y4 = y3bot - 0.30 - dh
+    panel_bars(sh, C, flows, S, 0.66, y4, 4.90, dh)
     sh.panel("d", 0.02, y4 + dh + 0.15)
     ttl(sh, 0.18, y4 + dh + 0.15,
-        "composition of every fitted side, stacked by the authors' cluster \u00b7 solid retained, hatched "
-        "rejected, % below each bar \u00b7 ribbons carry the retained\u2192retained mass")
+        "composition of every fitted side, stacked by author state \u00b7 solid retained, hatched rejected "
+        "\u00b7 ribbon width is the TRUE retained\u2192retained mass, never rescaled")
+    kd = sh.ax(5.78, y4 + 0.26, 1.20, 0.38); blank(kd); kd.set_xlim(0, 1); kd.set_ylim(0, 1)
+    hl0 = plt.rcParams["hatch.linewidth"]; plt.rcParams["hatch.linewidth"] = 0.45
+    for i, (lab_, solid) in enumerate((("retained", True), ("rejected", False))):
+        kd.add_patch(Rectangle((0.04, 0.58 - i * 0.44), 0.16, 0.30,
+                               facecolor=st.RULE if solid else tint(st.RULE), edgecolor=st.RULE,
+                               hatch=None if solid else "//////", lw=0))
+        kd.text(0.26, 0.73 - i * 0.44, lab_, va="center", fontsize=st.FS_MIN, color=st.INK)
+    plt.rcParams["hatch.linewidth"] = hl0
 
-    # ---- e compartment matrices and the real links
-    eh = 0.56
-    y5 = y4 - 0.68 - eh
-    im_e, Tflow = panel_e(sh, fits, flows, 0.52, y5, 0.056, 0.056, 0.32)
-    Tflow.to_csv(sd / "e_compartment_mass.tsv", sep="\t", index=False)
-    nl1 = panel_e_links(sh, C, links, fits, box, 3.90, y5 - 0.08, 0.72, 0.72, PAIRS[0][0])
-    nl2 = panel_e_links(sh, C, links, fits, box, 4.74, y5 - 0.08, 0.72, 0.72, PAIRS[2][0])
-    sh.panel("e", 0.02, y5 + eh + 0.36)
-    ttl(sh, 0.18, y5 + eh + 0.36,
-        "compartment \u2192 compartment mass, row-normalised \u00b7 red frame: active mass < 0.10, set before "
-        "drawing \u00b7 right: the 120 largest links")
-    cax = sh.ax(5.62, y5 - 0.02, 0.050, 0.50)
-    cb = plt.colorbar(im_e, cax=cax); cb.outline.set_linewidth(st.LW_AXIS)
-    cb.ax.tick_params(labelsize=st.FS_MIN, length=1.2, width=st.LW_AXIS)
-    cb.set_label("share of row", fontsize=st.FS_MIN, labelpad=2)
+    # ---- e the full 16 x 16 matrices and real links
+    ecw = 0.054
+    eside = len(STATES) * ecw
+    y5 = y4 - 0.52 - eside
+    im_e = panel_e_full(sh, fits, flows, 0.52, y5, ecw, 0.30)
+    pd.concat([state_flow(flows, k).reset_index(names="source").melt(
+        id_vars="source", var_name="target", value_name="mass").assign(pair=k)
+        for k, _, _, _ in PAIRS]).to_csv(sd / "e_state_mass_16x16.tsv", sep="\t", index=False)
+    nl1 = panel_e_links(sh, C, links, fits, box, 4.30, y5 - 0.02, 0.78, 0.78, PAIRS[0][0])
+    nl2 = panel_e_links(sh, C, links, fits, box, 5.22, y5 - 0.02, 0.78, 0.78, PAIRS[2][0])
+    sh.panel("e", 0.02, y5 + eside + 0.26)
+    ttl(sh, 0.18, y5 + eside + 0.26,
+        "state \u2192 state mass, all 16 states, row-normalised \u00b7 right: the 120 largest retained"
+        "\u2192retained entries, a selection of entries and not a measure of mass")
+    cae = sh.ax(6.20, y5 + 0.12, 0.046, 0.52)
+    cbe = plt.colorbar(im_e, cax=cae); cbe.outline.set_linewidth(st.LW_AXIS)
+    cbe.ax.tick_params(labelsize=st.FS_MIN, length=1.2, width=st.LW_AXIS)
+    cbe.set_label("share of row", fontsize=st.FS_MIN, labelpad=2)
 
-    # ---- f markers, one row
-    fs_ = 0.52
-    y6 = y5 - 0.08 - 0.44 - fs_
-    sc, nit = panel_f(sh, C, box, 0.44, y6, fs_, 0.08)
-    sc.to_csv(sd / "f_marker_scales.tsv", sep="\t", index=False)
-    sh.panel("f", 0.02, y6 + fs_ + 0.26)
-    ttl(sh, 0.18, y6 + fs_ + 0.26,
-        "marker evidence, same UMAP \u00b7 dark = high \u00b7 each panel has its own 1st\u201399th percentile "
-        "range, printed in its corner")
+    # ---- f progenitors
+    fh = 0.62
+    y6 = y5 - 0.40 - fh
+    panel_prog(sh, C, R, flows, box, 0.44, y6, 6.50, fh)
+    sh.panel("f", 0.02, y6 + fh + 0.15)
+    ttl(sh, 0.18, y6 + fh + 0.15,
+        "progenitor remodelling \u00b7 the retained mass follows the authors' own roadmap: tip to the "
+        "proliferating acinar pool, trunk to ductal and Ngn3")
 
-    # ---- g hallmark GSEA
-    grh = 0.078
-    M0, _, _ = gsea_matrix(gsea, nsets=10)
-    y7 = y6 - 0.36 - M0.shape[0] * grh
-    im_g, M, F, G = panel_g(sh, gsea, 1.12, y7, 0.047, grh)
-    G.to_csv(sd / "g_gsea_hallmark_cell_type.tsv.gz", sep="\t", index=False)
-    sh.panel("g", 0.02, y7 + M.shape[0] * grh + 0.15)
-    ttl(sh, 0.18, y7 + M.shape[0] * grh + 0.15,
-        "hallmark GSEA, rejected vs retained within one stage, pair side and authors' cluster "
-        f"(\u2265 {GSEA_MIN_CELLS} cells) \u00b7 cell level, exploratory: one sample per stage")
-    xg = 1.12 + 0.047 * M.shape[1] + 0.10
-    cg = sh.ax(xg, y7 + 0.08, 0.050, 0.42)
+    # ---- g the expanded acinar population
+    gh = 0.62
+    y7 = y6 - 0.56 - gh
+    panel_acinar(sh, C, flows, box, 0.44, y7, 6.50, gh)
+    sh.panel("g", 0.02, y7 + gh + 0.15)
+    ttl(sh, 0.18, y7 + gh + 0.15,
+        "the expanded E15.5 mature acinar population \u00b7 half of it has an E14.5 counterpart and half "
+        "does not, and the two halves differ in the authors' own markers")
+
+    sh.save(out, f"Figure5_pancreas_{a.version}")
+    print(f"  main: links {nl1} and {nl2}")
+
+    # ---------------------------------------------------------------- supplementary
+    sp = st.Sheet(W, H)
+    y = H - 0.10
+
+    # S-a every marker, two rows
+    fs_ = 0.62
+    ya = y - 0.22 - fs_
+    sc, nit = panel_f(sp, C, box, 0.40, ya, fs_, 0.10, ncol=6)
+    sc.to_csv(sd / "s_marker_scales.tsv", sep="\t", index=False)
+    sp.panel("a", 0.02, y)
+    ttl(sp, 0.18, y, "every marker on the joint UMAP \u00b7 dark = high \u00b7 each panel carries its own "
+                     "1st\u201399th percentile range")
+    yb = ya - (fs_ + 0.10 + 0.13) - 0.34
+
+    # S-b raw 16 x 16 mass, not row-normalised
+    bcw = 0.060
+    bside = len(STATES) * bcw
+    yb2 = yb - bside
+    vmax = max(state_flow(flows, k).to_numpy().max() for k, _, _, _ in PAIRS)
+    im_b = None
+    for i, (k, _, _, _) in enumerate(PAIRS):
+        M_ = state_flow(flows, k)
+        ax = sp.ax(0.52 + i * (bside + 0.30), yb2, bside, bside)
+        cmap = plt.get_cmap("Blues").copy()
+        im_b = ax.imshow(M_.to_numpy(), cmap=cmap, vmin=0, vmax=vmax, aspect="equal")
+        ax.set_xticks([]); ax.set_yticks([])
+        for j, s_ in enumerate(STATES):
+            ax.add_patch(Rectangle((-0.5 - 0.70, j - 0.5), 0.60, 1, facecolor=SCOL[s_], lw=0,
+                                   clip_on=False))
+            ax.add_patch(Rectangle((j - 0.5, len(STATES) - 0.5 + 0.10), 1, 0.60,
+                                   facecolor=SCOL[s_], lw=0, clip_on=False))
+        for spn in ax.spines.values():
+            spn.set_linewidth(st.LW_AXIS); spn.set_color(st.RULE)
+        ax.set_title(f"{PSHORT[k]} \u00b7 raw mass", fontsize=st.FS_MIN, color=st.INK, pad=3.0)
+    sp.panel("b", 0.02, yb2 + bside + 0.34)
+    ttl(sp, 0.18, yb2 + bside + 0.34,
+        "the same three couplings as raw transported mass on one shared scale, not row-normalised")
+    cab = sp.ax(4.36, yb2 + 0.20, 0.050, 0.56)
+    cbb = plt.colorbar(im_b, cax=cab); cbb.outline.set_linewidth(st.LW_AXIS)
+    cbb.ax.tick_params(labelsize=st.FS_MIN, length=1.2, width=st.LW_AXIS)
+    cbb.set_label("transported mass", fontsize=st.FS_MIN, labelpad=2)
+
+    # S-c diagnostics
+    axd = sp.ax(5.00, yb2 + 0.10, 1.90, bside - 0.20)
+    st.tidy(axd)
+    ys_ = np.arange(len(PAIRS))[::-1]
+    for yy_, (k, _, _, _) in zip(ys_, PAIRS):
+        f_ = fits[k]
+        axd.barh([yy_], [f_["total_mass"]], height=0.5, color=BG, lw=0)
+        axd.barh([yy_], [f_["active_mass"]], height=0.5,
+                 color=(st.INK if gate_open(f_) else REJ), lw=0)
+        axd.text(f_["total_mass"] + 0.012, yy_,
+                 f"{f_['active_mass']:.3f} of {f_['total_mass']:.3f}", va="center",
+                 fontsize=st.FS_MIN, color=st.INK)
+    axd.set_yticks(ys_); axd.set_yticklabels([PSHORT[k] for k, _, _, _ in PAIRS],
+                                             fontsize=st.FS_MIN)
+    axd.set_xlim(0, 1.0); axd.set_xlabel("transported mass", fontsize=st.FS_AXLAB)
+    axd.tick_params(labelsize=st.FS_MIN, length=1.2, width=st.LW_AXIS)
+    sp.panel("c", 4.78, yb2 + bside + 0.34)
+    ttl(sp, 4.94, yb2 + bside + 0.34, "effective against total mass")
+    sp.text(4.94, yb2 - 0.06, "all three MNN correction gates are open; calibration_valid is false on all "
+                              "three,\nas on 165 of 165 units of this rerun", fontsize=st.FS_MIN,
+            color=st.INK, va="top")
+
+    # S-d the complete GSEA, every column
+    yg = 0.80
+    im_g, M, F, G = panel_g(sp, gsea, 1.14, yg, 0.028, 0.072, nsets=12)
+    G.to_csv(sd / "s_gsea_hallmark_cell_type.tsv.gz", sep="\t", index=False)
+    sp.panel("d", 0.02, yg + M.shape[0] * 0.072 + 0.16)
+    ttl(sp, 0.18, yg + M.shape[0] * 0.072 + 0.16,
+        "hallmark GSEA, rejected against retained, within one stage \u00d7 pair side \u00d7 author state "
+        "\u00b7 every group kept, cell level, exploratory")
+    xg = 1.14 + 0.028 * M.shape[1] + 0.10
+    cg = sp.ax(xg, yg + 0.08, 0.050, 0.42)
     cbg = plt.colorbar(im_g, cax=cg); cbg.outline.set_linewidth(st.LW_AXIS)
     cbg.ax.tick_params(labelsize=st.FS_MIN, length=1.2, width=st.LW_AXIS)
     cbg.set_label("NES", fontsize=st.FS_MIN, labelpad=2)
-    sh.text(xg, y7 + M.shape[0] * grh - 0.06, "dot: FDR < 0.05", fontsize=st.FS_MIN, color=st.INK,
+    sp.text(xg, yg + M.shape[0] * 0.072 - 0.06, "dot: FDR < 0.05", fontsize=st.FS_MIN, color=st.INK,
             va="bottom")
-
-    sh.save(out, f"Figure5_pancreas_{a.version}")
-    print(f"  links drawn: {nl1} and {nl2}; marker panels: {nit}; GSEA {M.shape[0]} sets x "
-          f"{M.shape[1]} columns")
+    sp.save(out, f"Figure5_pancreas_supplementary_{a.version}")
+    print(f"  supplementary: markers {nit}, GSEA {M.shape[0]} x {M.shape[1]}")
 
 
 if __name__ == "__main__":

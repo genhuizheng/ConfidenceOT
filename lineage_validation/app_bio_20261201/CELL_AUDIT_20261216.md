@@ -1037,63 +1037,74 @@ cells deg gsea links`, reading only the fits of job 1284916. 36,351 cells, one j
 `PANCREAS_MARKERS` present (`markers_missing: []`). `deg_pseudobulk.tsv.gz` is empty by design: one sample per
 stage, so the replicate-level test is not possible and the script records that rather than inventing replicates.
 
-**Figure.** `25_pancreas_figure.py` -> `lineage_validation/app_full_20261220/fig_pancreas/` (gitignored):
-`Figure5_pancreas_V7`, PDF and PNG, **180 x 247 mm, the full-page limit**, plus the V1-V6 renders and a
-`source_data/` folder holding the joint-UMAP coordinates, the side composition, the per-pair rejection, the
-compartment mass matrix, the marker scales and the GSEA table.
+**Figure.** `25_pancreas_figure.py` -> `fig_pancreas/` (gitignored): `Figure5_pancreas_V10` and
+`Figure5_pancreas_supplementary_V10`, PDF and PNG, **180 x 247 mm each**, the V1-V9 renders, and `source_data/`
+with the joint-UMAP coordinates, the side composition, the per-pair and per-state rejection, the 16 x 16 mass
+matrices, the marker ranges and the GSEA table.
 
-**Rebuilt in the project's figure language (user 2026-12-28).** V1-V4 were an independent design and read as an
-algorithm description rather than a result. V5-V7 follow `23_ltl331_figure.py` and `22_zebrafish_fig3_nbt.py`
-exactly: a plain-language line above every panel, blocks allocated from the top with written arithmetic so no two
-can collide, **one alluvial across the whole time course** instead of three separate pairs, compartment-to-
-compartment mass as row-normalised matrices with a red frame where the active mass is below 0.10 (declared before
-drawing), the 120 largest **real coupling links** on the UMAP, marker panels that each carry their own 1st-99th
-percentile range, and a hallmark GSEA heat map.
+**Ten rendered iterations.** V1-V4 were an independent design that read as an algorithm description. V5-V7 moved
+it into the project's language (one line above each panel, one alluvial across the course, row-normalised mass
+matrices, real coupling links, per-panel percentile ranges, GSEA heat map). **V8-V10 are the redesign asked for
+on 2026-12-28**: a palette grouped by the authors' lineage families, a per-state rejection heat map, the full
+16 x 16 matrices in the main figure, and two focused biological panels; V9 fixed the vertical budget (the legend
+had silently dropped Delta and Epsilon); V10 the last label collisions.
+
+**Palette.** Grouped so the families separate at print size - one violet for Multipotent, orange for tip and
+brown for acinar, teal for trunk and blue for ductal, pink to magenta for the endocrine progenitors, and four
+separated hues for Alpha, Beta, Delta and Epsilon. The grouping is for the eye; it redefines no lineage, and all
+16 author clusters are kept in every panel.
 
 | | |
 |---|---|
-| a | NVF embryos -> dissection -> FACS enrichment -> 10x; a timeline with cells per stage and the three fitted pairs drawn under it |
-| b | the joint UMAP of all 36,351 cells, coloured by the authors' 16 clusters |
-| b2 | one stage at a time, cells of other stages in light grey |
-| c | retained and rejected, every pair x side; a middle stage carries two independent gates, never merged |
-| d | one alluvial across E12.5 to E15.5: composition stacked by cluster, solid retained and hatched rejected, ribbons carrying the retained-to-retained mass |
-| e | compartment -> compartment mass, row-normalised, and the 120 largest links of the first and last pair |
-| f | eleven markers on the same UMAP, each with its own percentile range |
-| g | hallmark GSEA, rejected against retained, within one stage x pair side x cluster, restricted to groups of >= 300 cells (declared before drawing): 10 sets x 41 columns |
+| a | NVF embryos, dissection, FACS enrichment, 10x; timeline with cells per stage and the three fitted pairs |
+| b | the joint UMAP of all 36,351 cells, and one stage at a time |
+| c | retained and rejected, every pair x side, plus the same inside every author state with its cell count; a state absent from a side is **N/A**, never 0% |
+| d | one alluvial across E12.5 to E15.5, ribbons carrying the true retained-to-retained mass |
+| e | the full 16 x 16 state-to-state mass of each pair, row-normalised, and the 120 largest links |
+| f | progenitor remodelling |
+| g | the expanded E15.5 mature acinar population |
 
-**Seven rendered iterations.** V1 correctness - the authors' `proliferation` column holds "Cycling" /
-"Non-Cycling", not a boolean, and the 16-level key ran into the next panel. V2 keys and bands. V3 publication
-pass. V4 the marker key. **V5 the rebuild in the project's language.** V6 the vertical budget written out, and the
-GSEA cut to the groups that carry >= 300 cells, which took it from 68 unreadable columns to 41. V7 the last
-collisions: the alluvial's stage labels against the next panel's line, the marker ranges against the panel edge,
-and the left margin for the longest hallmark name.
+Supplementary: every marker on the UMAP, the three couplings as **raw** mass on one shared scale, the
+effective-against-total mass diagnostic, and the complete GSEA with every column (68) rather than the main
+figure's cut.
 
-**What the figure shows.** Rejection is 22% / 7%, 14% / 10% and 39% / 36% on the three pairs, and the effective
-couplings are 72%, 77% and 38%, so there is real transported mass to draw in every pair. The structure is
-two-directional and matches the authors' own composition, which is drawn beside it:
+**Two quantities that must not be merged**, printed separately on panel e: the absolute active mass
+(0.538 / 0.597 / 0.309) and its share of the total transported mass (72% / 77% / 38%).
 
-| cell type | E12.5 | E13.5 | E14.5 | E15.5 | source rejection | target rejection |
-|---|---|---|---|---|---|---|
-| Multipotent | 1,113 | 97 | 14 | 1 | 0.76, 0.58, 1.00 | 0.13, 0.36, 1.00 |
-| Tip | 2,753 | 910 | 152 | 6 | 0.11, 0.13, **1.00** | 0.02, 0.01, 0.33 |
-| Trunk | 409 | 77 | 131 | 16 | 0.68, 0.87, 0.99 | 0.20, 0.42, 0.81 |
-| Alpha | 246 | 63 | 638 | 481 | 0.01, 0.00, 0.06 | 0.05, **0.44**, 0.01 |
-| Beta | 7 | 53 | 586 | 591 | 0.00, 0.00, 0.02 | 0.04, **0.53**, 0.00 |
-| Mat. Acinar | 0 | 0 | 108 | 6,959 | 0.32 | 0.20, **0.52** |
+#### What ConfidenceOT found here
 
-Labels that thin out are rejected on the **source** side in the step where they thin out; labels that appear are
-rejected on the **target** side in the step where they appear. In panel d the E14.5-E15.5 target bar carries a
-large hatched Mature Acinar block - the cells that appeared and have no E14.5 counterpart - while the ribbons
-into the rest of the bar stay thick.
+**1. The coupling reconstructs the authors' own roadmap, step by step.** At E13.5->E14.5 the retained mass of Tip
+goes 91% to the proliferating acinar pool and of Prlf. Tip 93%; Trunk sends its mass to Ductal (33%) and Ngn3 low
+EP (28%). At E14.5->E15.5, Prlf. Acinar sends 94% of its mass to Mature Acinar.
 
+**2. The expanded mature acinar population is half matched and half not, and the two halves differ.** E15.5 holds
+6,959 mature acinar cells against 108 at E14.5. **3,323 are retained and 3,636 rejected (52%).** The mass arriving
+in them is 0.1301 - 42% of the whole pair's active mass - and **96% of it comes from the E14.5 proliferating
+acinar pool, only 3.6% from the 108 pre-existing mature acinar cells**. The retained half carries more Mki67
+(median 0.45 against 0.00) and Sox9 (0.30 against 0.00); the rejected half more Cpa1 (4.37 against 3.85). So the
+half with an E14.5 counterpart is the still-cycling, less differentiated half. Mature acinar cells are **not**
+absent at E14.5; they simply carry almost none of the correspondence.
 
-**Correction, 2026-12-28.** An earlier version of the two tables above gave the E13.5 and E14.5 counts at twice
-their true value - Multipotent 194 and 28, Tip 1,820 and 304, Alpha 126 and 1,276, Mature Acinar 216. They were
-counted from the concatenated per-unit tables, in which a middle stage appears once as the target of one pair and
-once as the source of the next, so the two middle stages were counted twice. The stage totals (10,790 / 5,042 /
-9,633 / 10,886) were never affected, because they come from `cells.json`; and no rendered figure was affected,
-because the figures read the one-row-per-cell analysis table. Only the text was wrong. The source rejection of
-Mature Acinar at E14.5 rests on **108** cells, not 216.
+**3. Progenitors are rejected as they thin out, but not uniformly.** Multipotent is 0.76 rejected on the source
+side at the first step while Tip is only 0.11; by E14.5->E15.5 both reach 1.00, on 14 and 152 cells.
+
+#### Which of these is already in the composition, and which is not
+
+| observation | composition alone | what the gate adds |
+|---|---|---|
+| progenitors thin out, endocrine and acinar appear | **yes**, the authors' counts show it | the rejection repeats it |
+| mature acinar expands 108 -> 6,959 | **yes** | - |
+| **which** E15.5 acinar cells have an E14.5 counterpart | **no** | 52% do not, and the split tracks Mki67, Sox9 and Cpa1 |
+| **where** the counterpart is | **no** | 96% of the mass from the proliferating pool, 3.6% from the pre-existing mature cells |
+| tip -> proliferating acinar, trunk -> ductal and Ngn3 | not as mass | 91-93% and 33% / 28% of the retained mass |
+
+#### Is it enough for a third main-text application
+
+**Yes, on this evidence.** All three gates are open, the couplings carry 72%, 77% and 38% of the transported
+mass, the correspondence recovers the authors' published roadmap without being told it, and the one observation
+that composition cannot give - which half of an expanded population has a counterpart, and what that half looks
+like - is supported by the authors' own markers. It is also the complementary third story: regeneration,
+cancer under therapy, and normal development.
 
 **What may not be said about it.** NVF+ endocrine progenitors were FACS-enriched before sequencing, so every
 composition here is of a **sorted population**: no developmental loss or gain rate may be read from it, and the
