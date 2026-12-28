@@ -369,3 +369,55 @@ Output goes to `figure2_splatter/out_set_20261223/`, with every plotted value in
 
   These two are independent realisations of the same model, so per-gene differences of this size are expected from sampling alone; no null was computed.
 - **WOT downsampling.** The authors' 15,000-UMI downsampling changes WOT's input in all 144 units: 2,155-10,000 cells per unit (median 7,604), because the simulated libraries are larger than 15,000 UMI. It applies only to WOT's input, as in the WOT paper.
+
+## 11. Supplementary Figure 3: results and geometry provenance (2026-12-28)
+
+**Fits.** All 288 aligned rows DONE (144 units × BOT / UOT, N = 5000, replicates 101-103), all inner and outer converged.
+- 284 rows: job 1263814 (GPU env, geometry rebuilt there).
+- 4 rows (L4 rep101 emerged, L6 S50 rep103 emerged; BOT and UOT): job 1284993, on the frozen Phase 2 coordinates. Their `aligned.json` records `geometry = frozen Phase 2 coordinates`, and their original stop is kept as `ERROR_geometry_check_20261224`.
+- `calibration_m4e_inference_valid`: aligned BOT 122 / 144, aligned UOT 143 / 144 (default 106 / 144 and 104 / 144). Flagged fits are kept and drawn.
+- Figure: `figure2_splatter/out_set_20261228/SupplementaryFigure3_parameter_sensitivity/`; per-fit and summary tables in `out_set_20261228/source_data/`.
+
+**Geometry check (GPU-env rebuild vs frozen Phase 2, 26 units, job 1284991; `p2_geom.py`).**
+
+| Quantity | G vs P difference |
+|---|---|
+| Weighted coordinates before MNN (XE / YE) | rel. 3e-5 - 3.7e-4 |
+| MNN anchors | Jaccard 0.92 - 1.0 |
+| MNN shift | rel. 0.2 - 5 % |
+| Correction applied | rel. 0 - 3.1 % (0 where the gate is closed) |
+| Corrected target Yf | rel. 7e-5 - 2.8 % |
+| Full cost matrix | rel. Frobenius 7e-7 - 3.4e-3, max abs ≤ 0.026, nearest-neighbour agreement 0.94 - 1.0 |
+| MNN gate decision | identical in all units |
+
+Small coordinate differences (package versions) change a few MNN anchors, and the MNN shift amplifies them. The 2 stopped units have the largest cost differences (3.4e-3, 3.0e-3).
+
+**Controlled comparison (job 1284993; `p2_geom_fitcompare.py`).** The design:
+- 3 units, chosen in advance as the largest full-cost differences among the 24 anchor-differing units: L1 rep103 emerged, L6 S25 rep101 emerged, L2 rep102 all_shared.
+- × BOT / UOT, with the same aligned parameters, device and environment. Only the coordinates differ (frozen P vs GPU-env G).
+- ε and λ are tied to mean(C) of the geometry used, so they move with it (|Δε| ≤ 3e-6).
+
+| Readout | Max difference over 6 fits |
+|---|---|
+| M4-E gate flips per side | ≤ 3 cells (of 1,250 - 5,000) |
+| Rejection F1 | 0.0014 |
+| FRR | 7.5e-4 |
+| Matching accuracy | 5.0e-4 |
+| Rejection cost c | 4.2e-4 |
+| Convergence, `calibration_m4e_inference_valid` | identical |
+
+The rebuilt geometry has no material effect on the gate or the metrics, so the 284 GPU-env rows are used as they are. The table is in `results/.../aligned_20261228/GEOMETRY_FIT_COMPARE.tsv`.
+
+**Results (means over replicates; default → aligned).** Gains and losses are both reported; the main configuration and parameters are unchanged.
+- Case 1 FRR falls in both backbones. UOT at L5: 0.189 → 0.099. BOT at L5: 0.292 → 0.241. At L6 T0.25 the BOT FRR rises (0.167 → 0.209).
+- Case 2a (lost, source F1) falls:
+  - BOT: L0 0.986 → 0.849, L5 0.890 → 0.764;
+  - UOT: L0 0.985 → 0.954, L5 0.957 → 0.905.
+- Case 2b (emerged, target F1):
+  - UOT rises from L1 on: L5 0.389 → 0.495; L6 0.47 - 0.56.
+  - BOT is mixed: L0 0.980 → 0.822, L1 0.892 → 0.739, L5 0.360 → 0.432, L6 S25 0.321 → 0.150.
+- Case 3 (disjoint):
+  - Source F1 stays ≥ 0.98 from L1 on.
+  - Target F1 collapses for aligned BOT: 0.03 - 0.71 (default 1.00). This is the mechanism of section 19d of the PLAN: at small ε the plan concentrates near nearest neighbours while c barely changes.
+  - Aligned UOT stays ≥ 0.96 from L1 on.
+- Matching accuracy rises for both backbones from L1 on, to about 0.99 vs 0.92 - 0.97. It falls where whole sides are small: L6 S25 / T25 in Case 2, aligned BOT 0.77 - 0.86, UOT 0.82 - 0.85.
