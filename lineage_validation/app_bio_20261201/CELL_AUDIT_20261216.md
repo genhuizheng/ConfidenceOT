@@ -876,6 +876,50 @@ the source alone, the cluster-9 evidence chain with its composition baseline, a 
 algorithm diagnostic moved to the supplementary sheet. V6 fixed the clipping V5 introduced and shortened the
 labels.
 
+#### Figure captions
+
+**Main figure. ConfidenceOT applied to the Franca et al. (2024) HGSOC PDX, GSE247690.**
+**a**, The two experiments. Left, a parallel dose response: one BRCA2-mutant HGSOC PDX (model 66799) implanted into
+10 mice, five parallel cohorts of two mice, talazoparib 5 d/week at 0.13, 0.23, 0.33 or 0.66 mg/kg or vehicle,
+treated tumours collected at 50-57 d; the five arms are cohorts collected once, not a time course. Right, a serial
+passage experiment at 0.33 mg/kg; R1\* was re-implanted to give passage 2 (R2, never sequenced) and then passage 3,
+so the passage-3 vehicle arm R3.V belongs to a lineage already treated in passage 1 and is not a drug-naive
+control. Dashed lines are experimental history, not an OT correspondence. Every deposited cell is a human malignant
+epithelial tumour cell - only human-assigned cells were kept - so this PDX has no cell-type axis; the identity axis
+is transcriptional state. **b**, **d**, One joint UMAP per experiment, on all cells (8,757 and 26,005): CP10k,
+log1p, 2,000 HVG, PCA 50, 15 neighbours, min_dist 0.3, seed 0, no subsampling. The same coordinates carry every
+panel of that experiment and are display only; they are never the OT geometry. Four views: condition, tumour,
+the authors' Seurat cluster, and cell-cycle phase. The authors numbered their clusters by decreasing vehicle share
+(printed under the key); they analysed the G1 cells only, while here G1 is a label and no cell is removed.
+**c**, **e**, Both sides of every pair on those coordinates: retained grey, rejected red, cells not on that side
+pale. This is the binary rejection gate, one decision per cell, from ConfidenceOT-UOT against a within-side split
+null at acceptance 0.99. A pair marked "MNN gate closed" is the other gate, one decision per pair; it rejects no
+cell by itself. **f**, The cluster-9 chain: where cluster 9 sits, which tumour its cells come from, its count in
+each of the seven tumours, the V-R3 target-side rejection inside each cluster against `1 - that cluster's vehicle
+share` (the composition-only prediction), and the authors' own markers and gene programmes inside the passage-3
+treated tumours. Cell counts are printed on every bar and n on every violin group. Cluster 9 is a compartment of a
+single tumour, R3.2. Fits: TACC job 1284916, `ranknm512-expected|none|scale|cos|pca50`, W_full with the symmetric
+min MNN gate, ConfidenceOT-UOT M4-E, epsilon 0.1, lambda 1, every cell. All 11 units converged; dense and blockwise
+agreed on every gate decision; couplings rebuilt from the dual potentials match the stored per-cell masses to
+1e-16. Diagnostics and calibration warnings: supplementary figure.
+
+**Supplementary figure. Diagnostics for all 11 units, none excluded.**
+**a**, Left, the MNN correction gate: the observed symmetric min MNN statistic against its within-side and
+disjoint references (ticks); dot colour is the gate decision. Middle, the active (retained-to-retained) against the
+total transported mass. Right, the persistence source rejection split by the two biological replicates. An asterisk
+marks a unit whose held-out M4-R inference validation did not pass; that unit is kept and reported.
+`calibration_valid` is false on all 11 units here and on 165 of 165 units across the 17 applications of this rerun,
+so it is a property of the frozen pipeline rather than of this dataset. The rejection cost of each unit is
+calibrated on `min(2000, N, M)` cells per side - 20-52% of a side in the resistance units against 40% in the
+Splatter benchmark that selected the configuration. **b**, The three between-dose persistence pairs, both sides;
+their source is the lower dose arm, not vehicle.
+
+**Persistence figure.** **a**, the four views of the persistence joint UMAP (8,757 cells). **b**, the four
+vehicle-to-dose pairs, both sides. **c**, the three between-dose pairs, both sides.
+
+**Resistance figure.** **a**, the four views of the resistance joint UMAP (26,005 cells). **b**, the four pairs,
+both sides; three of the four MNN correction gates are closed. **c**, the cluster-9 chain.
+
 #### Where this application belongs
 
 **Supplementary, as a scope-and-limitation case.** The honest summary:

@@ -282,8 +282,14 @@ def panel_views(sh, x0, y0, w, h, d):
     scatter(ax4, c, c.is_g1.map(G1_COL).values,
             order=np.random.RandomState(2).permutation(len(c)))
 
-    key_row(sh, x0, y0 + 0.44, aw, [(d["name"][o], d["col"][o]) for o in d["order"]],
-            ms=3.6, gap=1.0 / 5.2)
+    cond_items = [(d["name"][o], d["col"][o]) for o in d["order"]]
+    widest = max(len(lab) for lab, _ in cond_items)
+    if widest > 6:                      # "R3.V (P3)" and friends need a line of their own
+        half_c = (len(cond_items) + 1) // 2
+        key_row(sh, x0, y0 + 0.44, aw, cond_items[:half_c], ms=3.6, gap=1.0 / 2.2)
+        key_row(sh, x0, y0 + 0.28, aw, cond_items[half_c:], ms=3.6, gap=1.0 / 2.2)
+    else:
+        key_row(sh, x0, y0 + 0.44, aw, cond_items, ms=3.6, gap=1.0 / 5.2)
     half = (len(samples) + 1) // 2
     key_row(sh, x0 + aw + 0.16, y0 + 0.44, aw, [(s, smap[s]) for s in samples[:half]],
             ms=3.4, gap=1.0 / 5.2)
@@ -291,10 +297,10 @@ def panel_views(sh, x0, y0, w, h, d):
             ms=3.4, gap=1.0 / 5.2)
     vf = {k: (c[c.author_cluster == k].condition == d["vehicle"]).mean() for k in d["clusters"]}
     key_row(sh, x0 + 2 * (aw + 0.16), y0 + 0.44, aw,
-            [(k, CL_COL[k]) for k in d["clusters"]] + [("S / G2M", CL_COL["non_G1"])],
+            [(k, CL_COL[k]) for k in d["clusters"]] + [("no cluster", CL_COL["non_G1"])],
             ms=3.6, gap=1.0 / 6.4)
     sh.text(x0 + 2 * (aw + 0.16), y0 + 0.26,
-            "the authors numbered them by decreasing vehicle share:",
+            "numbered by the authors, vehicle share falling:",
             fontsize=S.FS_SUB, color=S.INK, ha="left", va="center")
     sh.text(x0 + 2 * (aw + 0.16), y0 + 0.12,
             "   ".join(f"{k} {vf[k]:.0%}" for k in d["clusters"]),
@@ -302,10 +308,10 @@ def panel_views(sh, x0, y0, w, h, d):
     key_row(sh, x0 + 3 * (aw + 0.16), y0 + 0.44, aw,
             [("G1", G1_COL[True]), ("S / G2M", G1_COL[False])], ms=3.6, gap=1.0 / 3.4)
     sh.text(x0 + 3 * (aw + 0.16), y0 + 0.26,
-            f"G1 is {int(c.is_g1.sum()):,} of {len(c):,} cells. The authors analysed",
+            f"G1 is {int(c.is_g1.sum()):,} of {len(c):,} cells. The",
             fontsize=S.FS_SUB, color=S.INK, ha="left", va="center")
     sh.text(x0 + 3 * (aw + 0.16), y0 + 0.12,
-            "the G1 cells only; here it is a label and nothing is removed.",
+            "authors kept only these; here it is a label.",
             fontsize=S.FS_SUB, color=S.INK, ha="left", va="center")
 
 
@@ -545,6 +551,41 @@ def composite_main(data, out, v):
     sh.save(out, f"FrancaPDX_main_{v}")
 
 
+def composite_persistence(data, out, v):
+    """The persistence experiment on its own: its four views, then every one of its seven pairs, both sides."""
+    S.apply(); sh = S.Sheet(7.2, 11.8)
+    y = 11.8
+    sh.panel("a", 0.04, y - 0.06); panel_views(sh, 0.40, y - 2.70, 6.72, 2.56, data["per"]); y -= 2.90
+    sh.panel("b", 0.04, y - 0.06); panel_rejection(sh, 0.40, y - 4.06, 6.72, 3.94,
+                                                   data["per"], PER_MAIN); y -= 4.20
+    sh.panel("c", 0.04, y - 0.06); panel_rejection(sh, 0.40, y - 4.06, 6.72, 3.94,
+                                                   data["per"], PER_AUX)
+    sh.text(0.40, 0.26, "a, one joint UMAP of all 8,757 cells, four views. b, the four vehicle-to-dose pairs, "
+                        "both sides.",
+            fontsize=S.FS_SUB, color=S.INK, ha="left", va="bottom")
+    sh.text(0.40, 0.10, "c, the three between-dose pairs, whose source is the LOWER DOSE ARM, not vehicle: "
+                        "a correspondence between dose arms, never a trajectory in time.",
+            fontsize=S.FS_SUB, color=S.INK, ha="left", va="bottom")
+    sh.save(out, f"FrancaPDX_persistence_{v}")
+
+
+def composite_resistance(data, out, v):
+    """The resistance experiment on its own: its four views, its four pairs, and the cluster-9 chain."""
+    S.apply(); sh = S.Sheet(7.2, 12.2)
+    y = 12.2
+    sh.panel("a", 0.04, y - 0.06); panel_views(sh, 0.40, y - 2.70, 6.72, 2.56, data["res"]); y -= 2.90
+    sh.panel("b", 0.04, y - 0.06); panel_rejection(sh, 0.40, y - 4.06, 6.72, 3.94,
+                                                   data["res"], RES_PAIRS); y -= 4.20
+    sh.panel("c", 0.04, y - 0.06); panel_cluster9(sh, 0.46, y - 4.46, 6.64, 3.94, data)
+    sh.text(0.40, 0.26, "a, one joint UMAP of all 26,005 cells, four views. b, the four pairs, both sides; "
+                        "three of the four MNN correction gates are closed.",
+            fontsize=S.FS_SUB, color=S.INK, ha="left", va="bottom")
+    sh.text(0.40, 0.10, "c, the cluster-9 chain, with the composition baseline the gate has to beat. "
+                        "Cluster 9 is a compartment of one tumour, R3.2.",
+            fontsize=S.FS_SUB, color=S.INK, ha="left", va="bottom")
+    sh.save(out, f"FrancaPDX_resistance_{v}")
+
+
 def composite_supp(data, out, v):
     S.apply(); sh = S.Sheet(7.2, 8.0)
     sh.panel("a", 0.04, 7.94)
@@ -635,6 +676,10 @@ def main():
         print("== tables"); write_tables(data, a.out)
     if not a.only or "main" in a.only:
         print("== composite main"); composite_main(data, a.out, a.version)
+    if not a.only or "per_fig" in a.only:
+        print("== composite persistence"); composite_persistence(data, a.out, a.version)
+    if not a.only or "res_fig" in a.only:
+        print("== composite resistance"); composite_resistance(data, a.out, a.version)
     if not a.only or "supp" in a.only:
         print("== composite supplementary"); composite_supp(data, a.out, a.version)
 
