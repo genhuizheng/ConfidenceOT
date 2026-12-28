@@ -374,6 +374,9 @@ def main():
     assert cj["cells"] == 51726
     box = umap_bounds(C)
     st.apply()
+    # deliverable: the joint UMAP itself, cell by cell, so every panel can be re-checked against it
+    C[["cell_id", "time", "seurat_clusters", "state", "umap1", "umap2"]].to_csv(
+        sd / "joint_umap_coordinates.tsv.gz", sep="\t", index=False)
 
     W, H = 7.20, 9.90
     sh = st.Sheet(W, H)
