@@ -594,6 +594,77 @@ section is a measurement.
 a rejected fraction, a transported mass, a DEG or a GSEA result. The code paths for all of those were exercised on
 synthetic inputs only, to check that they run; those runs produced no number about this dataset and none is quoted.
 
+### 7.9 The run, and what was checked before any of it was read
+
+**Job 1284916** (gh-dev, node c642-012, 2026-12-28, 11 min 57 s, exit 0, commit `ad81bc4`). Every stage ran; none
+was skipped from an earlier attempt. Two earlier submissions are part of the record: **1264492 and 1264574 both
+failed after 14 s** in `convert`, on the `pd.read_csv(index_col=0, dtype=np.float64)` defect fixed in `8573ce7`;
+nothing downstream of `convert` ran in either, so they produced no number. 1264416 was cancelled before it started.
+
+Order: convert -> reference -> prepare -> **OT (coords, fit, summary)** -> figure tables -> biology tables -> audit.
+Nothing downstream read a fit before the fit existed.
+
+**Per unit, from `fit.json` and the rebuilt couplings; nothing here is copied from an earlier message.**
+
+| unit | n source | n target | converged | MNN gate | source rejected | target rejected | active / total mass |
+|---|---|---|---|---|---|---|---|
+| per_V_to_D1 | 2,678 | 1,754 | yes | open | 0.161 | 0.144 | 0.520 / 0.734 |
+| per_V_to_D2 | 2,678 | 1,557 | yes | open | 0.488 | 0.307 | 0.265 / 0.722 |
+| per_V_to_D3 | 2,678 | 1,169 | yes | open | 0.275 | 0.181 | 0.429 / 0.723 |
+| per_V_to_D4 | 2,678 | 1,599 | yes | open | 0.436 | 0.218 | 0.316 / 0.730 |
+| per_D1_to_D2 | 1,754 | 1,557 | yes | open | 0.353 | 0.084 | 0.424 / 0.722 |
+| per_D2_to_D3 | 1,557 | 1,169 | yes | open | 0.056 | 0.067 | 0.624 / 0.710 |
+| per_D3_to_D4 | 1,169 | 1,599 | yes | open | 0.085 | 0.076 | 0.607 / 0.721 |
+| res_V_to_R1 | 6,421 | 3,836 | yes | **closed** | 0.979 | 0.781 | **0.0050 / 0.750** |
+| res_V_to_R3 | 6,421 | 9,893 | yes | **closed** | 0.987 | 0.591 | **0.0046 / 0.767** |
+| res_R1_to_R3 | 3,836 | 9,893 | yes | **closed** | 0.987 | 0.608 | **0.0057 / 0.774** |
+| res_R3V_to_R3 | 5,855 | 9,893 | yes | open | 0.164 | 0.202 | 0.495 / 0.743 |
+
+**Two different gates, not one.** They are reported separately everywhere and must not be merged.
+- The **MNN correction gate** is a property of the *pair*: `open = ref > dis and obs > dis` on the symmetric min
+  statistic. Open means the production local-MNN displacement is applied to the target before the cost is built;
+  closed means nothing moves. It never rejects a cell.
+- The **binary rejection gate** is a property of each *cell*, produced by the ConfidenceOT-UOT fit against the
+  within-side split null at acceptance 0.99. The "source rejected" and "target rejected" columns are this one.
+
+**Checks run, with their outcome.**
+
+| check | outcome |
+|---|---|
+| units fitted | **11 / 11**, every unit has `fit.json` |
+| solver convergence | outer and inner converged on all 11; `cycle` false on all 11 |
+| dense vs blockwise | both solvers run on all 11 (N x M <= 1.25e9 throughout). `criterion_a.problems` empty on all 11; gate differences 0 on both sides of every unit; decision-cost max relative difference 4.4e-16 to 1.2e-15; rejected fractions identical to the last digit. Gates reported are the dense ones |
+| potentials -> coupling | rebuilt from `potentials.npz` and compared with the per-cell masses in `cells.tsv.gz`: max abs difference 1e-16 or smaller for row and column, active and all, on all 11 pairs |
+| cells accounted for | `cells.tsv.gz` has 8,757 and 26,005 rows, equal to the deposit. No cell added, lost or subsampled |
+| group flow tables | written for `author_cluster`, `condition`, `dose_mg_kg`, `gsm`, `is_g1`, `replicate`, `sample` on every unit |
+| DEG / GSEA | franca_per 98 DEG groups and 129 GSEA runs; franca_res 52 and 68. All completed |
+
+**Calibration flags, reported rather than filtered.** `selection_status` is `smallest_jointly_feasible` and
+`feasible_cost_found` is true on all 11; the within-side raw acceptance reached 0.9895-0.9929 per side. But
+`calibration_valid` is **false on all 11**, `m4r_validation_clean` false on all 11, and `m4e_inference_valid` false
+on four (per_D1_to_D2, per_D3_to_D4, per_V_to_D1, res_V_to_R3), each carrying "the aggregate held-out M4-R
+raw-acceptance rate fell short of the within-side minimum".
+
+This is **not** specific to this dataset. Across all 17 applications of `app_full_20261220` (165 units),
+`calibration_valid` is true on **0**, `m4r_validation_clean` on **1**; `m4e_inference_valid` is true on 7 of 11 here,
+against 2 of 8 (zebrafish), 3 of 7 (LTL331) and 16 of 28 (sciPlex2). M4-R is the diagnostic branch and M4-E is the
+production one, and `m4e_calibration_clean` is true on all 11. No unit is dropped for these flags; they are carried
+with every number taken from the run.
+
+**What the three closed-gate resistance units mean, and what they do not.** For `res_V_to_R1`, `res_V_to_R3` and
+`res_R1_to_R3` the observed cross-side min-MNN statistic (0.025-0.114) sits **below** the disjoint reference
+(0.270-0.375), so the gate is closed, and the effective coupling carries **0.6-0.7% of the total mass**. The fits
+converged and their numbers are reported as they are. What they say is that these pairs share almost no structure in
+this geometry. They are **not** evidence of cell death, of a lineage disappearing, or of a demonstrated effect of
+talazoparib, and the 0.98 figures are not read as "98% of vehicle cells did not survive". `res_R3V_to_R3`, the one
+within-passage resistance pair, is open with 0.164 / 0.202 and an effective coupling of 0.495.
+
+**A confound these units cannot separate.** `res_V_to_R3` and `res_R1_to_R3` cross both a treatment difference and
+a passage difference. `res_V_to_R1` does not - both sides are passage 1 - and its gate is closed as well, so passage
+alone does not account for the pattern. Separating the two would need a vehicle-to-vehicle unit, V (P1) -> R3.V (P3);
+that pair is not part of the design in 7.4 and is **not** run without the user's decision (their instruction,
+2026-12-28).
+
 ### 7.8 Code and status
 
 - `lineage_validation/app_full_20261220/04_franca_pdx_convert.py` — deposit → one h5ad per GSM, with the audit.
@@ -678,14 +749,19 @@ result. The morphine and IWR-1 arms are fitted (section 6) and are left out of t
 | V5 | legends (user 2026-12-28: some legends unclear or missing) | added a key under b3 (filled = source cell, open = its target, colour = source cell type); panel a rows renamed (coupling mass on retained→retained; calibration: held-out acceptance ≥ 0.99); d2/e2 titled "colours as b1"; merged two-row key: cells, zoom box, expression ramp, violin median, volcano colours / grey / FDR line, GSEA size, sign, open circle. The GSEA note crowded the row labels and the key was clipped on the right |
 | V6, final | legends | GSEA note moved above the row labels and shortened; key row condensed; blank GSEA cells explained (fewer than 15 genes of the set ranked, gseapy min_size 15, not tested) |
 | final (2026-12-28) | legends | the retained / rejected / other-cells key moved next to the b2 title (user could not tell navy from magenta; the key had been at the page foot only); the foot row now says d and e use the b2 colours; b2 and b3 titles aligned |
+| a1 (panel a only) | panel a (user 2026-12-28: iterate panel a three times) | values moved under their arrows as per-pair cards; rejected share drawn as a navy / magenta bar in the b2 colours. Still: src / tgt repeated in every card, "pair 1-3" unlike the "Ctrl → 3 dpi" names used in b and c, short arrows, empty band above the key, "mass" undefined in place |
+| a2 | panel a | row labels once on the left (source cells, target cells, coupling mass, held-out acceptance), pairs named as in b and c, total coupling mass added from fit.json (0.39 / 0.77 etc.) instead of an unchecked normalisation claim. Still: first-column values ran into the long row labels, uneven column spacing, empty space under the table |
+| a3, final | panel a | evenly spaced table columns each joined to its arrow by a dotted elbow; short row labels; rows spread over the panel; the "untreated arm only" note moved to the caption, the bar key kept in the panel and lifted clear of b2 |
 
 ### 8.5 Caption
 
 **Figure 3 | ConfidenceOT on zebrafish heart regeneration (untreated arm).** **a**, Design: uninjured (Ctrl) and 3,
 7 and 30 days after cryoinjury (Hu et al., Nat. Genet. 2022), cells and hearts per time point, and the three
-consecutive pairs fitted with ConfidenceOT-UOT under the frozen configuration on every author QC cell. Per pair:
-rejected fraction of source and target cells, transported mass on retained×retained support, and whether the held-out
-acceptance reached 0.99 (no for Ctrl→3 and 3→7; their rejection calls carry that calibration warning). **b1**, Joint
+consecutive pairs fitted with ConfidenceOT-UOT under the frozen configuration on every author QC cell. Per pair, in
+the column joined to its arrow: share of source and target cells retained (navy) and rejected (magenta), coupling mass
+on retained×retained cells over the total coupling mass, and whether the held-out acceptance reached 0.99 (no for
+Ctrl→3 and 3→7; their rejection calls carry that calibration warning). Untreated arm only; the morphine and IWR-1
+arms are fitted but not shown. **b1**, Joint
 UMAP of all 140,379 cells (CP10k, log1p, 2,000 HVGs, 50 PCs, 15 neighbours, min_dist 0.3, seed 0), coloured by the
 authors' cell types; display only, not used by OT. **b2**, Retained (navy) and rejected (magenta) cells of each time
 point, separately as target of the previous pair and source of the next. **b3**, For each pair, the single largest
@@ -707,3 +783,94 @@ remyelination is made.
   rebuild check); TACC `$R/analysis/zebrafish/`.
 - Figure: `results/app_full_20261220/figures/zebrafish/final/Figure3_zebrafish.{pdf,png}` and `source_data/`;
   V1-V4 beside it.
+
+### 8.7 Figure 3, second design: fibroblast remodelling (2026-12-28)
+
+User request 2026-12-28: panel a design only; larger UMAPs; b3 rebuilt from aggregated coupling; fibroblast
+remodelling as the story (Ctrl→3 / 7→30 asymmetry, 7 dpi *col12a1a* retained vs rejected); Myelin cells to the
+supplement; the two GSEA evidence levels apart; the transition-matrix denominators explicit. Same inputs as 8.1: no OT
+refit, no gate, preprocessing or cell change, one fixed UMAP. Code `21_zebrafish_fig3_v2.py` (imports the helpers
+of `20_zebrafish_figure.py`); output `results/app_full_20261220/figures/zebrafish_v2/{V1..V5,S1..S4,final}/`.
+
+**The focal numbers, re-verified (7 dpi *col12a1a* fibroblasts as source of 7→30 dpi).**
+
+| Quantity | Value | Source |
+|---|---|---|
+| cells | 1,418: 326 retained, 1,092 rejected | `deg_index.tsv`, `cells.tsv.gz` |
+| hearts in the pseudobulk | 5 of 7 (Hr1, Hr2, Hr6, Hr7, Hr9); Hr8 (9 rejected) and Hr13 (5 retained) miss the ≥ 10 cells per group rule, 63 cells | `replicates_qualifying` |
+| genes | 3,661 tested, 2,596 with an adjusted p (DESeq2 independent filtering) | `deg_pseudobulk.tsv.gz` |
+| FDR < 0.05 | 100 higher in rejected, 214 higher in retained | same |
+| agreement with the cell-level test | all 314 FDR < 0.05 genes have the same sign in the Wilcoxon; Spearman of log2 FC over 3,661 genes 0.929 | `deg_cells.tsv.gz` |
+| depth and quality | rejected vs retained medians: UMI 6,073 vs 5,372, genes 1,359 vs 1,217, mito 3.7% vs 2.9%. Rejected cells are not the low-depth cells | `cells.tsv.gz` |
+| exported markers at FDR < 0.05 | higher in rejected: *col11a1a* (+4.0 log2), *col12a1a*, *cthrc1a*, *postnb*, *tagln*, *pcna*, *acta2*, *col5a1*, *col1a1a*, *col1a2*; higher in retained: *tcf21* (−1.4), *frzb*, *cxcl12a*, *jun*, *pmp22a*, *dcn*, *fn1b* | same |
+| hallmark GSEA, 5 hearts | 41 of 50 sets tested, 15 at FDR < 0.05: higher in rejected EMT +2.20, G2M +1.93, DNA repair +1.79; higher in retained TNFα −2.17, estrogen early −2.15, KRAS down −2.11, IL2-STAT5, IFNγ, p53, IFNα, peroxisome, IL6-JAK-STAT3, inflammatory, hypoxia, estrogen late | `gsea_hallmark.tsv.gz` |
+| per-heart program scores (d6) | rejected > retained in 5/5 hearts (EMT), 4/5 (G2M), 0/5 (TNFα), 0/5 (estrogen early); programs picked by rule: the two highest and two lowest NES among the FDR < 0.05 sets | `d6_per_heart_scores.tsv` |
+
+**What the figure says (and does not).**
+
+- Asymmetry (d1). Injury-induced fibroblast states at 3 dpi have no counterpart in the uninjured heart: as target of
+  Ctrl→3 dpi, 97% of *col11a1a* (579/597), 93% of proliferating (79/85) and 55% of constitutive fibroblasts are
+  rejected. At the other end, 7 dpi activated states lack a counterpart at 30 dpi (source of 7→30: *col11a1a* 92%,
+  proliferating 89%, *col12a1a* 77%), while 30 dpi fibroblasts are almost all matched (target rejected ≤ 6%). Read
+  as: the uninjured and the late heart each find their fibroblasts in the activated 3 / 7 dpi populations, not the
+  reverse. Rejection is a statement about transcriptional correspondence under this model, not about death or new cells.
+- Two different rejected subsets of 7 dpi *col12a1a* fibroblasts (d2, d5). As target of 3→7 dpi (236 rejected) the
+  rejected cells are TNFα / inflammatory-high; as source of 7→30 dpi (1,092 rejected) they are EMT / G2M-high and
+  TNFα-low, and they sit in a different part of the fixed UMAP. The 7→30 rejected cells carry activated-matrix markers
+  (*postnb*, *cthrc1a*, *col11a1a*, *tagln*); the retained ones carry *tcf21* and *cxcl12a*.
+- b3 / c are conditional on retained cells. Every share in b3 and c divides by the source state's own retained→retained
+  mass; the denominators are printed beside c (fraction of the state's cells retained, the state's share of the pair's
+  retained→retained mass, which is at most 4.8% for any fibroblast state). The arrows say where the retained part of a
+  state is matched, not what fraction of the whole population recovers or transitions.
+- Calibration. Ctrl→3 and 3→7 dpi have held-out source acceptance 0.9898 (< 0.99, `m4e_inference_valid` False); M4-R
+  validation is not clean in all three pairs and `calibration_valid` is False in all three. Moved from panel a to
+  Fig. S3a; must be stated in the main text and Methods.
+- Myelin cells moved to Fig. S3d as exploratory: pathway-level signal only, 1 gene at FDR < 0.05 with 3 hearts.
+
+**Main figure iterations (each rendered at 400 dpi and viewed whole).**
+
+| Version | Focus | Changes / problems found |
+|---|---|---|
+| V1 | data and new layout | numbers match 8.7 table; d6 per-heart directions agree with GSEA. b3 as UMAP arrows with width = share of the pair: all widths near the minimum (shares 0.000-0.020), unreadable. Row 5 overlapped row 4; panel a text overflowed; b2 key on the column titles; d2 counts over cells; c colour bar off the page; c "mass share" printed 0.000 |
+| V2 | b3 width = share of the state's own mass, labels; layout re-budgeted | b3 arrows still crowded inside the fibroblast cluster, labels overlapping; d1 hatch unexplained; d6 "n/5" unexplained; d5 column titles overlapping; empty band between rows 4 and 5 |
+| V3 | b3 redrawn as a state-level graph (time columns x state rows); keys for hatch and d6; b2 key below b2 | b3 readable; edges from < 10 retained source cells dashed. Labels on edges still touched lines; c title collided with pair titles |
+| V4 | b3 labels on a white chip | "endocardium" row label touched the c title; c pair titles on the denominator headers |
+| V5, final | spacing | none left |
+
+**Supplementary Fig. S3 iterations.** S1: table header on its first row, no GSEA key, no d keys. S2: keys added; GSEA
+key collided with the d title, d5 title clipped. S3: d3 counts on the key row, volcano label on the *sox10* panel.
+S4 = final.
+
+**Display rules declared in the figure (none removes data).** b3: one edge per state and pair, to the target group with
+the largest share; dashed when the state has fewer than 10 retained source cells. d1: hatched when fewer than 10 cells.
+d3: exported markers (the 70-gene panel of `10_application_tables.py`) with heart-level FDR < 0.05, two per direction,
+excluding the state's own label gene; genes outside the panel (e.g. *rbp4*, *timp2b*) are not in `cells.tsv.gz` and are
+shown only in the volcano. d5: the 15 sets at FDR < 0.05 in the 5-heart test; all 50 for every row and both levels in S3c.
+
+**Caption, Figure 3.** **a**, Design: zebrafish ventricle cryoinjury, untreated arm (Hu et al., Nat. Genet. 2022);
+cells and hearts per time point; arrows, the three consecutive pairs fitted with ConfidenceOT-UOT under the frozen
+configuration on every author QC cell (per-pair rejection, coupling mass and calibration in Fig. S3a). **b1**, Joint UMAP
+of all 140,379 cells (CP10k, log1p, 2,000 HVGs, 50 PCs, 15 neighbours, min_dist 0.3, seed 0; display only, not used by
+OT), author cell types. **b2**, Retained and rejected cells per pair (rows) and side (columns). **b3**, For each
+fibroblast state and pair, the target group receiving the largest share of the state's retained→retained coupling mass
+(coupling rebuilt from the fitted potentials and summed over cells); edge width and label, that share; dashed, fewer
+than 10 retained source cells. **c**, The full fibroblast rows: share of each state's retained→retained mass by target
+group (rows sum to 1), with the fraction of the state's cells retained and the state's share of the pair's
+retained→retained mass. **d1**, Rejected fraction of each fibroblast state per pair and side; hatched, fewer than 10
+cells. **d2**, 7 dpi *col12a1a* fibroblasts on the fixed UMAP as target of 3→7 dpi and as source of 7→30 dpi.
+**d3**, Marker expression (log1p CP10k, 0 to the 99th percentile in the zoom). **d4**, Pseudobulk DESeq2 of rejected vs
+retained 7 dpi *col12a1a* fibroblasts as source of 7→30 dpi, paired by heart (5 hearts with ≥ 10 cells in both groups),
+BH FDR. **d5**, Hallmark GSEA (gseapy prerank on the Wald statistic, ZFIN orthologs) for the two 7 dpi *col12a1a*
+contrasts, heart-level; the 15 sets at FDR < 0.05 in the 7→30 contrast. **d6**, Program scores (scanpy score_genes)
+averaged per heart, retained vs rejected, for the 5 hearts of d4; n/5, hearts with rejected > retained. Rejection
+denotes no reliable transcriptional counterpart in the paired time point under this model; it does not denote cell
+death or a new population, and OT correspondence is not lineage. Ctrl→3 and 3→7 dpi did not reach the 0.99 held-out
+acceptance (Fig. S3a).
+
+**Caption, Figure S3.** **a**, Per pair: cells, rejected fractions, coupling mass on retained→retained and on all
+cells, MNN gate, anchors, rejection cost, held-out acceptance per side, calibration checks (italic: not passed),
+convergence, solver. **b**, Retained→retained coupling mass between display groups, as share of the source row (top)
+and of the pair's total (bottom). **c**, Hallmark GSEA for every fibroblast and Myelin contrast, all 50 sets:
+heart-level pseudobulk ranking (top) and cell-level Wilcoxon ranking, exploratory (bottom); blank, fewer than 15 genes
+of the set ranked. **d**, Myelin cells, exploratory: location, zoom, retained / rejected per pair and side, markers,
+heart-level pseudobulk at 7 dpi as target of 3→7 dpi (3 hearts; 1 gene at FDR < 0.05).
