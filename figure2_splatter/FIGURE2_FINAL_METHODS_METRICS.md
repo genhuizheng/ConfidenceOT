@@ -291,3 +291,66 @@ Output goes to `figure2_splatter/out_set_20261223/`, with every plotted value in
 - The aligned arms come from `p2_aligned.py` (GPU, float32).
 - The per-row reader reproduces the Phase 2 values exactly on the 288 default rows before it reads the aligned rows.
 - Improvements and losses are both reported. The supplementary result does not change the main figure's default configuration.
+
+## 10. Simulation: Methods text (user 2026-12-28: every step beyond Splatter's own simulation is stated)
+
+**Generator.**
+- `realdata_benchmark/splatter_n5000/20_generate_n5000.R` runs `--param-set splatter_default --pairing paired`. The Splatter version is recorded in each `generation.json`.
+- Splatter `splatSimulate(method = "groups")` is called with the package defaults, except for the benchmark factors listed below.
+- 5,000 cells per side (`batchCells = c(N, N)`): source = batch 1 of one call, target = batch 2 of a second call. Each call has 10,000 genes and 5 groups.
+
+**Benchmark factors.** Each is absent before its level and cumulative afterwards.
+
+| Level | Factor added |
+|---|---|
+| L1 | target library size × 0.5 (`lib.loc`) |
+| L2 | dropout on both sides (`dropout.type = "experiment"`, default `dropout.mid` / `dropout.shape`) |
+| L3 | batch effect (default `batch.facLoc` / `batch.facScale`) |
+| L4 | target-side perturbation of Group1 (custom, below) |
+| L5 | target group proportions 0.40 / 0.25 / 0.15 / 0.12 / 0.08 (`group.prob`; source equal) |
+| L6 | L5 with one side keeping 0.75 / 0.5 / 0.25 of its cells (below) |
+
+**Custom steps inside the simulation (not native Splatter functions; all of them change the simulated counts).**
+1. **Group1 perturbation, L4 onwards.**
+   - Splatter's `splatSimulate` has group DE (applied to a group in every batch) and batch effects (applied to every group in a batch). It has no group-specific effect confined to one batch.
+   - The perturbation draws per-gene factors from Splatter's own group-DE distribution:
+     - probability 2 × 0.5 × `de.prob` per gene;
+     - log factor ± N(`de.facLoc`, `de.facScale`);
+     - down-regulated with probability `de.downProb`;
+     - expected squared log shift 0.5 · D.
+   - The factors multiply the latent cell means (`BaseCellMeans`) of target Group1 cells. This is done through a `trace()` hook at the entry of `splatSimBCVMeans`, so BCV, counts and dropout follow from the perturbed means.
+   - Perturbed cells keep their Group1 label (shared population).
+2. **Batch factors at levels without batch (paired mode).**
+   - Splatter draws its batch factors at the default scale in every level, so every level consumes the same random numbers.
+   - At L0-L2 (no batch), a `trace()` hook at the entry of `splatSimBatchCellMeans` sets the drawn factors to 1 before they are applied. This is equivalent to no batch effect, while keeping the random stream paired.
+3. **Count sampler (paired mode).**
+   - Splatter's final draws are replaced by our own sampler over Splatter's `BaseCellMeans`, with Splatter's model and parameters:
+     - BCV = (`bcv.common` + 1/√mean) · √(`bcv.df` / χ²);
+     - CellMeans ~ Gamma(1/BCV², mean · BCV²);
+     - counts ~ Poisson(CellMeans);
+     - dropout keep ~ Bernoulli(1 − logistic(log CellMeans; `dropout.mid`, `dropout.shape`)).
+   - Draws use the inverse CDF of common uniforms fixed per replicate and call, so the levels of one replicate differ only by their own factors.
+   - This sampler is a reimplementation. Each generation writes `sampler_check.csv`, which compares it per gene with Splatter's own counts from the same call (mean, zero fraction).
+
+**Condition building.** `21_build_conditions_n5000.py` calls the frozen `benchmark/20_build_conditions.py` with `--theta 1.0 --depth-mechanism splatter`.
+- No post-generation thinning: the target depth comes from Splatter's `lib.loc`.
+- Counts are written to h5ad as generated (integer raw counts). There is no normalisation, gene or cell filtering, QC or rounding.
+- Cases remove whole groups only:
+  - Case 2a lost: Group5 removed from the target;
+  - Case 2b emerged: Group5 removed from the source;
+  - Case 3: Group1-2 source only, Group3-5 target only.
+- The truth (`should_reject`) comes from the simulator's group labels.
+- L6 (`l6_cellnumber_20261216/build_l6.py`):
+  - the reduced side is a subset of the L5 cells, stratified by population and nested across 0.75 / 0.5 / 0.25;
+  - the other side is the L5 file copied byte for byte;
+  - the truth is the L5 truth restricted to the kept cells.
+
+**Method-side input processing (part of each method, applied by the method, not to the shared data).**
+- ConfidenceOT: the selected preprocessing; no cell QC (`cell_qc.applied = False`); the per-side cell cap of 10,000 is not reached at 5,000.
+- WOT: the authors' pipeline, which downsamples cells with more than 15,000 UMI to 15,000 without replacement (`run_external.py`; the count is recorded as `n_downsampled`), then CP10k, log1p and Seurat HVG.
+- moscot and CINEMA-OT: the authors' normalisation, HVG and PCA.
+
+**Verification pending.** The Phase 2 files on TACC are to be checked read-only:
+- h5ad: integer raw counts, 10,000 genes, 5,000 cells per side less the designed removals;
+- every `sampler_check.csv` summarised;
+- WOT `n_downsampled` per unit.
