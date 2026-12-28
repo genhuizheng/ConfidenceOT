@@ -751,3 +751,13 @@ Definitions and caption notes are in `figure2_splatter/FIGURE2_FINAL_METHODS_MET
 - Max |ΔF1| 0.0033, |ΔFRR| 0.0054, |ΔCMR| 1.3e-5.
 - `calibration_m4e_inference_valid` differs in 1 aligned-BOT fit (L6 Case 1), a flag near its 0.99 threshold. The fit is kept and flagged.
 - Table: `results/.../pilot_moscot_aligned_tacc_gpu_1257889/CPU_GPU_consistency.tsv`.
+- **Aligned N = 5000 run 1263814 (2026-12-24).** All 15 tasks COMPLETED, 1 h 44 min - 2 h 25 min each.
+  - 284 / 288 rows DONE.
+  - 4 rows ERROR, 2 units × (BOT, UOT): L4 rep101 emerged and L6 S50 rep103 emerged. The runner's geometry check stopped them: the cost median rebuilt in the GPU env differs from the stored Phase 2 fit by 1.2e-3 and 4.6e-3 relative (limit 1e-3).
+- **Geometry of the 284 DONE rows vs Phase 2** (`out_aligned_v1/GEOMETRY_CHECK.tsv`):
+  - MNN gate decision identical in 284 / 284;
+  - coordinates never bit-identical (GPU env packages);
+  - anchor count identical in 236 / 284, a few anchors different in 48;
+  - cost-median relative difference: median 2.5e-7, max 8.6e-4.
+
+  The aligned-vs-default comparison therefore also carries a small environment difference in the MNN correction. Decision pending: how to treat the 4 rows and this difference.

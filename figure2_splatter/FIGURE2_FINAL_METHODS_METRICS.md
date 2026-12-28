@@ -350,7 +350,22 @@ Output goes to `figure2_splatter/out_set_20261223/`, with every plotted value in
 - WOT: the authors' pipeline, which downsamples cells with more than 15,000 UMI to 15,000 without replacement (`run_external.py`; the count is recorded as `n_downsampled`), then CP10k, log1p and Seurat HVG.
 - moscot and CINEMA-OT: the authors' normalisation, HVG and PCA.
 
-**Verification pending.** The Phase 2 files on TACC are to be checked read-only:
-- h5ad: integer raw counts, 10,000 genes, 5,000 cells per side less the designed removals;
-- every `sampler_check.csv` summarised;
-- WOT `n_downsampled` per unit.
+**Verification (2026-12-28, read only on TACC; `audit_sim.py`, tables in `results/.../audit_sim_20261228/`).**
+- **h5ad files.** All 288 Phase 2 source / target h5ad files (144 units × 2 sides) were checked:
+  - CSR, every value integer and ≥ 0, 10,000 genes, labelled "raw counts";
+  - no layers, obsm or raw slot;
+  - n_obs equals the truth table in every file.
+- **Cell counts follow the design.** 5,000 per side, with whole groups removed by case:
+  - Case 2a target 3,980-4,044;
+  - Case 2b source 3,972-3,988;
+  - Case 3 source 1,964-1,988 and target 2,999-3,013 (L5 target 1,671-1,759);
+  - L6 = the L5 counts × 0.75 / 0.5 / 0.25.
+- **Mean library size** is about 60,600 UMI per source cell (Splatter default `lib.loc` 11).
+- **Paired sampler vs Splatter's own draw of the same call** (`sampler_check.csv`, 36 generation sides, 10,000 genes each):
+  - per-gene mean correlation 0.99997-0.99999;
+  - total-mean ratio 0.9994-1.0004;
+  - mean zero fraction 0.6090 vs 0.6090;
+  - median per-gene relative mean difference 1.7-4.5%, and median per-gene zero-fraction difference 0.004-0.009.
+
+  These two are independent realisations of the same model, so per-gene differences of this size are expected from sampling alone; no null was computed.
+- **WOT downsampling.** The authors' 15,000-UMI downsampling changes WOT's input in all 144 units: 2,155-10,000 cells per unit (median 7,604), because the simulated libraries are larger than 15,000 UMI. It applies only to WOT's input, as in the WOT paper.
