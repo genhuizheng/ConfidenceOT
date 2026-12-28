@@ -6,9 +6,8 @@ Main figure
   a   design: time points, cells, hearts (rejection, mass and calibration go to the supplementary table)
   b1  joint UMAP, author cell types (large)
   b2  retained / rejected per pair (rows) and side (columns)
-  b3  population-level correspondence: for each named fibroblast state, an arrow from the median UMAP position of its
-      retained cells at the source time to that of the target display group receiving the largest share of its
-      retained->retained coupling mass; width = that mass as a share of the pair's total retained->retained mass
+  b3  alluvial over fibroblast cells: per time point two stacked bars (as target of the previous pair, as source of
+      the next), solid retained / hatched rejected; bands = retained->retained coupling mass between fibroblast states
   c   fibroblast rows of the transition matrix, with both denominators shown: % of the state's cells retained and the
       state's share of the pair's retained->retained mass; cells = share of the state's own retained->retained mass
   d1  rejected fraction per fibroblast state x pair x side (the asymmetry)
@@ -135,55 +134,64 @@ def agg_flow(F):
     return A
 
 
-def b3_table(C, flows):
-    rows = []
-    for k, u, src, tgt in PAIRS:
-        A = agg_flow(flows[k]); tot = A.mass.sum()
-        Cs = C[C.time == src]; Ct = C[C.time == tgt]
-        for g in FIB7:
-            a = A[A.source_group == g]
-            if a.mass.sum() <= 0:
+def panel_b3(sh, C, flows, Rtab, x, y, w, h):
+    """Alluvial over fibroblast cells (pattern of realdata_benchmark/v3_grid/figures/pdx_figures.py flow()).
+    Each time point: left bar = its fibroblasts as target of the previous pair, right bar = the same cells as source of
+    the next pair. Segment = the state's share of the time point's fibroblast cells, solid retained, hatched rejected.
+    Bands = retained->retained coupling mass between fibroblast states. Source end: the source state's retained share
+    x (mass to that fibroblast state / ALL retained->retained mass leaving the source state, every target group
+    counted); target end: likewise with ALL mass received by the target state. The unbanded part of a retained segment
+    is mass exchanged with non-fibroblast groups (c)."""
+    from matplotlib.patches import Polygon
+    ax = sh.ax(x, y, w, h)
+    bw, gap = 0.075, 0.045
+    hl = plt.rcParams["hatch.linewidth"]; plt.rcParams["hatch.linewidth"] = 0.45
+
+    def bar(x0, k, side):
+        g = Rtab[(Rtab.pair == k) & (Rtab.side == side)].set_index("state").reindex(FIB8).fillna(0)
+        n = g.cells.sum()
+        share, ret = (g.cells / n).to_numpy(), ((g.cells - g.rejected) / n).to_numpy()
+        y0 = np.concatenate([[0], np.cumsum(share)])[:-1]
+        for i, st_ in enumerate(FIB8):
+            if share[i] <= 0:
                 continue
-            by = a.groupby("tg").mass.sum().sort_values(ascending=False)
-            tg = by.index[0]
-            ms = Cs[(Cs.Cell_type == g) & Cs[f"retained__{k}__source"].astype(bool)]
-            mt = Ct[(Ct.group == tg) & Ct[f"retained__{k}__target"].astype(bool)]
-            rows.append(dict(pair=k, source_state=g, target_group=tg, mass=by.iloc[0], pair_active_mass=tot,
-                             share_of_pair=by.iloc[0] / tot, share_of_state=by.iloc[0] / a.mass.sum(),
-                             src_x=ms.umap1.median(), src_y=ms.umap2.median(),
-                             tgt_x=mt.umap1.median(), tgt_y=mt.umap2.median(),
-                             src_retained_cells=len(ms), tgt_retained_cells=len(mt)))
-    return pd.DataFrame(rows)
+            ax.add_patch(Rectangle((x0, y0[i]), bw, ret[i], facecolor=COL[st_], lw=0))
+            ax.add_patch(Rectangle((x0, y0[i] + ret[i]), bw, share[i] - ret[i], facecolor=tint(COL[st_]),
+                                   edgecolor=COL[st_], hatch="//////", lw=0))
+        ax.text(x0 + (bw if side == "target" else 0), -0.015, f"{100 * (1 - ret.sum()):.0f}%",
+                ha="right" if side == "target" else "left", va="bottom", fontsize=st.FS_MIN, color=st.INK)
+        return y0, ret
 
-
-B3_ROWS = FIB7 + ["Epicardium", "Endocardium"]
-
-
-def panel_b3(sh, T, x, y, w, h):
-    """State-level graph: columns = time points, rows = states; one edge per fibroblast state and pair to the target
-    group receiving the largest share of its retained->retained coupling mass."""
-    ax = sh.ax(x, y, w, h); ax.axis("off")
-    nr = len(B3_ROWS)
-    ax.set_xlim(-0.15, 3.35); ax.set_ylim(nr - 0.4, -1.0)
-    row = {g: i for i, g in enumerate(B3_ROWS)}
-    for j, t in enumerate(TIMES):
-        ax.text(j, -0.75, TLAB[t], ha="center", va="center", fontsize=st.FS_SUB, color=st.INK)
-        for g, i in row.items():
-            ax.scatter([j], [i], s=7, c=COL[g], lw=0, zorder=3)
-    for g, i in row.items():
-        ax.text(-0.12, i, SHORT[g], ha="right", va="center", fontsize=st.FS_MIN, color=st.INK, **Z.ital(g))
-    for j, (k, _, _, _) in enumerate(PAIRS):
-        for _, r in T[T.pair == k].iterrows():
-            y0, y1 = row[r.source_state], row[r.target_group]
-            lw = 0.4 + 2.6 * r.share_of_state
-            ax.add_patch(FancyArrowPatch((j, y0), (j + 1, y1), arrowstyle="-|>", mutation_scale=3 + 2.2 * lw, lw=lw,
-                                         color=COL[r.source_state], shrinkA=2.5, shrinkB=3, zorder=2,
-                                         linestyle="-" if r.src_retained_cells >= 10 else (0, (2, 1.5)),
-                                         connectionstyle="arc3,rad=0.0"))
-            f = 0.13
-            ax.text(j + f, y0 + f * (y1 - y0), f"{r.share_of_state:.0%}", fontsize=st.FS_MIN, color=st.INK,
-                    va="center", ha="center", zorder=4,
-                    bbox=dict(boxstyle="square,pad=0.08", fc="white", ec="none"))
+    for k_i, (k, u, src, tgt) in enumerate(PAIRS):
+        xs_, xt_ = k_i + gap / 2, k_i + 1 - gap / 2 - bw
+        ys, rs = bar(xs_, k, "source")
+        yt, rt = bar(xt_, k, "target")
+        A = agg_flow(flows[k]); A["sg"] = A.source_group.map(Z.group_of)
+        Mall = A.pivot_table(index="sg", columns="tg", values="mass", aggfunc="sum").reindex(
+            index=GROUPS, columns=GROUPS).fillna(0)
+        rowtot, coltot = Mall.sum(1).reindex(FIB8).to_numpy(), Mall.sum(0).reindex(FIB8).to_numpy()
+        M = Mall.reindex(index=FIB8, columns=FIB8).to_numpy()
+        with np.errstate(invalid="ignore", divide="ignore"):
+            Rn = np.nan_to_num(M / rowtot[:, None]); Cn = np.nan_to_num(M / coltot[None, :])
+        o_s, o_t = ys.copy(), yt.copy()
+        xl, xr = xs_ + bw, xt_
+        xx = np.linspace(xl, xr, 40); ww = (1 - np.cos(np.pi * (xx - xl) / (xr - xl))) / 2
+        for i, st_ in enumerate(FIB8):
+            for j in range(len(FIB8)):
+                ha, hb = rs[i] * Rn[i, j], rt[j] * Cn[i, j]
+                if ha <= 0 and hb <= 0:
+                    continue
+                top = o_s[i] + (o_t[j] - o_s[i]) * ww
+                bot = o_s[i] + ha + (o_t[j] + hb - o_s[i] - ha) * ww
+                o_s[i] += ha; o_t[j] += hb
+                ax.add_patch(Polygon(np.c_[np.r_[xx, xx[::-1]], np.r_[top, bot[::-1]]], closed=True,
+                                     facecolor=COL[st_], alpha=0.40, lw=0))
+    plt.rcParams["hatch.linewidth"] = hl
+    ax.set_xlim(-0.05, len(PAIRS) + 0.05); ax.set_ylim(1.0, -0.08)
+    ax.set_xticks(range(len(TIMES))); ax.set_xticklabels([TLAB[t] for t in TIMES], fontsize=st.FS_TICK)
+    ax.set_yticks([0, 0.5, 1]); ax.set_ylabel("share of the time point's\nfibroblasts", fontsize=st.FS_AXLAB)
+    ax.spines["left"].set_bounds(0, 1)
+    st.tidy(ax)
 
 
 # ------------------------------------------------------------------------------------------------------------ c
@@ -435,23 +443,24 @@ def main():
         Z._dot(kb, xx + 0.03, 0.5, c, s=10); Z._txt(kb, xx + 0.08, 0.5, t)
     # ---- row 2: b3 + its key
     y2 = y1 - 1.60
-    T = b3_table(C, flows)
-    T.to_csv(sd / "b3_population_arrows.tsv", sep="\t", index=False)
-    panel_b3(sh, T, 0.85, y2 + 0.10, 3.55, 1.30)
-    sh.text(0.20, y2 + 1.50, "b3  fibroblast states: largest target of their retained\u2192retained coupling mass",
+    Rtab = rejected_table(C)
+    panel_b3(sh, C, flows, Rtab, 0.62, y2 + 0.24, 3.85, 1.08)
+    sh.text(0.20, y2 + 1.50, "b3  fibroblast states and their ConfidenceOT calls over time",
             fontsize=st.FS_TITLE, color=st.INK)
     kx = 4.55
     k3 = sh.ax(kx, y2 + 0.05, 2.6, 1.30); k3.axis("off"); k3.set_xlim(0, 2.6); k3.set_ylim(0, 1.30)
-    k3.text(0, 1.26, "One arrow per fibroblast state and pair: from the\nstate at the source time to the target group that\n"
-            "receives the largest share of its retained\u2192retained\ncoupling mass (rebuilt coupling, summed over cells).\n"
-            "Width and label: that share of the state's own\nretained\u2192retained mass (full rows and\n"
-            "denominators in c). Dashed: fewer than 10\nretained source cells.", va="top", fontsize=st.FS_MIN,
-            color=st.INK, linespacing=1.3)
-    for i, v in enumerate((0.25, 0.50, 1.00)):
-        lw = 0.4 + 2.6 * v
-        k3.add_patch(FancyArrowPatch((0.02 + i * 0.75, 0.10), (0.40 + i * 0.75, 0.10), arrowstyle="-|>",
-                                     mutation_scale=3 + 2.2 * lw, lw=lw, color=st.INK))
-        k3.text(0.46 + i * 0.75, 0.10, f"{v:.0%}", va="center", fontsize=st.FS_MIN, color=st.INK)
+    k3.text(0, 1.26, "Each time point: left bar = its fibroblasts as\ntarget of the previous pair, right bar = the same\n"
+            "cells as source of the next pair; number: % of\nthe bar's cells rejected. Segment: the state's\n"
+            "share of the time point's fibroblasts. Band: retained\n\u2192retained coupling mass between two fibroblast\n"
+            "states; each end is that mass as a share of all\nmass leaving / entering the state, times its\n"
+            "retained share. Unbanded retained part: mass to\nor from other cell types (c). Colours as b1.",
+            va="top", fontsize=st.FS_MIN, color=st.INK, linespacing=1.28)
+    hl = plt.rcParams["hatch.linewidth"]; plt.rcParams["hatch.linewidth"] = 0.45
+    for i, (lab, solid) in enumerate((("retained", True), ("rejected", False))):
+        k3.add_patch(Rectangle((0.0 + i * 0.85, 0.02), 0.12, 0.10, facecolor="#6B7177" if solid else tint("#6B7177"),
+                               edgecolor="#6B7177", hatch=None if solid else "//////", lw=0))
+        k3.text(0.17 + i * 0.85, 0.07, lab, va="center", fontsize=st.FS_MIN, color=st.INK)
+    plt.rcParams["hatch.linewidth"] = hl
     # ---- row 3: c
     y3 = y2 - 1.50
     im, S = panel_c(sh, C, flows, 0.75, y3 + 0.58, 0.068, 0.095, 0.10)
@@ -465,7 +474,7 @@ def main():
     # ---- row 4: d1, d2, d3
     y4 = y3 - 1.72
     sh.panel("d", 0.02, y4 + 1.60)
-    R = rejected_table(C); R.to_csv(sd / "d1_rejected_fibroblast_states.tsv", sep="\t", index=False)
+    R = Rtab; R.to_csv(sd / "d1_rejected_fibroblast_states.tsv", sep="\t", index=False)
     panel_d1(sh, R, 0.75, y4 + 0.15, 0.27, 0.14)
     sh.text(0.20, y4 + 1.57, "d1  % rejected per fibroblast state", fontsize=st.FS_TITLE, color=st.INK)
     hk = sh.ax(0.75, y4 - 0.08, 1.7, 0.10); hk.axis("off"); hk.set_xlim(0, 1.7); hk.set_ylim(0, 1)
