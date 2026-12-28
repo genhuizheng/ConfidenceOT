@@ -913,6 +913,77 @@ Biology has been read out on this rerun for zebrafish, LTL331 and this dataset o
 the other applications in earlier notes were produced under the **previous** configuration and do not carry over
 to `app_full_20261220` without being redone.
 
+### 7.12 Assessment of the remaining fourteen applications (2026-12-28)
+
+Light assessment only, on the fits of `app_full_20261220`. No OT was re-run, no parameter touched, no earlier-run
+conclusion carried over, no new TACC job submitted. For every dataset the per-unit `cells.tsv.gz` of the fits was
+read and rejection was tabulated inside the authors' own label column, per side.
+
+**Author annotation is the first filter.** Five datasets carry no cell-type or state annotation at all - the only
+label columns their fits have are experimental ones: sciPlex2 (`dose`, `well`), Schiebinger (`GSM`, `stage`),
+SPLINTR (`condition`, `hashtag`, `library`, `mouse`, ...), Watermelon (`sample_type`, `clone_size`, ...) and
+Kuramochi acute/adapted (`condition`, `sample`, `in_author_g1_subset`). For those, "rejection by label" is
+rejection by condition, which is close to tautological in a two-condition pair.
+
+| dataset | units | gates open | median active / total | pooled rejected | where rejection concentrates (authors' labels, n >= 100) |
+|---|---|---|---|---|---|
+| **pancreas** | 3 | 3/3 | 0.72 | 0.24 | **source**: Multipotent 0.76, Trunk 0.68-0.99, Tip 1.00 at E14.5; **target**: Fev+ 0.50, Alpha 0.44, Beta 0.53, Epsilon 0.80, Mat. Acinar 0.52 |
+| celegans | 11 | 8/11 | 0.65 | 0.20 | Germline 0.95, Z1_Z4 0.75-0.89 against Intestine 0.03, Ciliated neurons 0.08 |
+| kang | 9 | 9/9 | 0.94 | 0.07 | CD14+ Monocytes 0.17, Dendritic cells 0.16 against T / NK 0.02-0.03 - **but only in 3 of 9 donors** |
+| franca_pc9 | 10 | 7/10 | 0.97 | 0.24 | author clusters 0 (0.88) and 1 (0.57) against 2-4 (0.07-0.10) |
+| franca_a375 | 8 | 4/8 | 0.69 | 0.29 | author clusters 0 (0.78), 1 (0.44) against 5-7 (0.02-0.07) |
+| larry_invitro | 4 | 2/4 | 0.33 | 0.38 | Eos 0.56, Baso 0.55, Neutrophil 0.47 against Meg 0.13, Ccr7_DC 0.10 |
+| franca_kuramochi | 11 | 9/11 | 0.52 | 0.33 | states C 0.58, S2 0.55 against S1 0.32 - spread only 0.31 |
+| cll | 8 | 5/8 | 0.46 | 0.32 | CLL cells 0.41, monocytes 0.36 against NK 0.15, T 0.21 |
+| sciplex2 | 28 | 14/28 | 0.74 | 0.26 | by dose only; vehicle 0.32 against 0.1 uM 0.02. **No cell annotation** |
+| schiebinger | 14 | 7/14 | 0.22 | 0.49 | by stage only; D0 1.00, D2 0.84 against D10 0.15. **No cell annotation** |
+| splintr | 16 | 6/16 | 0.13 | 0.71 | by condition only; baseline 0.77. **No cell annotation** |
+| larry_invivo | 3 | 0/3 | 0.05 | 0.55 | Undifferentiated 0.94, B 0.89 against Baso 0.10 - but every gate closed |
+| watermelon | 6 | 0/6 | 0.03 | 0.62 | by sample type only; day 0 1.00. **No cell annotation**, every gate closed |
+| kuramochi_acute_adapted | 8 | 0/8 | 0.01 | 0.81 | control 0.96 - every gate closed, coupling essentially empty |
+
+**The recommendation for Figure 5 is the pancreas development atlas.** Its cell-type composition and its
+rejection agree in both directions, which no other candidate gives:
+
+| cell type | E12.5 | E13.5 | E14.5 | E15.5 | source rejection | target rejection |
+|---|---|---|---|---|---|---|
+| Multipotent | 1,113 | 194 | 28 | 1 | 0.76, 0.58 | 0.13 |
+| Tip | 2,753 | 1,820 | 304 | 6 | 0.11, 0.13, **1.00** | 0.02, 0.01 |
+| Trunk | 409 | 154 | 262 | 16 | 0.68, 0.87, 0.99 | 0.19, 0.42 |
+| Alpha | 246 | 126 | 1,276 | 481 | 0.01, 0.00, 0.06 | 0.05, **0.44**, 0.01 |
+| Beta | 7 | 106 | 1,172 | 591 | 0.00, 0.02 | 0.04, **0.53**, 0.00 |
+| Mat. Acinar | 0 | 0 | 216 | 6,959 | 0.31 | 0.20, **0.52** |
+
+Progenitors that vanish are rejected on the **source** side, in the step where they vanish; differentiated types
+that appear are rejected on the **target** side, in the step where they appear. The composition table is the
+independent evidence, and it is the authors', not ours. All three gates are open and the effective couplings are
+0.72, 0.77 and 0.38, so the retained-to-retained correspondence is real and can carry ribbons.
+
+It is also the complementary third story: Figure 3 is regeneration after injury, Figure 4 is a cancer state
+change under therapy, and this is **normal development**, where both "population lost" and "population emerged"
+occur in the same time course - the two cases the Splatter benchmark was built around.
+
+**Classification.**
+- **High potential, main-text candidate:** pancreas.
+- **Moderate, supplementary candidates:** C. elegans (germline and Z1/Z4 rejected against a quiet background,
+  rich lineage annotation, but 3 of 11 gates closed); Franca PC9 (author clusters 0 and 1 rejected, 0.97 effective
+  mass); LARRY in vitro (fate-annotated, but 2 of 4 gates closed and only 4 units).
+- **Uncertain, more downstream needed:** Kang - the clean design is attractive but the monocyte signal appears in
+  only 3 of 9 donors (0.51, 0.42, 0.30 against 0.01-0.06 in the rest), which is a donor confound that must be
+  shown, not smoothed; Franca A375; Franca Kuramochi; CLL.
+- **Low potential, archive:** sciPlex2, Schiebinger, SPLINTR, Watermelon (no author cell annotation, so the only
+  available readout is rejection by condition); LARRY in vivo and Kuramochi acute/adapted (every gate closed and
+  the coupling essentially empty, 0.05 and 0.01).
+
+A low effective mass did not decide any of these: LARRY in vivo has a strong and interpretable pattern
+(Undifferentiated 0.94) and is set aside only because all three gates are closed, so there is no correspondence
+to show alongside it.
+
+**Open verification before any pancreas figure:** the accession and the exact version of the annotation were not
+traced in this pass - `tacc/prepare.slurm` builds it through `01_prepare.py pancreas` and the upstream path was
+not followed. The labels match the Bastidas-Ponce endocrinogenesis atlas (E12.5-E15.5), but that is to be
+confirmed from the source, not asserted.
+
 ### 7.8 Code and status
 
 - `lineage_validation/app_full_20261220/04_franca_pdx_convert.py` — deposit → one h5ad per GSM, with the audit.
