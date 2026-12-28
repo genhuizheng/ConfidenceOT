@@ -424,6 +424,27 @@ not 8,757 - 4,843: the 89 unmatched barcodes are not in the matrix to be counted
 The authors' QC itself, applied before deposit (GEO data processing): mitochondrial fraction < 20%, > 500 genes, and
 > 1,000 UMIs (persistence) or > 500 UMIs (resistance).
 
+**Every filter between the sequencer and the OT, and where its threshold comes from.** The only QC on these data is
+the authors', and it was applied before the files reached GEO, so we cannot run it, undo it or audit its effect on
+the cells it removed. **We add none of our own**: no cell filter, no gene filter, no doublet removal, no cap, no
+winsorising, no imputation, no deduplication. The h5ad hold the deposited integer counts unchanged.
+
+| step | persistence cells | resistance cells | genes | threshold source |
+|---|---|---|---|---|
+| sequencer → CellRanger 3.1.0, hg38+mm10 | not deposited | not deposited | — | authors; only human-assigned cells were kept |
+| authors' QC, before deposit | 8,757 | 26,005 | 19,893 / 18,449 | the `!Sample_data_processing` field of GSE247690, quoted above — the authors' own numbers, not ours |
+| `04_franca_pdx_convert.py` | 8,757 | 26,005 | unchanged | **no filter applied**; values only checked to be non-negative integers |
+| `01_prepare.py franca_pdx` | 8,757 | 26,005 | unchanged | **no filter applied**; replicates pooled per condition |
+| authors' G1 restriction | **not applied** (4,754 and 10,918 cells carry `is_g1 = True` as a label) | | | the authors apply it; we keep the cells and label them, per the decision above |
+
+The counts-per-cell normalisation, rank transform, scaling, cosine and PCA that `02_ot.py coords` performs are part
+of the frozen representation `ranknm512-expected|none|scale|cos|pca50` of section 6, identical to every other
+application, and they remove no cell and no gene.
+
+**The raw deposit is read-only.** `04_` opens `data/franca2024_pdx/raw/` for reading and writes only to `h5ad/` and
+`audit/`; nothing is written back, repaired or re-saved there, including the 89 unmatched barcodes, which are
+reported and left alone. The md5 sums in 7.1 are the check on that.
+
 **Decision for this application: every cell that passed the authors' QC enters the OT; the G1 restriction is carried
 as the label `is_g1` and is not applied.** Reasons: the standing rule is every cell with no label-first selection; a
 cycling fraction under a PARP inhibitor *is* part of the drug response, and removing more than half the cells would
