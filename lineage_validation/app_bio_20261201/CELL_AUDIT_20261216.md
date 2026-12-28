@@ -984,6 +984,51 @@ traced in this pass - `tacc/prepare.slurm` builds it through `01_prepare.py panc
 not followed. The labels match the Bastidas-Ponce endocrinogenesis atlas (E12.5-E15.5), but that is to be
 confirmed from the source, not asserted.
 
+### 7.13 Pancreas accession confirmed, and two things it changes
+
+**Traced, not assumed.** `tacc/prepare.slurm` builds pancreas with
+`app_search_20261117/06_prepare_tacc.py --dataset pancreas`, whose `pancreas()` reads
+`data/pancreas_gse132188/`. On TACC that directory holds exactly two deposited files, both dated 2019-07-01:
+
+| file | bytes | md5 |
+|---|---|---|
+| `GSE132188_adata.h5ad.h5` | 333,642,690 | `10a2d9f0cbbb83860fe10428d977da52` |
+| `GSE132188_RAW.tar` | 430,428,160 | `dfd46089b8bff25e338f7542e2cefba1` |
+
+`filelist.txt` names the four per-stage archives inside the RAW tar - `GSM3852752_E12_5`, `GSM3852753_E13_5`,
+`GSM3852754_E14_5`, `GSM3852755_E15_5` - which is exactly what the prepare script opens.
+
+**The series, from NCBI E-utilities** (`esummary db=gds id=200132188`; the GEO HTML page is behind a bot check and
+was not read):
+
+- **GSE132188**, "Comprehensive single-cell mRNA profiling reveals a detailed roadmap for pancreatic
+  endocrinogenesis", *Mus musculus*, 10X, 4 samples, GPL21103, BioProject PRJNA546282, SRA SRP200419.
+- Summary, verbatim: "single-cell RNA-seq (10X) data from 4 embryonic stages (E12.5-15.5) of pancreatic epithelial
+  cells from Neurogenin3 (Ngn3)-Venus fusion (NVF) homozygous mice. **Endocrine progenitor cells (NVF+) were
+  enriched by FACS cell sorting.**"
+- Samples GSM3852752-5, titled E12_5, E13_5, E14_5, E15_5 - matching `filelist.txt`.
+- Publications linked to the series: **PMID 31160421**, Bastidas-Ponce A ... Bakhti M, *Development* 2019,
+  doi 10.1242/dev.173849 - the series' own paper; and **PMID 39843746**, Klein D ... Theis FJ, *Nature* 2025,
+  doi 10.1038/s41586-024-08453-2, "Mapping cells through time and space with moscot".
+
+So the annotation we call `cell_type` is the authors' `clusters_fig6_broad_final` and `cell_type_fine` is
+`clusters_fig6_fine_final`, read from the authors' own h5ad (`06_prepare_tacc.py:273`), with raw counts taken
+from the RAW tar and matched by barcode and stage. The prepare-time checks are in the log of job 1254485: the
+obs-suffix-to-day crosstab is diagonal, and **every one of the authors' cells was matched** - 10,790 / 5,042 /
+9,633 / 10,886 of 11,183 / 5,167 / 10,188 / 11,439 raw barcodes, the difference being the authors' own QC. The
+three units use all of them, `source_priority_kept = 0`, no cap.
+
+**Two consequences for the plan, both found by this check.**
+
+1. **The composition is of a FACS-enriched population, not of the pancreas.** NVF+ endocrine progenitors were
+   sorted for. The argument in 7.12 - that Multipotent falls 1,113 -> 1 and Tip 2,753 -> 6 while Alpha, Beta and
+   Mature Acinar appear - is a statement about **this sorted dataset's composition**, which is still the
+   independent evidence the rejection agrees with, but it is **not** a measurement of what the embryonic pancreas
+   contains. Any figure must say so, and must not claim a developmental loss rate.
+2. **This dataset is one of moscot's own demonstration datasets.** Choosing it for Figure 5 puts a ConfidenceOT
+   result directly beside a published OT analysis of the same cells. That is an opportunity - independent OT
+   evidence exists to compare against - and a risk, and it is the user's call, not ours.
+
 ### 7.8 Code and status
 
 - `lineage_validation/app_full_20261220/04_franca_pdx_convert.py` — deposit → one h5ad per GSM, with the audit.
