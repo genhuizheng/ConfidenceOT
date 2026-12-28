@@ -639,6 +639,40 @@ Nothing downstream read a fit before the fit existed.
 | group flow tables | written for `author_cluster`, `condition`, `dose_mg_kg`, `gsm`, `is_g1`, `replicate`, `sample` on every unit |
 | DEG / GSEA | franca_per 98 DEG groups and 129 GSEA runs; franca_res 52 and 68. All completed |
 
+**Which cells entered what.** Checked in the code and in the fits, not asserted.
+
+| step | cells used | source |
+|---|---|---|
+| `01_prepare.py` | **every** QC-passed deposited cell; no cap, no subsample, no label-first selection | the standing project rule (user, 2026-12-16) |
+| `02_ot.py` coords and **fit** | **every** cell of both sides of every unit. `n_source` / `n_target` in each `fit.json` equal the condition totals, which equal the deposit: 8,757 and 26,005 | frozen configuration |
+| `02_ot.py` **calibrate** | `min(2000, N, M)` cells **per side**, drawn without replacement at a fixed seed, for the within-side split null only | `02_ot.py:147`, identical in all 17 applications and in the Splatter benchmark that selected the configuration |
+| `10_application_tables.py`, joint UMAP, DEG, GSEA | every cell; `cells.json` records `"subsample": "none"` and `cells.tsv.gz` has 8,757 and 26,005 rows | frozen recipe |
+| `11_franca_pdx_figure.py` | every cell. The only `permutation` calls set draw order so no condition is painted last; they select nothing | this figure |
+
+**The calibration subsample, declared in full.** It does not choose which cells are fitted - it estimates the
+within-side null that fixes the single rejection-cost scalar. But the larger side is subsampled in **every** unit,
+and heavily in the resistance units:
+
+| unit | source cells -> null | target cells -> null |
+|---|---|---|
+| per_V_to_D1 | 2,678 -> 1,754 (66%) | 1,754 -> 1,754 (100%) |
+| per_V_to_D2 | 2,678 -> 1,557 (58%) | 1,557 -> 1,557 (100%) |
+| per_V_to_D3 | 2,678 -> 1,169 (44%) | 1,169 -> 1,169 (100%) |
+| per_V_to_D4 | 2,678 -> 1,599 (60%) | 1,599 -> 1,599 (100%) |
+| per_D1_to_D2 | 1,754 -> 1,557 (89%) | 1,557 -> 1,557 (100%) |
+| per_D2_to_D3 | 1,557 -> 1,169 (75%) | 1,169 -> 1,169 (100%) |
+| per_D3_to_D4 | 1,169 -> 1,169 (100%) | 1,599 -> 1,169 (73%) |
+| res_V_to_R1 | 6,421 -> 2,000 (31%) | 3,836 -> 2,000 (52%) |
+| res_V_to_R3 | 6,421 -> 2,000 (31%) | 9,893 -> 2,000 (**20%**) |
+| res_R1_to_R3 | 3,836 -> 2,000 (52%) | 9,893 -> 2,000 (**20%**) |
+| res_R3V_to_R3 | 5,855 -> 2,000 (34%) | 9,893 -> 2,000 (**20%**) |
+
+So the rejection cost of the four resistance units - including the three with a closed gate and the 0.6-0.7%
+effective couplings - rests on a null estimated from a fifth to a half of each side. That is the frozen method's
+own cap, used identically in the benchmark that selected the configuration, and it is **not** changed here: moving
+it after seeing these results would be exactly the post-hoc tuning this project forbids. It is recorded as a
+standing limitation of every number that depends on the rejection cost.
+
 **Calibration flags, reported rather than filtered.** `selection_status` is `smallest_jointly_feasible` and
 `feasible_cost_found` is true on all 11; the within-side raw acceptance reached 0.9895-0.9929 per side. But
 `calibration_valid` is **false on all 11**, `m4r_validation_clean` false on all 11, and `m4e_inference_valid` false
