@@ -673,6 +673,68 @@ own cap, used identically in the benchmark that selected the configuration, and 
 it after seeing these results would be exactly the post-hoc tuning this project forbids. It is recorded as a
 standing limitation of every number that depends on the rejection cost.
 
+**What the calibration null actually is.** Read from `src/confidenceot/calibration.py`, not from memory.
+
+```
+ one side's coordinates E_X   N x 50, unit rows, cosine geometry
+     |
+     |  rng.choice(N, limit, replace=False), limit = min(2000, N, M)        02_ot.py:147-148
+     v
+ limit cells of that side
+     |
+     |  10 replicates, each with its own generator  seed*1009 + r*9173 + 41
+     |    permute, split at limit//2  ->  TWO DISJOINT HALVES, left and right
+     |    null cost = squared_euclidean(left, right) / observed_scale
+     v
+ 10 null cost matrices per side, each (limit//2 x limit//2)     resistance: 1000 x 1000
+     |
+     +--> source 5 + target 5  =  10 CALIBRATION nulls
+     +--> source 5 + target 5  =  10 VALIDATION nulls, held out
+     |
+     |  grid: 5 geometric points spanning the nulls' own per-cell matching losses
+     |  for each candidate c: fit M4-E on the 10 calibration nulls, average the
+     |                        source and target RAW acceptance
+     |  feasible = source acceptance >= 0.99 AND target acceptance >= 0.99
+     |  refine   = joint bisection; 15 points were evaluated per unit here
+     |  choose   = the SMALLEST feasible c      selection_status smallest_jointly_feasible
+     v
+ rejection cost c        res_V_to_R3: 0.5559
+     |
+     |  second opinion: re-fit the 10 HELD-OUT nulls with M4-R at that c
+     v
+ validation acceptance   res_V_to_R3: source 0.9895, target 0.9905
+                         source below 0.99 -> m4e_inference_valid false, unit kept
+```
+
+**Why two halves of one side rather than a rotation.** The package's own docstring gives the reason: a rotation
+null destroys cross-side correspondence but preserves every point's distance to its own cloud centre, and radial
+position is exactly what the binary gate thresholds - so a rotation null cannot tell a homogeneous cloud from a
+real correspondence, and calibrating against it puts the rejection cost below the median observed cost and rejects
+nearly everything. Two disjoint halves of one sample contain **no incompatible cells by construction** and carry
+that sample's own depth, detection breadth and dropout dispersion. Requiring that those halves be *accepted* at
+0.99 therefore absorbs both nuisances and yields a threshold a genuinely homogeneous population passes.
+
+**The in-silico benchmark used the same procedure.** The Splatter fits of the configuration selection run through
+`wfull_min_rerun.run_task`, which recalibrates with `cancer_metastasis/02_run_pair.py` - the same
+`within_side_null_costs` and `calibrate_confidence_cost`, `within_side_split`, acceptance 0.99, 5 calibration + 5
+validation replicates, grid 5.
+
+| | in silico (Splatter, config selection) | this application |
+|---|---|---|
+| null | `within_side_split`, two disjoint halves of one side | identical |
+| replicates | 5 calibration + 5 validation | identical |
+| acceptance requirement | source and target raw acceptance >= 0.99 | identical |
+| selection | smallest jointly feasible cost, joint bisection | identical |
+| cap on cells entering the null | `--calibration-max-cells` default **2000** | the same 2000, hard-coded |
+| side size | N = 5,000 per side, so the null sees **2,000 of 5,000 = 40%** | persistence 44-100%, **resistance 20-52%** |
+
+**The one scope difference, named rather than smoothed over.** The configuration was selected with a null that saw
+40% of each side. In the resistance units it sees **20%** of a 9,893-cell side. The procedure is the same; the
+coverage is not. Nothing was done about it: the cap is part of the frozen method, and lowering or raising it after
+seeing these results would be the post-hoc tuning this project forbids. It is recorded as a standing limitation of
+every number that depends on the rejection cost, and it is one reason the three closed-gate units are reported as
+informative nulls rather than as measurements.
+
 **Calibration flags, reported rather than filtered.** `selection_status` is `smallest_jointly_feasible` and
 `feasible_cost_found` is true on all 11; the within-side raw acceptance reached 0.9895-0.9929 per side. But
 `calibration_valid` is **false on all 11**, `m4r_validation_clean` false on all 11, and `m4e_inference_valid` false
