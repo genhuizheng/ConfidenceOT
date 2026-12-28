@@ -1154,3 +1154,108 @@ must not be read that way, and the caption says so.
 **Nothing here is called lineage tracing.** The OT links expression states between two tumours collected at
 different times; it does not follow a cell to its descendant.
 
+
+### 8.8 Figure 3, NBT-style pass (2026-12-28)
+
+User: the design of 8.7 is right but the figure is not NBT style. Same data, same panels; `22_zebrafish_fig3_nbt.py`
+(imports 21_), output `results/app_full_20261220/figures/zebrafish_nbt/{N1..N5,final}/`. Rules applied from the
+nbt-figure-style skill: one bold lower-case letter per panel, no sub-numbering; short titles, every definition moved to
+the caption, no paragraphs in the figure; frameless untitled keys next to the panel that first uses an encoding; type
+only from the nbt_style scale (ticks 5.8, labels and titles 6.4, annotations 5.2, nothing under 5.0); left / bottom
+spines, no grid, 0.55 pt lines and box outlines; UMAPs unframed with one UMAP1 / UMAP2 glyph, zooms with a thin
+neutral frame; gene symbols italic; rows share left margins. Fibroblast states named by a gene are labelled with the
+gene alone, in italic, under a "fibroblast states" bracket in the b key.
+
+Letters (8.7 → 8.8): a design; b joint UMAP (b1); c calls per pair and side (b2); d fibroblast alluvial (b3);
+e rejected % per fibroblast state (d1); f fibroblast rows of the transition matrix with denominators (c); g 7 dpi
+*col12a1a* fibroblasts (d2); h markers (d3); i heart-level volcano (d4); j heart-level hallmark GSEA (d5); k program
+scores per heart (d6).
+
+| Version | Problems found and changed |
+|---|---|
+| N1 | mathtext italic set the digits of *col11a1a* upright; rows 4 and 5 overlapped (g counts on the i title, h key on the j title); f colour bar off the page; k label "estrogen early" clipped |
+| N2 | italics by fontstyle (state labels = gene symbol), titles with a gene built from an italic and a roman text; rows re-budgeted; colour bar moved. Left: g title on the g subtitles, h title on the *postnb* title, a gap above e, b key gave no hint that the gene labels are fibroblast states |
+| N3 | g title raised, h title dropped (the gene titles carry it), e moved up, bracket added; the bracket sat too far right |
+| N4 | bracket next to the labels; key dots drawn as ellipses (radius in figure-width units on a non-square page) |
+| N5, final | true circles (Ellipse with width / height in their own units); nothing left |
+
+**Caption, Figure 3 (supersedes 8.7).** **a**, Design: zebrafish ventricle cryoinjury, untreated arm (Hu et al., Nat.
+Genet. 2022); cells and hearts per time point; arrows, the three consecutive pairs fitted with ConfidenceOT-UOT under
+the frozen configuration on every author QC cell (per-pair rejection, coupling mass and calibration in Fig. S3a).
+**b**, Joint UMAP of all 140,379 cells (CP10k, log1p, 2,000 HVGs, 50 PCs, 15 neighbours, min_dist 0.3, seed 0; display
+only, not used by OT), author cell types; fibroblast states are labelled by the gene they are named after. **c**,
+Retained and rejected cells per pair (rows) and side (columns). **d**, Fibroblast states over time: per time point, its
+fibroblasts as target of the previous pair (left bar) and as source of the next (right bar); segment, the state's share
+of the time point's fibroblasts, solid retained, hatched rejected; number, % of the bar rejected. Bands, retained→
+retained coupling mass between fibroblast states (rebuilt from the fitted potentials, summed over cells); each end is
+that mass as a share of all retained→retained mass leaving (source) or entering (target) the state, times the state's
+retained share, so the unbanded part of a retained segment is mass exchanged with other cell types (f). **e**, Rejected
+fraction of each fibroblast state per pair and side (%); hatched, fewer than 10 cells. **f**, Share of each fibroblast
+state's retained→retained coupling mass by target group (rows sum to 1), with the % of the state's cells retained and
+the state's % of the pair's retained→retained mass. **g**, 7 dpi *col12a1a* fibroblasts on the fixed UMAP as target of
+3→7 dpi and as source of 7→30 dpi. **h**, Expression on the same zoom (log1p CP10k, 0 to the 99th percentile in the
+zoom); genes: exported markers with heart-level FDR < 0.05 in i, two per direction. **i**, Pseudobulk DESeq2, rejected vs
+retained 7 dpi *col12a1a* fibroblasts as source of 7→30 dpi, paired by heart (5 hearts with ≥ 10 cells in both groups),
+BH FDR; labels, the three lowest FDR per direction and the genes of h. **j**, Hallmark GSEA (gseapy prerank on the Wald
+statistic, ZFIN orthologs) for the two 7 dpi *col12a1a* contrasts, heart level; the 15 sets at FDR < 0.05 in the 7→30
+contrast. **k**, Program scores (scanpy score_genes) averaged per heart, retained vs rejected, for the 5 hearts of i,
+centred and scaled per program; n/5, hearts with rejected > retained; programs, the two highest and two lowest NES
+among the FDR < 0.05 sets of j. Rejection denotes no reliable transcriptional counterpart in the paired time point under
+this model; it does not denote cell death or a new population, and OT correspondence is not lineage. Ctrl→3 and 3→7 dpi
+did not reach the 0.99 held-out acceptance (Fig. S3a).
+
+### 9.7 The four rendered iterations, and what each one changed
+
+Every version was rendered to PDF and PNG and looked at; nothing below was changed on the strength of reading the
+code alone. Outputs in `results/app_full_20261220/figures/ltl331/<version>/` (gitignored), with
+`source_data/` and `figure_provenance.json` beside each.
+
+| Version | Checked | Found, and fixed in the next version |
+|---|---|---|
+| V1 | data correctness, cell-id alignment, agreement with the paper | **Data correct**: the 14 rejected fractions printed on panel c equal `gates_per_side.tsv` to the percent, the seven active masses equal `fit.json`, the state colouring reproduces the published composition. **Layout broken**: panel e was drawn on top of panel d, d's titles collided with each other, ~1.1 in of dead space above f, f's columns were in alphabetical order (`w0-2, w12-16, w16-20R, w2-4, ...`) rather than the experiment's, and three labels ran off the sheet |
+| V2 | biological narrative, UMAP layout, logic between panels | Layout rebuilt as explicit top-down blocks, so no two panels can collide; f's columns ordered by the experiment; a second links panel added so that an open gate and a near-empty one are shown side by side. **Found**: the twelve panels of e each had their own colour range but shared one colour bar, which asserts a scale that is not drawn; the c key had drifted next to d; "no mass" and "share 0" were both white in d |
+| V3 | the encodings themselves | Shared colour bar on e removed and each panel's 1st-99th percentile range printed in its own corner; "no mass" in d given its own grey with a key entry. **Found**: the c key now overlapped d's title, and e's second title line was clipped at the right edge |
+| V4 | final legibility pass | c's key moved into the free space beside its own bottom row; e's title split over two lines inside the sheet. No overlap, no clipping, every encoding keyed once |
+
+### 9.8 Figure 4 caption
+
+**Figure 4. ConfidenceOT on the LTL331 patient-derived xenograft model of neuroendocrine transdifferentiation.**
+All panels use the 51,726 cells of GSE297328 with no subsampling, the frozen application configuration
+(`ranknm512-expected|none|scale|cos|pca50`, W_full coordinates, symmetric min MNN gate, ConfidenceOT-UOT M4-E,
+epsilon 0.1, lambda 1, within-side split null, acceptance 0.99), and one joint UMAP computed once over all cells
+(CP10k, log1p, 2,000 Seurat HVGs, 50 PCs, umap-learn with 15 neighbours and min_dist 0.3, seed 0) and reused
+without recomputation.
+**(a)** Design. LTL331, 11th generation, grafted under the kidney capsule of NOD-SCID hosts; the host is
+castrated and tumours are collected at eight time points, two of them after relapse (20 and 22 weeks, marked R).
+Cell numbers are those passing the authors' quality control, which was applied before deposit. **One tumour was
+collected per time point, so the design contains no biological replicate.** Arrows: the seven adjacent-pair OT
+fits; a middle time point enters two of them, as target of one and source of the next.
+**(b)** The joint UMAP coloured by the authors' states. The 18 published clusters are grouped as AR-high PRAD
+(11, 15), AR-low PRAD (0, 2, 4, 5, 6, 8, 12, 16), the intermediate AR-low / NE-low cluster (17) and NEPC
+(1, 3, 7, 9, 10, 13, 14), quoted from Sar et al., bioRxiv 2025.04.25.650369v2; the Genome Medicine version of
+that paper could not be retrieved while this figure was made and its annotation is not assumed to be identical.
+Below, the same UMAP with one time point highlighted at a time.
+**(c)** Retained and rejected cells of every pair and side. Each middle time point appears twice with two
+independent gates, which are never merged: for example 12 weeks is 29% rejected as the target of 8->12 and 79%
+rejected as the source of 12->16. The percentage is rejected cells over that side's cells.
+**(d)** Correspondence between states. For each pair, the retained-to-retained transported mass between the four
+states, normalised within each source state; grey marks a source state that transports no mass at all. Above each
+matrix: whether the MNN **correction** gate is open - it decides only whether the local displacement correction is
+applied, and is open for 2->4 weeks alone - and the active mass, the total retained-to-retained mass. A red frame
+marks the pairs whose active mass is below 0.10, a threshold stated before the figure was drawn; for those pairs
+the correspondence is effectively empty and is shown as such rather than drawn as a transition. Below, the 120
+largest real retained-to-retained links for one pair with an open gate and high active mass (2->4 weeks, 0.604)
+and one with a closed gate and almost none (16->20 weeks, 0.015). **These links are optimal-transport
+correspondences between two tumours collected at different times; they are not lineage tracing, and a high
+rejected fraction is a statement about correspondence in this geometry, not about cell death or the loss of a
+population.**
+**(e)** Molecular evidence on the same UMAP: the AR axis (AR, KLK3), neuroendocrine markers (NCAM1, CHGA), the
+two NE subtype factors (ASCL1, FOXA2), EMT genes (VIM, SNAI2), and the authors' UCell panels scored with
+`scanpy.tl.score_genes` (ctrl_size 50, 25 bins, seed 0). Each panel is scaled to its own 1st-99th percentile,
+printed in its corner; there is deliberately no shared colour bar.
+**(f)** Hallmark GSEA of rejected against retained cells, within one time point, one pair side and one author
+cluster, for the clusters the paper places at the centre of the transition. Dots mark FDR < 0.05.
+**This is a cell-level, exploratory comparison: with one tumour per time point there is no replicate-level test,
+`deg_pseudobulk` is empty by design rather than by failure, and no claim here is a statement about tumours in
+general.**
+
