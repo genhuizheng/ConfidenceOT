@@ -114,6 +114,18 @@ CELEGANS_MARKERS = (
     "lin-26", "dpy-7", "col-12", "elt-3", "nhr-25", "egl-18", "unc-86", "ttx-3", "che-2", "osm-6", "unc-119", "rab-3",
     "sox-2", "lin-32", "hlh-2", "pes-10", "cey-1", "pgl-1", "glh-1", "mex-5", "cnd-1", "nmy-2")
 
+PANCREAS_MARKERS = (
+    # GSE132188, Bastidas-Ponce et al., Development 2019: the lineage markers that define the clusters of their
+    # Fig. 6 annotation, which is the label column used here (clusters_fig6_broad_final).
+    # multipotent / tip / trunk epithelium
+    "Pdx1", "Sox9", "Nkx6-1", "Ptf1a", "Hnf1b", "Spp1", "Krt19", "Cpa1", "Cela1", "Cela2a", "Prss2",
+    # endocrine progenitors and the Fev+ transition
+    "Neurog3", "Btbd17", "Fev", "Neurod1", "Pax4", "Isl1", "Chga", "Chgb",
+    # endocrine fates
+    "Ins1", "Ins2", "Gcg", "Arx", "Irx2", "Sst", "Hhex", "Ghrl", "Ppy", "Pyy",
+    # proliferation
+    "Mki67", "Top2a", "Ccnb1", "Pcna")
+
 FRANCA_MARKERS = (
     # Fig. 4f of the paper (pdx_per.R genes_to_show, line 528)
     "SOX17", "PAX8", "WT1", "KRT8", "CDKN2A", "IFI6", "IFI27", "IFITM3", "VIM", "CD44", "SMAD3", "DDIT4", "CITED2",
@@ -223,6 +235,16 @@ DATASETS = {
         id_col=None, labels=("all",), keep=("GSM", "stage", "condition"),
         replicate=lambda o: o["GSM"].astype(str), replicate_name="GSM",
         mito_prefix="mt-", markers=SCHIEBINGER_MARKERS, orthologs=False, programs_format="gmx"),
+    "pancreas": dict(
+        # GSE132188 (Bastidas-Ponce et al., Development 2019): four embryonic stages of pancreatic epithelium from
+        # Ngn3-Venus fusion mice, with NVF+ endocrine progenitors enriched by FACS - so the composition is that of
+        # a sorted population, not of the embryonic pancreas. One sample per stage, hence no replicate.
+        ot="pancreas", manifest="pancreas",
+        pairs=tuple((f"E{a}-E{b}", f"Pancreas_E{a}_to_E{b}", f"E{a}", f"E{b}")
+                    for a, b in (("12.5", "13.5"), ("13.5", "14.5"), ("14.5", "15.5"))),
+        id_col=None, labels=("cell_type", "cell_type_fine"), keep=("day", "proliferation"),
+        replicate=None, replicate_name="sample", mito_prefix="mt-", markers=PANCREAS_MARKERS,
+        orthologs=False),
     "celegans": dict(
         ot="celegans", manifest="celegans",
         pairs=tuple((f"{a}-{b}", f"Celegans_{a}_to_{b}", a, b) for a, b in zip(
