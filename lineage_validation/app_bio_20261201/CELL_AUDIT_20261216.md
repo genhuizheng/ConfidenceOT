@@ -835,14 +835,16 @@ of `20_zebrafish_figure.py`); output `results/app_full_20261220/figures/zebrafis
 | V2 | b3 width = share of the state's own mass, labels; layout re-budgeted | b3 arrows still crowded inside the fibroblast cluster, labels overlapping; d1 hatch unexplained; d6 "n/5" unexplained; d5 column titles overlapping; empty band between rows 4 and 5 |
 | V3 | b3 redrawn as a state-level graph (time columns x state rows); keys for hatch and d6; b2 key below b2 | b3 readable; edges from < 10 retained source cells dashed. Labels on edges still touched lines; c title collided with pair titles |
 | V4 | b3 labels on a white chip | "endocardium" row label touched the c title; c pair titles on the denominator headers |
-| V5, final | spacing | none left |
+| V5 | spacing | none left (b3 as a state graph) |
+| V6 (user 2026-12-28: b3 should be a bar plot, as the Splatter L5 / LTL331 flow figure) | b3 redrawn with `flow()` of `realdata_benchmark/v3_grid/figures/pdx_figures.py`: per time point two stacked bars over fibroblast cells (target of the previous pair, source of the next), solid retained / hatched rejected, bands = retained→retained mass between fibroblast states | band ends divide by ALL mass leaving / entering the state (every target group counted), so the unbanded part of a retained segment is mass exchanged with non-fibroblast groups (nppc → endocardium), not re-normalised inside the fibroblast block. Time labels touched the c title |
+| V7, final | spacing | none left |
 
 **Supplementary Fig. S3 iterations.** S1: table header on its first row, no GSEA key, no d keys. S2: keys added; GSEA
 key collided with the d title, d5 title clipped. S3: d3 counts on the key row, volcano label on the *sox10* panel.
 S4 = final.
 
-**Display rules declared in the figure (none removes data).** b3: one edge per state and pair, to the target group with
-the largest share; dashed when the state has fewer than 10 retained source cells. d1: hatched when fewer than 10 cells.
+**Display rules declared in the figure (none removes data).** b3 (final): no selection, every fibroblast-to-fibroblast band
+is drawn. d1: hatched when fewer than 10 cells.
 d3: exported markers (the 70-gene panel of `10_application_tables.py`) with heart-level FDR < 0.05, two per direction,
 excluding the state's own label gene; genes outside the panel (e.g. *rbp4*, *timp2b*) are not in `cells.tsv.gz` and are
 shown only in the volcano. d5: the 15 sets at FDR < 0.05 in the 5-heart test; all 50 for every row and both levels in S3c.
@@ -851,10 +853,13 @@ shown only in the volcano. d5: the 15 sets at FDR < 0.05 in the 5-heart test; al
 cells and hearts per time point; arrows, the three consecutive pairs fitted with ConfidenceOT-UOT under the frozen
 configuration on every author QC cell (per-pair rejection, coupling mass and calibration in Fig. S3a). **b1**, Joint UMAP
 of all 140,379 cells (CP10k, log1p, 2,000 HVGs, 50 PCs, 15 neighbours, min_dist 0.3, seed 0; display only, not used by
-OT), author cell types. **b2**, Retained and rejected cells per pair (rows) and side (columns). **b3**, For each
-fibroblast state and pair, the target group receiving the largest share of the state's retained→retained coupling mass
-(coupling rebuilt from the fitted potentials and summed over cells); edge width and label, that share; dashed, fewer
-than 10 retained source cells. **c**, The full fibroblast rows: share of each state's retained→retained mass by target
+OT), author cell types. **b2**, Retained and rejected cells per pair (rows) and side (columns). **b3**, Fibroblast
+states over time: per time point, its fibroblasts as target of the previous pair (left bar) and as source of the next
+(right bar); segment, the state's share of the time point's fibroblasts, solid retained, hatched rejected; number, % of
+the bar rejected. Bands, retained→retained coupling mass between fibroblast states (rebuilt from the fitted potentials,
+summed over cells); each end is that mass as a share of all retained→retained mass leaving (source) or entering
+(target) the state, times the state's retained share, so the unbanded part of a retained segment is mass exchanged
+with other cell types (c). **c**, The full fibroblast rows: share of each state's retained→retained mass by target
 group (rows sum to 1), with the fraction of the state's cells retained and the state's share of the pair's
 retained→retained mass. **d1**, Rejected fraction of each fibroblast state per pair and side; hatched, fewer than 10
 cells. **d2**, 7 dpi *col12a1a* fibroblasts on the fixed UMAP as target of 3→7 dpi and as source of 7→30 dpi.
@@ -874,3 +879,160 @@ and of the pair's total (bottom). **c**, Hallmark GSEA for every fibroblast and 
 heart-level pseudobulk ranking (top) and cell-level Wilcoxon ranking, exploratory (bottom); blank, fewer than 15 genes
 of the set ranked. **d**, Myelin cells, exploratory: location, zoom, retained / rejected per pair and side, markers,
 heart-level pseudobulk at 7 dpi as target of 3→7 dpi (3 hearts; 1 gene at FDR < 0.05).
+
+## 9. LTL331 prostate PDX, GSE297328, Figure 4 (2026-12-28)
+
+### 9.1 Which paper this is, and what could not be read
+
+The dataset is Sar et al., *Genome Medicine* 2026, doi `10.1186/s13073-026-01806-8`, deposited as GSE297328.
+
+**The published article could not be read while this section was written.** Springer returned HTTP 503
+("Backend is unhealthy") for the article, for the BMC mirror, through the DOI resolver, and for every
+`static-content.springer.com` supplementary URL probed (MOESM1-4, three extensions each, 12 of 12 refused); the
+same 503 came back in a real browser. PubMed, PMC and Europe PMC hold no record of the DOI. GEO's own page is
+behind a bot challenge, but its metadata was read instead from `ftp.ncbi.nlm.nih.gov` (`GSE297328_family.soft.gz`),
+which is not.
+
+**The annotation therefore comes from the matching preprint: Sar et al., bioRxiv `10.1101/2025.04.25.650369`,
+version 2, posted 2025-04-29** (the user supplied the PDF). It is the same study: same title, same author list
+lead, and the same dataset — 51,726 cells, 8 time points, 18 clusters, all three verified against the deposit
+below. Every figure panel that uses a state name carries the preprint as its source. **The published version is
+not assumed to be identical**; when the article becomes reachable, the state map and the claim table are to be
+re-checked against it before the caption is finalised.
+
+A second preprint was considered and **rejected as a source**: Ni et al., bioRxiv `10.1101/2025.05.14.653660`
+("RUNX1T1 as an early driver"), same model and overlapping authors, but a different analysis — **30,351 cells,
+seven time points, fifteen clusters (0-14)**. Its cluster numbers do not refer to the same objects as ours, so
+none of them is used. Its biology (two-step model, ASCL1-high before FOXA2-high, RUNX1T1) may be cited as
+published background, never as a measurement on these 51,726 cells.
+
+### 9.2 Design and QC
+
+From `!Series_overall_design` and the sample records of GSE297328, and the preprint Methods:
+
+| | |
+|---|---|
+| Model | LTL331 PDX, **11th generation**, grafted under the **kidney capsule of NOD-SCID mice** |
+| Intervention | **host castration**; tumour regresses ~75% by week 4, relapses at week 20 |
+| Sampling | preCx and 2, 4, 8, 12, 16 weeks post-castration; two relapsed tumours at 20 and 22 weeks |
+| Tumours | **one tumour per time point** (GSM titles say tumor 1 or tumor 2; there is no biological replicate) |
+| Chemistry | 10x Chromium Single Cell 3' v3.1, ~10,000 cells loaded, 47,760 reads/cell |
+| Instrument | NextSeq 550 and DNBSEQ-G50 (**the platform differs between samples** - a batch confound, recorded, not corrected) |
+| Alignment | Cell Ranger 6.0.0 against GRCh38 (Ensembl 90) + GRCm38; **only cells with > 80% human reads kept**; `aggr` without normalisation |
+| Clustering | Seurat 4.1.1 defaults, top 50 PCs, `FindNeighbors` / `FindClusters`; the obs column is `RNA_snn_res.0.4`, i.e. **resolution 0.4**, and it is identical to `seurat_clusters` cell by cell |
+| Batch correction | **none on LTL331**. Harmony appears in the Methods only for the two public patient cohorts (Gao, Li) |
+
+Every filter between the sequencer and the OT, with the source of each threshold:
+
+| step | cells | genes | threshold source |
+|---|---|---|---|
+| Cell Ranger output | not deposited | - | - |
+| human-read fraction > 80% | not deposited | - | authors, `!Series_overall_design` |
+| genes in < 10 cells dropped | - | - | authors, same text |
+| mito < 25%, log-UMI and gene count within 3 MAD of the median, >= 1,000 UMI | **51,726** | 29,622 in our matrix | authors, same text |
+| `01_prepare.py` -> 8 condition sides | 51,726 | unchanged | **no filter applied here** |
+| `02_ot.py` -> 7 units | 51,726 | unchanged | **no filter applied here** |
+
+**No QC of our own is applied**: no cell filter, no gene filter, no doublet removal, no cap, no subsample. The
+authors' own doublet removal (to 49,568 cells) was their sensitivity analysis and is not in the deposit. Per time
+point the cells are preCx 1,661 | 2 wk 6,004 | 4 wk 5,264 | 8 wk 1,139 | 12 wk 12,863 | 16 wk 3,987 | 20 wk (R)
+1,355 | 22 wk (R) 19,453, and these are exactly the `n_source` / `n_target` of the seven fitted units.
+
+### 9.3 The 18 clusters, and the paper's own claims re-checked on our input
+
+`22_ltl331_annotation_check.py` reads `analysis/ltl331/cells.tsv.gz` - the same table the figure reads - applies the
+preprint's grouping and recomputes every composition statement. The grouping is quoted from the preprint Results,
+not inferred:
+
+| State | Clusters | Verbatim source |
+|---|---|---|
+| AR-high PRAD | 11, 15 | "(1) ARhigh PRAD clusters (11 and 15): Dominated the preCX tumor (80%)" |
+| AR-low PRAD | 0, 2, 4, 5, 6, 8, 12, 16 | "(2) ARlow PRAD clusters (0, 2, 4, 5, 6, 8, 12, and 16)" |
+| Intermediate (AR-low / NE-low) | 17 | "(3) Intermediate cluster (17): Emerged at 8-12 weeks postCX." |
+| NEPC | 1, 3, 7, 9, 10, 13, 14 | "(4) NEPC clusters (1, 3, 7, 9, 10, 13, and 14): Absent in the preCX tumor" |
+
+**Result: 21 of 22 checkable claims agree.** Cell count 51,726, 18 clusters, 8 time points, 10 PRAD and 7 NEPC
+clusters, preCx cluster 11 = 62.9% (paper 63%) and cluster 15 = 15.4% (paper 15%), AR-high = 78.2% of preCx (paper
+80%), eight of ten PRAD clusters present at preCx, no NEPC cell at preCx, no AR-high cell at 2 weeks, cluster 17
+first seen at 8 weeks, cluster 10 by 8-12 weeks, and the dominant cluster at each of the eight time points is
+11 / 2 / 2 / 0 / 0 / 4 / 10 / 1 exactly as published.
+
+**The one disagreement, reported and kept:** the preprint says the dominant cluster constitutes "50% or more of
+the tumor" at any given time. Recomputed, three time points fall just below: 2 wk 48.5%, 4 wk 48.5%, 22 wk (R)
+48.0%. The other five are 57.6-76.0%. One further claim is a range ("0.4% to 13%" for the minor preCx clusters;
+ours 0.5%-13.4%) and is recorded without a pass or fail, because no tolerance for it was stated in advance.
+
+**Two things the preprint leaves open, recorded rather than resolved.** Table 1's seven GEPs cover 16 clusters:
+**clusters 2 and 17 belong to no GEP**. And **cluster 12** is listed in the Results text among the ARlow PRAD
+clusters while Table 1 places it in GEP4, "PRAD ARhigh clusters from preCX tumor: 11, 12, 15". The state map
+follows the Results text and carries the Table 1 assignment beside it in `STATE_MAP.tsv`.
+
+### 9.4 The two gates, which are different things
+
+| unit | nS | nT | converged | MNN obs | ref | dis | **MNN correction gate** | source rejected | target rejected | active mass |
+|---|---|---|---|---|---|---|---|---|---|---|
+| preCx -> 2 wk | 1,661 | 6,004 | yes | 0.144 | 0.990 | 0.419 | **closed** | 0.786 | 0.615 | 0.076 |
+| 2 -> 4 wk | 6,004 | 5,264 | yes | 0.639 | 0.986 | 0.461 | **open** | 0.107 | 0.059 | 0.604 |
+| 4 -> 8 wk | 5,264 | 1,139 | yes | 0.255 | 0.975 | 0.456 | **closed** | 0.588 | 0.263 | 0.217 |
+| 8 -> 12 wk | 1,139 | 12,863 | yes | 0.162 | 0.988 | 0.494 | **closed** | 0.241 | 0.293 | 0.382 |
+| 12 -> 16 wk | 12,863 | 3,987 | yes | 0.127 | 0.979 | 0.497 | **closed** | 0.786 | 0.463 | 0.095 |
+| 16 -> 20 wk (R) | 3,987 | 1,355 | yes | 0.076 | 0.989 | 0.387 | **closed** | 0.957 | 0.594 | **0.015** |
+| 20 -> 22 wk (R) | 1,355 | 19,453 | yes | 0.085 | 0.997 | 0.679 | **closed** | 0.511 | 0.178 | 0.294 |
+
+Read from the seven `fit.json` directly. All seven converged on both loops, `cycle` false, `criterion_a.problems`
+empty, and the gates are the dense ones; dense and blockwise differ in no gate decision.
+
+**The "open / closed" column is the MNN correction gate**: `open = ref > dis and obs > dis`, and it decides only
+whether the local displacement correction is applied to the target coordinates. **It is not the per-cell rejection
+gate.** The rejection columns come from the ConfidenceOT-UOT fit itself and exist for every unit, open or closed.
+Six of seven closed means the correction was applied once, and the fits are otherwise unaffected.
+
+**What a small active mass does and does not mean.** `active mass` is the retained x retained transported mass. At
+16 -> 20 wk it is 0.015, so for that pair the correspondence is **effectively empty** and no state-level
+correspondence will be drawn from it beyond saying so. A high rejected fraction is a statement about
+**correspondence in this geometry**, not about cell death, population loss or a lineage transition; the figure
+must not be read that way, and the caption says so.
+
+### 9.5 The pipeline, drawn before the figure
+
+```
+ GSE297328 deposit, authors' QC already applied   51,726 cells x 29,622 genes, 8 samples
+     |   one tumour per time point; no biological replicate anywhere
+     |   01_prepare.py ltl331     no filter, no cap, no subsample
+     v
+ 8 condition sides   preCx 1,661 | 2wk 6,004 | 4wk 5,264 | 8wk 1,139
+                     12wk 12,863 | 16wk 3,987 | 20wkR 1,355 | 22wkR 19,453
+     |   02_ot.py  ranknm512-expected|none|scale|cos|pca50, W_full, symmetric min MNN gate,
+     |             ConfidenceOT-UOT M4-E, eps 0.1, lambda 1, acceptance 0.99   (job 1254429, frozen)
+     v
+ 7 adjacent-pair units -> cells.tsv.gz (51,726 rows x 208 cols)
+     |      a middle time point carries TWO independent gates, as target of the earlier pair and
+     |      as source of the later one; they are never merged (gates_per_side.tsv, 14 rows)
+     |
+     +--> joint UMAP, computed once over all 51,726 cells, reused by every panel
+     |        CP10k -> log1p -> HVG seurat 2,000 -> PCA 50 (seed 0)
+     |        -> umap-learn 15 neighbours, min_dist 0.3, euclidean, seed 0, subsample none
+     |
+     +--> links_<pair>.tsv.gz    500 largest retained->retained entries, rebuilt from the dual
+     |                           potentials and checked against cells.tsv.gz masses (max abs
+     |                           difference 1e-16 on every row and column of all 7 pairs)
+     +--> flows_seurat_clusters.tsv   state x state transported mass, per unit
+     +--> deg_index.tsv (98 contrasts) + gsea (job 1285143)
+     v
+ Figure 4, panels a-f
+```
+
+### 9.6 What each panel measures, declared before it is drawn
+
+| Panel | Shows | Metric, and what it is computed over | Denominator / limit |
+|---|---|---|---|
+| a | Design: PDX, kidney-capsule graft, castration, 8 collections, scRNA-seq | cell counts per time point | one tumour per time point; no replicate |
+| b | One joint UMAP, coloured by the four states; 8 chronological snapshots | fraction of the time point's cells in each state | all 51,726 cells, no subsample |
+| c | Retained / rejected on the same UMAP, **source side and target side of every pair separately** | rejected fraction = rejected cells / that side's cells | 14 panels, one per pair x side |
+| d | State-level correspondence: heatmap of retained->retained mass, plus a few real coupling links on the UMAP | share of the pair's active mass; MNN gate state and active mass printed on every pair | pairs with active mass < 0.10 are drawn as near-empty, not as a correspondence |
+| e | Key states on the fixed UMAP: AR / KLK3, NCAM1 / CHGA / SYP, ASCL1, FOXA2, EMT (VIM, ZEB1, SNAI2), and the authors' AD / NE / EMT UCell panels | log1p CP10k expression; `scanpy.tl.score_genes`, ctrl_size 50, n_bins 25, seed 0 | descriptive; no test across tumours is possible |
+| f | DEG and hallmark GSEA, retained vs rejected within one time point, pair side and cluster | Wilcoxon rank-sum per cell; hallmark GSEA prerank | **cell-level only, exploratory**: one tumour per time point means no pseudobulk and no replicate-level test. `deg_pseudobulk.tsv.gz` is empty by design, not by failure |
+
+**Nothing here is called lineage tracing.** The OT links expression states between two tumours collected at
+different times; it does not follow a cell to its descendant.
+
