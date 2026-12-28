@@ -109,20 +109,61 @@ def hatch_key(sh, x, y):
 
 
 # ------------------------------------------------------------------------------------------------------------ a
+ICONS = HERE / "icons"     # the user's icons (2026-12-28), cropped to content; alpha kept
+
+
+def icon(ax, name, x0, yc, w=None, h=None):
+    """Place icon `name` with its left edge at x0 and vertical centre yc, inches inside a 1:1 panel axis."""
+    img = plt.imread(ICONS / f"{name}.png")
+    r = img.shape[0] / img.shape[1]
+    if w is None:
+        w = h / r
+    h = w * r
+    ax.imshow(img, extent=(x0, x0 + w, yc - h / 2, yc + h / 2), interpolation="antialiased", zorder=2)
+    return w, h
+
+
 def panel_a(sh, C, x, y, w, h):
     ax = sh.ax(x, y, w, h); ax.set_xlim(0, w); ax.set_ylim(0, h); ax.axis("off")
     n = C.groupby("time").size(); hearts = C.groupby("time").replicate.nunique()
-    bh, gap = 0.36, 0.27
+    # top: adult zebrafish -> ventricular cryoinjury
+    yt = h - 0.20
+    fw, fh = icon(ax, "zebrafish", 0.0, yt, w=0.58)
+    ax.add_patch(FancyArrowPatch((0.62, yt), (0.76, yt), arrowstyle="-|>", mutation_scale=st.ARROW_MS,
+                                 lw=st.LW_ARROW, color=st.INK))
+    pw, ph = icon(ax, "cryoinjury_probe", 0.78, yt - 0.02, h=0.40)
+    yl = yt - 0.25
+    ax.text(0.29, yl, "adult zebrafish", ha="center", va="top", fontsize=FS_N, color=st.INK)
+    ax.text(0.78 + pw / 2, yl, "cryoinjury", ha="center", va="top", fontsize=FS_N, color=st.INK)
+    # hearts sampled per time point
+    row, y0 = 0.39, h - 0.76
+    bx, hx0 = 0.03, 0.10                                   # bracket line, heart icons
     for i, t in enumerate(TIMES):
-        yt = h - i * (bh + gap)
-        ax.add_patch(Rectangle((0, yt - bh), w, bh, fc="white", ec=st.INK, lw=st.LW_BOX))
-        ax.text(w / 2, yt - 0.12, "Ctrl (uninjured)" if t == "Ctrl" else TLAB[t], ha="center", va="center",
-                fontsize=FS_T, color=st.INK)
-        ax.text(w / 2, yt - 0.26, f"{n[t]:,} cells, {hearts[t]} hearts", ha="center", va="center", fontsize=FS_N,
+        yc = y0 - i * row
+        icon(ax, "heart_uninjured" if t == "Ctrl" else "heart_injured", hx0, yc, h=0.31)
+        ax.plot([bx, hx0 - 0.01], [yc, yc], color=st.INK, lw=st.LW_ARROW, solid_capstyle="butt")
+        ax.text(0.36, yc + 0.065, "Ctrl, uninjured" if t == "Ctrl" else TLAB[t], va="center", fontsize=FS_T,
                 color=st.INK)
-        if i < 3:
-            ax.add_patch(FancyArrowPatch((w / 2, yt - bh - 0.02), (w / 2, yt - bh - gap + 0.02), arrowstyle="-|>",
-                                         mutation_scale=st.ARROW_MS, lw=st.LW_ARROW, color=st.INK))
+        ax.text(0.36, yc - 0.085, f"{n[t]:,} cells, {hearts[t]} hearts", va="center", fontsize=FS_N, color=st.INK)
+    # bottom: dissociation -> scRNA-seq
+    yb = 0.13
+    # every time point's hearts are dissociated: one line joins the four hearts and runs down to the cells
+    ax.plot([bx, bx, 0.05], [y0, yb, yb], color=st.INK, lw=st.LW_ARROW, solid_joinstyle="miter",
+            solid_capstyle="butt")
+    ax.add_patch(FancyArrowPatch((0.045, yb), (0.10, yb), arrowstyle="-|>", mutation_scale=st.ARROW_MS,
+                                 lw=st.LW_ARROW, color=st.INK, shrinkA=0, shrinkB=0))
+    dw, dh = icon(ax, "dissociation", 0.10, yb, w=0.50)
+    ax.text(0.66, yb, "single-cell\nRNA-seq", va="center", fontsize=FS_N, color=st.INK, linespacing=1.15)
+
+
+def render_a_only(version):
+    out = RES / "figures" / "zebrafish_nbt" / "panel_a" / version; out.mkdir(parents=True, exist_ok=True)
+    C = pd.read_csv(V.AN / "cells.tsv.gz", sep="\t", usecols=["time", "replicate"])
+    st.apply()
+    sh = st.Sheet(1.50, 2.70)
+    sh.panel("a", LETTER_X, 2.60)
+    panel_a(sh, C, 0.22, 0.10, 1.18, 2.45)
+    sh.save(out, "panel_a", dpi=600)
 
 
 # ------------------------------------------------------------------------------------------------------------ b
@@ -433,7 +474,10 @@ def panel_k(sh, C, progs, x, y, w, h):
 # ---------------------------------------------------------------------------------------------------------- main
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--version", required=True)
+    ap.add_argument("--only-a", action="store_true")
     a = ap.parse_args()
+    if a.only_a:
+        render_a_only(a.version); return
     out = RES / "figures" / "zebrafish_nbt" / a.version; out.mkdir(parents=True, exist_ok=True)
     sd = out / "source_data"; sd.mkdir(exist_ok=True)
     C, flows, summ, fits, gsea, pb, deg_i = V.load()
@@ -447,7 +491,7 @@ def main():
     # row 1 -------------------------------------------------------------------------------------------------
     top = H - 0.10
     sh.panel("a", LETTER_X, top)
-    panel_a(sh, C, 0.24, top - 2.42, 1.05, 2.30)
+    panel_a(sh, C, 0.20, top - 2.52, 1.18, 2.45)
     sh.panel("b", 1.42, top)
     title(sh, 1.62, top - 0.17, "Joint UMAP, 140,379 cells")
     panel_b(sh, C, 1.50, top - 2.52, 2.40, 4.02)
