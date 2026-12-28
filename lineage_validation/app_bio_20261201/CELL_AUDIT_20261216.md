@@ -665,6 +665,124 @@ alone does not account for the pattern. Separating the two would need a vehicle-
 that pair is not part of the design in 7.4 and is **not** run without the user's decision (their instruction,
 2026-12-28).
 
+### 7.10 What the fits show, the figure, and the caption
+
+**Figure files.** `lineage_validation/app_full_20261220/fig_franca_pdx/` (gitignored): one PDF and one PNG per
+panel a-h at V1-V4, plus `FrancaPDX_main`, `FrancaPDX_persistence` and `FrancaPDX_resistance`. Code:
+`11_franca_pdx_figure.py`, which reads only the tables of job 1284916 and recomputes no fit. Deliverable tables in
+the same folder: `franca_pair_results.tsv` (22 rows, 11 pairs x 2 sides, every number the figure draws) and
+`franca_persistence_umap.tsv.gz` / `franca_resistance_umap.tsv.gz` (cell id and joint-UMAP coordinates).
+
+**Four rendered iterations, each inspected.** V1 scientific correctness: found overlapping labels in the design
+panel, a unit list colliding with the second experiment's title, and UMAP axes drawn without equal aspect, which
+stretched every cloud. V2 narrative: the gate note sat on top of the point cloud, and side and replicate were
+encoded in the same colours that already meant condition - both were changed to filled / open shapes so colour
+means condition and nothing else. V3 publication quality: the mouse glyph was redrawn in profile with the tumour on
+the flank, colour bars were made horizontal, and cell counts were added to every bar of panel h, which is what
+exposed that two of its bars rest on 6 and 9 cells. V4: the remaining collisions in the composite - the gate key
+over the data, the condition key over the cells, the footnote over the axis - were moved out.
+
+#### The two experiments, read separately
+
+**Persistence (7 units, all MNN gates open).** Rejection runs 0.056-0.488 on the source side. It does **not** rise
+with dose: V-D2 (0.488) and V-D4 (0.436) are the highest, V-D3 (0.275) sits between them, and the three
+between-dose pairs are the lowest (0.056-0.085).
+
+The reason matters more than the ordering. Splitting the **same** vehicle cells by replicate:
+
+| pair, source side | replicate 1 | replicate 2 |
+|---|---|---|
+| V-D1 | 0.235 | 0.039 |
+| V-D2 | 0.267 | **0.849** |
+| V-D3 | 0.039 | **0.660** |
+| V-D4 | **0.555** | 0.241 |
+| D1-D2 | 0.019 | **0.731** |
+
+The same 2,678 vehicle cells are 4% rejected against D3 in replicate 1 and 66% in replicate 2, and the direction
+**flips** between arms (replicate 1 is the rejected side in V-D4, replicate 2 in V-D2 and V-D3). A dose effect
+cannot flip which replicate it rejects. The authors met the same structure and applied fastMNN between their
+replicate-1 and replicate-2 sets; the frozen application pipeline applies no dataset-specific batch correction, by
+design. **So the persistence rejection is read as a pair-level statement about replicate structure, not as a
+dose-dependent biological result**, and no dose trend is claimed from it.
+
+**Resistance (4 units, 3 MNN gates closed).** `V-R1`, `V-R3` and `R1-R3` have observed min-MNN 0.025-0.114 against
+a disjoint reference of 0.270-0.375, and effective couplings of **0.67%, 0.60% and 0.74%** of total transported
+mass. `R3V-R3` - the one within-passage pair - is open, 0.164 / 0.202, effective coupling **66.7%**. `V-R1` has
+passage 1 on both sides, so passage alone does not explain the closures.
+
+#### Consistency with what the authors published
+
+Descriptive, on the resistance experiment, with every n stated. In the authors' own clusters on the `V-R3` target
+side:
+
+| authors' cluster | R3.1 cells | R3.1 rejected | R3.2 cells | R3.2 rejected |
+|---|---|---|---|---|
+| 5 | 121 | 0.90 | 44 | 0.84 |
+| 6 | 600 | 0.31 | 83 | 0.44 |
+| 7 | 9 | 0.67 | 28 | 0.75 |
+| 8 | 1,194 | 0.52 | 196 | 0.57 |
+| 9 | **6** | 0.67 | **1,323** | **0.95** |
+| not in the G1 set | 3,309 | 0.32 | 2,980 | 0.81 |
+
+Two bars rest on 6 and 9 cells and carry nothing; they are shown with their counts rather than removed. The
+well-powered rows are clusters 6 and 8 and the non-G1 cells, and in each the passage-3 tumour **R3.2 is rejected
+more than R3.1**, most sharply among the cells the authors' analysis never saw (0.81 against 0.32).
+
+**Cluster 9 is essentially a R3.2 compartment** - 1,323 cells there against 6 in R3.1 - and 95% of it is rejected
+against vehicle. The paper describes R3.2 as the biphasic tumour whose poorly differentiated part is CD44-high and
+SOX17-weak, and cluster 9 is its CD44-high cluster. Our marker panel agrees: among the seven tumours R3.2 has the
+highest CD44 and the lowest SOX17 (panel h), and the CD44-high island of the joint UMAP is cluster 9. So the gate
+places the compartment the authors call new **outside** any vehicle correspondence. This is agreement in direction
+with a published observation, on one tumour per arm; it is not a test and no mechanism follows from it.
+
+#### Answers to the five acceptance questions
+
+1. *What correspondence did ConfidenceOT find?* Within an experiment, a strong one between adjacent dose arms
+   (effective coupling 0.84-0.88) and within passage 3 (0.67); essentially none across passages or between vehicle
+   and resistant tumours (0.006-0.007).
+2. *Beyond a UMAP and a composition plot?* Yes in the resistance experiment: a composition plot shows that V, R1
+   and R3 occupy different regions, while the gate adds that the geometry is disjoint enough that the pairs have no
+   usable correspondence at all - and that `R3.V` and `R3`, which a UMAP shows overlapping, really do correspond
+   (66.7%). In the persistence experiment the extra information turned out to be about replicate structure.
+3. *How far do the closed gates and high rejection reach?* They state that two cell sets share almost no structure
+   in this geometry. They are not cell death, not a lineage disappearing, not a demonstrated drug effect, and the
+   0.98 figures are not "98% of vehicle cells did not survive". Effective / total mass is an internal proportion of
+   one transport plan, not a matching accuracy against ground truth.
+4. *Consistent with the Nature paper?* Yes where the paper makes a PDX claim we can check: R3.2 as the divergent,
+   CD44-high / SOX17-weak passage-3 tumour. The dose-dependent persistence programmes of Fig. 4 are not reproduced
+   as a dose trend here, for the replicate reason above.
+5. *Main text or supplementary?* On this evidence, **supplementary**. The resistance experiment gives one clean,
+   interpretable contrast (`R3.V`-`R3`) and three informative null results, and the persistence experiment's signal
+   is confounded with replicate. That is worth reporting and not worth a main figure, and nothing was changed in
+   the algorithm to make it look better.
+
+#### Caption
+
+> **ConfidenceOT applied to the Franca et al. (2024) HGSOC PDX, GSE247690.** **a**, The two experiments. Persistence
+> (top): one BRCA2-mutant HGSOC PDX (model 66799) implanted into 10 mice, five parallel cohorts of two mice each,
+> talazoparib 5 d/week at 0.13, 0.23, 0.33 and 0.66 mg/kg or vehicle, treated tumours collected at 50-57 d; D1-D4
+> are parallel cohorts, not a time course. Resistance (bottom): talazoparib 0.33 mg/kg through three passages;
+> R1\* was re-implanted to give passage 2 (R2, never sequenced) and then passage 3, so the passage-3 vehicle arm
+> R3.V belongs to a lineage already treated in passage 1 and is not a drug-naive control. Dashed lines are
+> experimental history, not an OT correspondence. **b**, **e**, One joint UMAP per experiment, on all cells
+> (8,757 and 26,005), CP10k, log1p, 2,000 HVG, PCA 50, 15 neighbours, min_dist 0.3, seed 0, no subsampling; the same
+> coordinates are used in every panel of that experiment and are display only. **c**, **f**, The source side of each
+> pair on those coordinates: retained grey, rejected red, cells not on this side pale; the binary rejection gate is
+> the per-cell decision of ConfidenceOT-UOT against a within-side split null at acceptance 0.99. **d**, Per-pair
+> summaries for the persistence experiment: rejected fraction per side, the active (retained-to-retained) share of
+> transported mass, and the source rejection split by biological replicate. **g**, For all 11 units, the symmetric
+> min MNN statistic against its within-side and disjoint references - the MNN correction gate, one decision per pair,
+> which applies a local displacement when open and rejects no cell by itself - and the active against the total
+> transported mass. **h**, Descriptive comparison with the authors' published features: SOX17 and CD44 on the
+> resistance UMAP, their distribution in each of the seven tumours, and the rejection of the V-R3 target side inside
+> each of the authors' clusters, split by passage-3 tumour, with cell counts on every bar. All 11 units converged,
+> dense and blockwise solvers agreed on every gate decision, and the couplings rebuilt from the dual potentials match
+> the stored per-cell masses to 1e-16. `calibration_valid` is false on all 11 units and the held-out M4-R inference
+> validation did not pass on four (marked \*); this pattern holds across all 17 applications of this rerun
+> (`calibration_valid` true on 0 of 165 units) and no unit was removed. Fits: TACC job 1284916, configuration
+> `ranknm512-expected|none|scale|cos|pca50`, W_full with the symmetric min MNN gate, ConfidenceOT-UOT M4-E,
+> epsilon 0.1, lambda 1, all cells.
+
 ### 7.8 Code and status
 
 - `lineage_validation/app_full_20261220/04_franca_pdx_convert.py` — deposit → one h5ad per GSM, with the audit.
