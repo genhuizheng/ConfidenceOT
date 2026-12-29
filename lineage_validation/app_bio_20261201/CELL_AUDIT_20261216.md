@@ -2104,3 +2104,107 @@ group kept, cell level, exploratory. 16 sets x 68 columns; dots mark FDR < 0.05.
   15 neighbours, min_dist 0.3, seed 0) is for display only and enters no fit.
 - **This dataset is one of moscot's own demonstration datasets** (Klein et al., *Nature* 2025), which should
   be said wherever it is presented as an independent application.
+
+### 7.16 C. elegans GSEA: the plan was wrong, and the dataset has a prior problem (2026-12-29)
+
+We were about to build a worm -> human ortholog map so that the C. elegans fits could be scored with the same
+MSigDB hallmark sets as every other application. A literature check (Claude subagent, per the 2026-12-17 rule;
+codex is out of quota) says that plan is close to unattested in the worm field, and three things measured here
+say the dataset has a problem that no ortholog map would fix. Nothing has been run or changed on the strength of
+this; it is recorded so the decision can be taken with the numbers in view.
+
+#### Dataset identity, settled
+
+`inputs/celegans` is the **stock Packer et al., Science 365:eaax1971 (2019) atlas**, GEO GSE126954, WormBase
+WS260. Confirmed four ways, each independently of the literature check:
+
+| check | this dataset | stock Packer |
+|---|---|---|
+| cells in `analysis/celegans/cells.tsv.gz` | 86,024 | 86,024 after QC |
+| `n_vars` | 20,222 | 20,222 |
+| the twelve CGC mitochondrial genes | 12 of 12 present | present |
+| mitochondrial tRNA / rRNA | absent | absent |
+| time bins | lt100 ... gt650, 12 bins | the released bin levels, exactly |
+
+Gene names are the WormBase public-name convention, which is **mixed**: 9,985 CGC names (`pha-4`, `nduo-6`) and
+10,235 sequence names (`Y38C1AB.5`, `T05C7.4`).
+
+#### A real bug in the existing entry: mito_fraction is 0 for every cell
+
+`DATASETS["celegans"]` carries `mito_prefix="MTCE."`. **No gene in the matrix starts with `MTCE.`**, so
+`mito_fraction` is 0.0 for all 86,024 cells of `analysis/celegans/cells.tsv.gz`. `MTCE.*` is the correct
+WormBase *sequence* naming for the mitochondrial genome, but this matrix uses CGC names for exactly those genes.
+A correct test matches both: `^MTCE\.` or one of
+`nduo-1..6, ndfl-4, atp-6, ctb-1, ctc-1..3`. Fixing it means re-running the celegans tables, so it is left alone
+pending the user's decision. **Not introduced by this session; it has been wrong since the entry was written.**
+
+#### What the field actually does
+
+Europe PMC counts for worm-titled papers: Gene Ontology 659, WormCat 64, clusterProfiler 54, Tissue Enrichment
+Analysis / WormBase Enrichment Suite 36, WormExp 26, MSigDB 3, **"hallmark gene sets" 0, "HALLMARK_" 0,
+"Molecular Signatures Database" 0**. The single worm precedent for ortholog-mapped hallmark GSEA is a
+*humanised disease model* (Cells 12:186, 2023), where mapping onto human cancer hallmarks was the question.
+**Packer et al. themselves ran no gene-set or GO enrichment at all** - their claims come from marker genes,
+lineage assignment against the invariant lineage, and terminal-selector analysis.
+
+The expected worm-native tools are **WormCat 2.0**, **GO** (g:Profiler `organism="celegans"`, or clusterProfiler
+with `org.Ce.eg.db`), and - because our clusters are cell types in an embryo atlas - the **Tissue Enrichment
+Analysis** of the WormBase Enrichment Suite, which is the only tool carrying C. elegans anatomy terms. All of
+them take our identifiers directly and need no ortholog mapping.
+
+#### The comparison we wanted is not actually available
+
+Measured against the Alliance of Genome Resources "Stringent" orthology table (2026-04-05):
+
+- **36.6% of this matrix's 20,222 genes have any human ortholog.** Roughly 63% of the measured transcriptome is
+  discarded before scoring.
+- 61.8% of hallmark gene slots have at least one worm ortholog, **but the loss is not random**: IL-6/JAK/STAT3
+  24%, Interferon Gamma 34%, Inflammatory Response 34.5%, Interferon Alpha 36%, TNFA via NFKB 39% - in an animal
+  with no NF-kB, no MyD88, no interferons and no canonical JAK. Best covered are MYC Targets V1 92%, OxPhos 89%,
+  Protein Secretion 88.5%, UPR 86%, DNA Repair 80%.
+- So a worm `HALLMARK_INTERFERON_GAMMA_RESPONSE` NES is **not the same quantity** as that NES in the ovarian or
+  prostate data. Putting them on one colour scale is the cross-dataset scope violation the project has already
+  ruled out elsewhere (execution-fidelity section 4, "one metric, one definition, across everything it
+  compares").
+- Many-to-many is severe: human UGT2B7 has 48 worm "orthologs". Strict reciprocal 1:1 pairs number 3,011 under
+  the Alliance table and 2,213 under OrthoList 2 - 15% and 11% of the worm protein-coding genome.
+
+#### The problem that comes before any of this: label coverage tracks developmental time
+
+Read from the inputs, all 22 fitted sides, 168,674 side-cells:
+
+| time bin | cell_type labelled | lineage labelled |
+|---|---|---|
+| lt100 | 81% | 86% |
+| 100-130 | **3%** | 55% |
+| 130-170 | 11% | 68% |
+| 170-210 | 17% | 79% |
+| 210-270 | 35% | 82% |
+| 270-330 | 57% | 81% |
+| 330-390 | 77% | 64% |
+| 390-450 | 86% | **38%** |
+| 450-510 | 83% | 33% |
+| 510-580 | 78% | **1%** |
+| 580-650 | 80% | 1% |
+| gt650 | 78% | 4% |
+| **all sides** | **63.2%** | **56.4%** |
+
+Both label columns vary monotonically with embryo time, **in opposite directions**: terminal identity becomes
+recognisable late, lineage becomes untrackable late. Every pair therefore compares a source and a target whose
+label coverage differ, and the difference is aligned with the very axis under study. The 450-510 -> 510-580 pair
+compares 33% lineage coverage against 1%. This is a property of the atlas, not of any method, and no ortholog
+map touches it.
+
+#### Open decision (the user's, not ours)
+
+1. Worm-native enrichment (WormCat / GO / TEA) as the C. elegans result, with ortholog-mapped hallmark either
+   omitted or carried as a separate, separately-scaled panel with its per-set mapped fraction printed - or
+   neither, and C. elegans stays a gate-and-coupling result with no enrichment at all.
+2. What to do about the coverage confound: restrict to cells labelled on both sides, stratify, or make no
+   cross-pair statement inside a label.
+3. Whether to fix `mito_prefix` and re-run the celegans tables.
+
+**Correction, for the record.** In briefing the literature check this session described the matrix's gene names
+as "MTCE.*", which was read off the `mito_prefix` in our config rather than off the data. The data never
+contained `MTCE.*`. The check caught it with its own diagnostic; the identification above rests on the measured
+counts, not on that briefing.
