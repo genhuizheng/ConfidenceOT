@@ -245,6 +245,31 @@ DATASETS = {
         id_col=None, labels=("cell_type", "cell_type_fine"), keep=("day", "proliferation"),
         replicate=None, replicate_name="sample", mito_prefix="mt-", markers=PANCREAS_MARKERS,
         orthologs=False),
+    "franca_pc9": dict(
+        ot="franca_pc9", manifest="franca_pc9",
+        # Franca et al. 2024 PC9 dose escalation (human NSCLC line, so the default human hallmark GMT applies):
+        # eight consecutive escalation steps, plus the untreated control against the acute (P1.2) and the
+        # adapted (T1.2) endpoint. The OT of app_full_20261220 fitted these on all cells, without the 4,000
+        # subsample of cancer_pilots_20261201.
+        pairs=(("C-T0008", "franca_pc9__fp_C_T0008", "C", "T0008"),
+               ("T0008-T0016", "franca_pc9__fp_T0008_T0016", "T0008", "T0016"),
+               ("T0016-T0032", "franca_pc9__fp_T0016_T0032", "T0016", "T0032"),
+               ("T0032-T0075", "franca_pc9__fp_T0032_T0075", "T0032", "T0075"),
+               ("T0075-T0150", "franca_pc9__fp_T0075_T0150", "T0075", "T0150"),
+               ("T0150-T0300", "franca_pc9__fp_T0150_T0300", "T0150", "T0300"),
+               ("T0300-T0600", "franca_pc9__fp_T0300_T0600", "T0300", "T0600"),
+               ("T0600-T1.2", "franca_pc9__fp_T0600_T1.2", "T0600", "T1.2"),
+               ("C-P1.2", "franca_pc9__fp_C_P1.2", "C", "P1.2"),
+               ("C-T1.2", "franca_pc9__fp_C_T1.2", "C", "T1.2")),
+        # author_cluster_g1 as in the two PDX entries: the authors' clusters exist for their G1 cells only and
+        # every other cell carries the literal 'not G1', which is kept as its own group, never dropped. Coverage
+        # read from the inputs on 2026-12-29: 7,912 of 23,008 cells (34.4%), and NOT even across sides - 13% on
+        # the untreated control, 31-40% on the treated stages, 82% on the P1.2 target. Any statement made inside
+        # this label is a statement about that minority, and the minority differs between the sides compared.
+        # The proliferation genes at the end of FRANCA_MARKERS are what makes the 'not G1' group readable.
+        id_col=None, labels=("author_cluster_g1",), keep=("stage", "dose_uM", "cum_day"),
+        replicate=None, replicate_name="sample",
+        mito_prefix="MT-", markers=FRANCA_MARKERS, orthologs=False, programs_format="franca"),
     "celegans": dict(
         ot="celegans", manifest="celegans",
         pairs=tuple((f"{a}-{b}", f"Celegans_{a}_to_{b}", a, b) for a, b in zip(

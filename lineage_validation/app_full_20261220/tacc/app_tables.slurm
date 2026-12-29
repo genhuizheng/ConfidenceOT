@@ -17,6 +17,7 @@
 #   sbatch -J sci_all   lineage_validation/app_full_20261220/tacc/app_tables.slurm sciplex2 cells deg gsea links
 #   sbatch -J sch_all   lineage_validation/app_full_20261220/tacc/app_tables.slurm schiebinger cells deg gsea links
 #   sbatch -J cel_all   lineage_validation/app_full_20261220/tacc/app_tables.slurm celegans cells deg links   (no gsea)
+#   sbatch -J fpc9_all  lineage_validation/app_full_20261220/tacc/app_tables.slurm franca_pc9 cells deg gsea links
 # No set -e / -u / pipefail (TACC rules).
 
 O=/scratch/10119/ghzheng/OT_project
@@ -34,7 +35,7 @@ export OMP_NUM_THREADS=16 OPENBLAS_NUM_THREADS=16 MKL_NUM_THREADS=16 NUMBA_NUM_T
 extra=""
 [ "$ds" = "zebrafish" ] && extra="--orth $R/reference/zfin_human_orthos.txt"
 [ "$ds" = "ltl331" ] && extra="--programs $R/reference/Sar2026_TableS2_markers.tsv"
-case "$ds" in franca_per|franca_res) extra="--programs $R/reference/franca2024_programs.tsv";; esac
+case "$ds" in franca_per|franca_res|franca_pc9) extra="--programs $R/reference/franca2024_programs.tsv";; esac
 gmt=$R/reference/h.all.v2025.1.Hs.symbols.gmt
 # mouse data: MSigDB mouse hallmark (MH); Schiebinger also scores the WOT tutorial gene_sets.gmx signatures
 case "$ds" in larry_in|schiebinger|pancreas) gmt=$R/reference/mh.all.2025.1.Mm.symbols.gmt;; esac
