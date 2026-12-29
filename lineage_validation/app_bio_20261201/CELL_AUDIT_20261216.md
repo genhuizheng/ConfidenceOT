@@ -1876,6 +1876,14 @@ The numbers lengthened the longest legend entry, `4 intermediate EMT / stem`, to
 from x = 6.08 to 6.03 and widened to 1.00 in, which restores a 0.13 in margin. Rendered as V18 and checked whole.
 Also corrected in the caption: panel e's text still said "between the four states" from the four-state draft.
 
+**Only the current version is kept on disk** (user, 2026-12-29). `figures/ltl331/` held V1 to V18, 63 MB; V1 to V17
+were deleted. V18 was first completed by rerunning `24_ltl331_supplementary.py --version V18`, and its S4, S5 and
+every source-data table were checked against V15 before anything was removed: identical, the two `.tsv.gz` files
+differing only in the gzip timestamp. The panel a iterations under `figures/ltl331/panel_a/` are kept, since
+sections 9.14 and 9.15 cite them and the earlier ones cannot be re-rendered from the current code. Everything here
+is generated output and is gitignored; V18 is reproduced by `23_ltl331_figure.py --version V18` and
+`24_ltl331_supplementary.py --version V18`.
+
 **Still open.** The prostate is the one icon in the project that is drawn rather than supplied. If an icon in the
 same style is produced for it, `26_cartoon_assets.py` takes any flat-colour PNG on a transparent ground and it
 drops straight in.
