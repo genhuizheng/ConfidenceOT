@@ -379,10 +379,12 @@ def fig_main(C, flows, R, Macc, out):
     y2 = top - 4.15
     sh.panel("d", N22.LETTER_X, y2 + 1.42)
     N22.title(sh, 0.24, y2 + 1.25, "Fibroblast subtypes over time")
-    axd = sh.ax(0.60, y2 + 0.08, 2.95, 1.08)
+    axd = sh.ax(0.60, y2 + 0.08, 2.42, 1.08)
     alluvial(axd, C, flows, R, FIB, FIB_COL)
     axd.set_ylabel("fraction of fibroblasts", fontsize=FS_A, labelpad=2)
-    N22.hatch_key(sh, 2.25, y2 + 1.31)
+    N22.hatch_key(sh, 1.85, y2 + 1.31)
+    # subtype key for d (user 2026-12-29: d is shown on its own in the deck, so it carries its own key)
+    legend_col(sh, 3.08, y2 + 1.10, [(FIB_COL[g], short(g), is_it(g)) for g in FIB], step=0.112, fs=st.FS_LEGEND)
     # e rejection, f mass accounting (rows shared) ------------------------------------------------------------
     sh.panel("e", 3.68, y2 + 1.42)
     N22.title(sh, 3.88, y2 + 1.25, "Rejected (%)")

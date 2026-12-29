@@ -21,11 +21,7 @@ OUT = FIN / "Zebrafish_Figure3_Oden.pptx"
 
 FIGS = [PAN / f"Fig3_{k}.png" for k in ("a", "b", "c", "d", "ef", "g", "h", "i", "j", "k", "l")]
 FIGS += [FIN / "Figure3_zebrafish.png"]
-FIGS += [FIN / f"{s}.png" for s in (
-    "FigS_zebrafish_all_types_rejection", "FigS_zebrafish_correspondence_32x32_raw",
-    "FigS_zebrafish_correspondence_32x32_row", "FigS_zebrafish_all_types_alluvial",
-    "FigS_zebrafish_heart_library_robustness", "FigS_zebrafish_types_x_hearts", "FigS_zebrafish_deg_counts",
-    "FigS_zebrafish_gsea_all", "FigS_zebrafish_myelin", "FigS_zebrafish_technical")]
+FIGS += [FIN / "FigS_zebrafish_all_types_alluvial.png"]     # supplementary: the all-type bar plot only (user 2026-12-29)
 
 prs = Presentation(str(TEMPLATE))
 logo = None
