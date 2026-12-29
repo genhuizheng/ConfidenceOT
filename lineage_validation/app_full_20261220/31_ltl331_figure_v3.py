@@ -63,21 +63,27 @@ SHORT = {"AR-high PRAD": "AR-high PRAD", "AR-low PRAD": "AR-low PRAD", "pre / ea
 
 # ---------------------------------------------------------------- d's own key: fill pattern and ribbon
 def key_d(sh, x, y, w, h):
-    """The state colours are keyed once in b. What only d uses is the fill pattern - solid retained against
-    hatched rejected - and the ribbon, so those are keyed here and nowhere else."""
+    """d's own key, on two lines: the eight states above - repeated here, five inches from b's legend,
+    because d, e, f and g all colour by state - and below it the fill pattern and the ribbon, which only d
+    uses and which nothing else on the page keys."""
     ax = sh.ax(x, y, w, h); blank(ax); ax.set_xlim(0, 1); ax.set_ylim(0, 1)
+    cx = 0.004
+    for s_ in STATES:                                  # line 1: the states, in the legend's order
+        ax.add_patch(Rectangle((cx, 0.60), 0.015, 0.30, facecolor=SCOL[s_], lw=0))
+        ax.text(cx + 0.021, 0.75, SHORT[s_], va="center", fontsize=4.4, color=st.INK)
+        cx += 0.021 + 0.0062 * len(SHORT[s_]) + 0.016
     hl0 = plt.rcParams["hatch.linewidth"]; plt.rcParams["hatch.linewidth"] = 0.40
     c = SCOL["AR-low PRAD"]
-    ax.add_patch(Rectangle((0.004, 0.18), 0.020, 0.64, facecolor=c, lw=0))
-    ax.text(0.030, 0.50, "retained", va="center", fontsize=4.6, color=st.INK)
-    ax.add_patch(Rectangle((0.088, 0.18), 0.020, 0.64, facecolor=tint(c, 0.45), edgecolor=c,
+    ax.add_patch(Rectangle((0.004, 0.08), 0.015, 0.30, facecolor=c, lw=0))
+    ax.text(0.025, 0.23, "retained", va="center", fontsize=4.4, color=st.INK)
+    ax.add_patch(Rectangle((0.082, 0.08), 0.015, 0.30, facecolor=tint(c, 0.45), edgecolor=c,
                            hatch="/////", lw=0))
-    ax.text(0.114, 0.50, "rejected", va="center", fontsize=4.6, color=st.INK)
+    ax.text(0.103, 0.23, "rejected", va="center", fontsize=4.4, color=st.INK)
     plt.rcParams["hatch.linewidth"] = hl0
-    ax.add_patch(Rectangle((0.172, 0.34), 0.055, 0.32, facecolor=c, alpha=0.55, lw=0))
-    ax.text(0.233, 0.50, "ribbon: retained \u2192 retained mass, on the same axis as the bars "
+    ax.add_patch(Rectangle((0.162, 0.16), 0.045, 0.15, facecolor=c, alpha=0.55, lw=0))
+    ax.text(0.213, 0.23, "ribbon: retained \u2192 retained mass, on the same axis as the bars "
                          "(uniform marginals, so a state's nominal mass is its share of the side's cells)",
-            va="center", fontsize=4.6, color=st.INK)
+            va="center", fontsize=4.4, color=st.INK)
     return ax
 
 
@@ -331,7 +337,7 @@ def main() -> None:
     W, H = 7.09, 9.72
     sh = st.Sheet(W, H)
     cur = H - 0.10
-    GAP = 0.038
+    GAP = 0.035
 
     def row(title_h, content_h):
         nonlocal cur
@@ -358,7 +364,7 @@ def main() -> None:
     F.panel_b2(sh, C, box, 0.22, y, 0.40, 0.20)
     ttl(sh, 0.10, t, "one collection at a time; cells of other times in light grey", fs=st.FS_SUB)
 
-    cs = 0.325
+    cs = 0.312
     t, y = row(0.14, 2 * cs + 0.17 + 0.24)
     # 23_'s panel_c titles its columns with the long pair names and its facets with the long time names,
     # both of which collide at this pitch. Short names for this call only; 23_ is left as it is.
@@ -374,9 +380,9 @@ def main() -> None:
                      "carries two independent gates, never merged")
 
     # ================= Level II: state-specific correspondence
-    t, y = row(0.14, 0.58 + 0.24 + 0.10 + 0.13)     # 0.13 at the foot for d's own key
-    F.panel_bars(sh, C, flows, S, 0.52, y + 0.37, 6.30, 0.58)
-    key_d(sh, 0.52, y, 6.30, 0.11)
+    t, y = row(0.14, 0.58 + 0.24 + 0.10 + 0.22)     # 0.22 at the foot for d's two-line key
+    F.panel_bars(sh, C, flows, S, 0.52, y + 0.46, 6.30, 0.58)
+    key_d(sh, 0.52, y, 6.30, 0.20)
     S.to_csv(sd / "d_side_composition.tsv", sep="\t", index=False)
     sh.panel("d", 0.02, t)
     ttl(sh, 0.52, t, "composition of every fitted side \u00b7 the ribbon is never rescaled per pair")
@@ -406,7 +412,7 @@ def main() -> None:
         kf.text(0.15, 0.865 - i * 0.22, t_, va="center", fontsize=4.4, color=st.INK)
     kf.text(0.0, 0.03, "each bar is that state's own nominal mass", fontsize=4.2, color=st.INK)
 
-    gc = 0.058
+    gc = 0.055
     t, y = row(0.14, len(STATES) * gc + 0.26)
     im_g = panel_g(sh, fits, flows, 0.46, y, gc, 0.21)
     sh.panel("g", 0.02, t)
@@ -431,7 +437,7 @@ def main() -> None:
     ttl(sh, 3.90, t, "its own transport: mass and conditional share", fs=st.FS_SUB)
     pd.DataFrame({"cells": cnt}).to_csv(sd / "h_two_gates_crossed.tsv", sep="\t")
 
-    ms = 0.345
+    ms = 0.335
     t, y = row(0.13, ms + 0.22)
     Tj = panel_j(sh, inzoom, g, zb, 0.36, y + 0.10, ms, 0.05)
     Tj.to_csv(sd / "j_marker_ranges.tsv", sep="\t", index=False)

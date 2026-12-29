@@ -2074,6 +2074,7 @@ supplement, as the brief allows.
 | W4 | d given clearance above its axes, l's axes title split over two lines, and c's columns titled with the short pair names (23_'s `PLAB` swapped for the call only, so the old figure is untouched) |
 | W5 | The odds ratios in l were drawn at the axes top, which is where its title goes - moved inside the axes |
 | W6-W8 | d had no key of its own: the state colours are keyed once in b, but the **fill pattern** - solid retained against hatched rejected - and the **ribbon** are used by d alone and were only described in words. A key under d's axis now carries all three, and the title drops what it duplicates. The 0.13 in it costs came out of a, c and j. Then c's facet labels, the last collision on the page, were shortened by swapping `TLAB` for that call as well |
+| W9, final | The user asked for the cell types to be keyed at d too. b's legend is five inches up the page and d, e, f and g all colour by state, so the one-legend rule gives way here: d's key is now two lines, the eight states above and the fill pattern and ribbon below. The 0.11 in came out of c, g, j and the gaps; 0.022 in is left at the foot |
 
 **What the figure now says, and what it does not.** ConfidenceOT finds **partial and asymmetric transcriptional
 correspondence** during treatment-induced remodelling: the gates differ by side at every middle collection
