@@ -114,58 +114,87 @@ def check_scores(c, case, name, sc):
         assert abs(v - ref) < 1e-12, (case, name, s, v, ref)
 
 
+G_LAB_W, G_GAP, G_TITLE_H, G_KEY_H, G_HEAD_H, G_BLOCK_GAP = 0.92, 0.025, 0.20, 0.30, 0.24, 0.16
+CASE_LABEL = {"2a": "Case 2a\nPopulation\nlost", "2b": "Case 2b\nPopulation\nemerged"}
+
+
+def g_size() -> tuple[float, float]:
+    """Map size and total height of g. Layout (user 2026-12-29): one block per case (one OT problem); the case name
+    once, on the left, vertically centred, joined to its Source and Target rows by a bracket; a light grey rule and a
+    gap between the two cases."""
+    ncol = 1 + len(G_METHODS)
+    sz = (7.16 - G_LAB_W - G_GAP * (ncol - 1)) / ncol
+    row_h = sz + 0.14
+    return sz, G_TITLE_H + G_KEY_H + G_HEAD_H + 2 * (2 * row_h) + G_BLOCK_GAP + 0.04
+
+
 def panel_g(sh, y_top: float) -> float:
     """Draws g below y_top; returns the height used."""
     data = {u: cell_labels(u) for u, _, _ in UNITS}
     for (u, case, _), c in zip(UNITS, data.values()):
         c.to_csv(SRC / f"panel_g_cells_{u}.tsv", sep="\t", index=False)
-    x0, lab_w, gap = 0.0, 0.50, 0.025
-    ncol = 1 + len(G_METHODS)
-    sz = (7.16 - lab_w - gap * (ncol - 1)) / ncol
-    title_h, key_h, head_h, row_h = 0.20, 0.16, 0.24, sz + 0.14
-    H = title_h + key_h + head_h + 4 * row_h + 0.04
+    x0, lab_w, gap = 0.0, G_LAB_W, G_GAP
+    sz, H = g_size()
+    row_h = sz + 0.14
     yb = y_top - H
     sh.panel("g", x0, yb, 7.2, y_top, "Representative cells, L5 replicate 101: ground truth and each method's "
              "rejection (one UMAP per unit, shared by all methods)")
-    # key (one line, both encodings of g)
-    ky = y_top - title_h - key_h / 2
-    kax = sh.ax(0, ky - key_h / 2, 7.2, key_h); kax.set_xlim(0, 7.2); kax.set_ylim(0, key_h); fs.blank(kax)
-    for xx, col, txt in ((0.55, RETAINED, "retained (ground truth: should be retained)"),
-                         (3.10, REJECTED, "rejected (ground truth: should be rejected)")):
-        kax.plot(xx, key_h / 2, marker="o", ms=3.2, mfc=col, mec="none", ls="none")
-        kax.text(xx + 0.10, key_h / 2, txt, fontsize=fs.FS_LEGEND, va="center", color=fs.INK)
+    # key: one key for every map of g; ground truth colours the truth, method columns colour the method's decision
+    ky = y_top - G_TITLE_H
+    kax = sh.ax(0, ky - G_KEY_H, 7.2, G_KEY_H); kax.set_xlim(0, 7.2); kax.set_ylim(0, G_KEY_H); fs.blank(kax)
+    for xx, col, txt in ((0.55, RETAINED, ["Ground truth: should be retained", "Methods: retained by the method"]),
+                         (3.10, REJECTED, ["Ground truth: should be rejected", "Methods: rejected by the method"])):
+        kax.plot(xx, G_KEY_H * 0.5, marker="o", ms=3.2, mfc=col, mec="none", ls="none")
+        for k, t in enumerate(txt):
+            kax.text(xx + 0.10, G_KEY_H * (0.72 - 0.44 * k), t, fontsize=fs.FS_LEGEND, va="center", color=fs.INK)
     cols = [("Ground truth", None)] + [(n, n) for _, n in G_METHODS]
-    yh = y_top - title_h - key_h
+    yh = y_top - G_TITLE_H - G_KEY_H
     for j, (head, _) in enumerate(cols):
         xc = lab_w + j * (sz + gap) + sz / 2
         sh.text(xc, yh - 0.02, head.replace("ConfidenceOT-", "ConfidenceOT-\n").replace(" ", "\n", 1)
                 if head != "Ground truth" else "Ground\ntruth", fontsize=fs.FS_SMALL, ha="center", va="top",
                 color=fs.INK)
-    rows = [(u, case, tag, s) for u, case, tag in UNITS for s in ("source", "target")]
-    for i, (u, case, tag, side) in enumerate(rows):
+    x_end = lab_w + len(cols) * (sz + gap) - gap
+    y = yh - G_HEAD_H
+    for b, (u, case, tag) in enumerate(UNITS):
+        if b:
+            # light grey rule centred in the gap between the two cases
+            rax = sh.ax(0.04, y - G_BLOCK_GAP / 2, x_end - 0.04, 0.001); fs.blank(rax)
+            rax.set_xlim(0, 1); rax.set_ylim(0, 1); rax.axhline(0.5, color=fs.NEUTRAL, lw=0.6)
+            y -= G_BLOCK_GAP
+        # case name once, vertically centred on its two rows, joined to them by a bracket
+        top, bot = y - row_h + 0.125 + sz, y - 2 * row_h + 0.125      # top edge of the Source maps, bottom of Target
+        ymid = (top + bot) / 2
+        sh.text(0.04, ymid, CASE_LABEL[tag], fontsize=fs.FS_TITLE, ha="left", va="center", color=fs.INK,
+                linespacing=1.32)
+        xb = 0.545
+        bax = sh.ax(xb, bot, 0.05, top - bot); fs.blank(bax); bax.set_xlim(0, 1); bax.set_ylim(bot, top)
+        bax.plot([1, 0, 0, 1], [top, top, bot, bot], color=fs.INK, lw=0.6, solid_capstyle="butt", clip_on=False)
         c = data[u]
-        ylo = yh - head_h - (i + 1) * row_h + 0.125
-        sh.text(lab_w - 0.06, ylo + sz / 2, f"Case {tag}\n{'lost' if tag == '2a' else 'emerged'}\n{side}",
-                fontsize=fs.FS_SMALL, ha="right", va="center", color=fs.INK)
         xl = (c.umap1.min(), c.umap1.max()); yl = (c.umap2.min(), c.umap2.max())
         pad = 0.03 * (xl[1] - xl[0]), 0.03 * (yl[1] - yl[0])
-        d = c[c.side == side]
-        for j, (head, name) in enumerate(cols):
-            ax = sh.ax(lab_w + j * (sz + gap), ylo, sz, sz); fs.blank(ax); ax.set_axis_on()
-            ax.set_xticks([]); ax.set_yticks([])
-            for sp in ax.spines.values():
-                sp.set_color(fs.GUIDE); sp.set_linewidth(0.5)
-            ax.set_xlim(xl[0] - pad[0], xl[1] + pad[0]); ax.set_ylim(yl[0] - pad[1], yl[1] + pad[1])
-            rej = d.should_reject.to_numpy(bool) if name is None else d[name].to_numpy(bool)
-            for m, col, z in ((~rej, RETAINED, 1), (rej, REJECTED, 2)):     # rejected drawn on top, every map
-                ax.scatter(d.umap1[m], d.umap2[m], s=0.25, c=col, lw=0, alpha=0.8, rasterized=True, zorder=z)
-            if name is not None:
-                sc = side_scores(c, name)
-                if side == "source":
-                    check_scores(c, case, name, sc)
-                kind, v = sc[side]
-                ax.text(0.5, -0.03, f"{kind} {v:.2f}", transform=ax.transAxes, fontsize=fs.FS_SMALL, va="top",
-                        ha="center", color=fs.INK)
+        for side in ("source", "target"):
+            ylo = y - row_h + 0.125
+            sh.text(lab_w - 0.05, ylo + sz / 2, side.capitalize(), fontsize=fs.FS_AXLAB, ha="right", va="center",
+                    color=fs.INK)
+            d = c[c.side == side]
+            for j, (head, name) in enumerate(cols):
+                ax = sh.ax(lab_w + j * (sz + gap), ylo, sz, sz); fs.blank(ax); ax.set_axis_on()
+                ax.set_xticks([]); ax.set_yticks([])
+                for sp in ax.spines.values():
+                    sp.set_color(fs.GUIDE); sp.set_linewidth(0.5)
+                ax.set_xlim(xl[0] - pad[0], xl[1] + pad[0]); ax.set_ylim(yl[0] - pad[1], yl[1] + pad[1])
+                rej = d.should_reject.to_numpy(bool) if name is None else d[name].to_numpy(bool)
+                for m, col, z in ((~rej, RETAINED, 1), (rej, REJECTED, 2)):     # rejected drawn on top, every map
+                    ax.scatter(d.umap1[m], d.umap2[m], s=0.25, c=col, lw=0, alpha=0.8, rasterized=True, zorder=z)
+                if name is not None:
+                    sc = side_scores(c, name)
+                    if side == "source":
+                        check_scores(c, case, name, sc)
+                    kind, v = sc[side]
+                    ax.text(0.5, -0.03, f"{kind} {v:.2f}", transform=ax.transAxes, fontsize=fs.FS_SMALL, va="top",
+                            ha="center", color=fs.INK)
+            y -= row_h
     return H
 
 
@@ -231,9 +260,7 @@ def bar_sheet(name, levels, letters, panels, with_dots=False, keyfun=None):
 def figure2(s):
     key_h, a_h = 0.86, 3.00
     f2.PH = 0.98
-    lab_w, gap, ncol = 0.50, 0.025, 1 + len(G_METHODS)
-    sz = (7.16 - lab_w - gap * (ncol - 1)) / ncol
-    g_h = 0.20 + 0.16 + 0.24 + 4 * (sz + 0.14) + 0.04
+    g_h = g_size()[1]
     top_h = a_h + 0.06 + key_h
     H = top_h + 0.10 + len(MAIN) * f2.PH + 0.18 + g_h + 0.05
     sh = fs.Sheet(7.2, H, "Figure2")
