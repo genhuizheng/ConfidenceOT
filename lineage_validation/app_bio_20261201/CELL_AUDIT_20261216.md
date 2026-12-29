@@ -2072,7 +2072,8 @@ supplement, as the brief allows.
 | W2 | e's pair labels turned 90 degrees, i moved right, the facet pitches widened. The cursor's assert caught the 0.10 in this cost before anything ran off the page. g was still leaving 2.5 in of the page empty |
 | W3 | g's matrices enlarged to fill the width; e's and f's titles separated; h's subtitles shortened. d's y label still reached its own title, and l's axes title still reached the row title |
 | W4 | d given clearance above its axes, l's axes title split over two lines, and c's columns titled with the short pair names (23_'s `PLAB` swapped for the call only, so the old figure is untouched) |
-| W5, final | The odds ratios in l were drawn at the axes top, which is where its title goes - moved inside the axes |
+| W5 | The odds ratios in l were drawn at the axes top, which is where its title goes - moved inside the axes |
+| W6-W8 | d had no key of its own: the state colours are keyed once in b, but the **fill pattern** - solid retained against hatched rejected - and the **ribbon** are used by d alone and were only described in words. A key under d's axis now carries all three, and the title drops what it duplicates. The 0.13 in it costs came out of a, c and j. Then c's facet labels, the last collision on the page, were shortened by swapping `TLAB` for that call as well |
 
 **What the figure now says, and what it does not.** ConfidenceOT finds **partial and asymmetric transcriptional
 correspondence** during treatment-induced remodelling: the gates differ by side at every middle collection

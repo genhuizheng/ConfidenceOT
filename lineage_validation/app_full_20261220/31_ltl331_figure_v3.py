@@ -61,6 +61,26 @@ SHORT = {"AR-high PRAD": "AR-high PRAD", "AR-low PRAD": "AR-low PRAD", "pre / ea
          "other NEPC ASCL1-": "other NEPC ASCL1\u2212"}
 
 
+# ---------------------------------------------------------------- d's own key: fill pattern and ribbon
+def key_d(sh, x, y, w, h):
+    """The state colours are keyed once in b. What only d uses is the fill pattern - solid retained against
+    hatched rejected - and the ribbon, so those are keyed here and nowhere else."""
+    ax = sh.ax(x, y, w, h); blank(ax); ax.set_xlim(0, 1); ax.set_ylim(0, 1)
+    hl0 = plt.rcParams["hatch.linewidth"]; plt.rcParams["hatch.linewidth"] = 0.40
+    c = SCOL["AR-low PRAD"]
+    ax.add_patch(Rectangle((0.004, 0.18), 0.020, 0.64, facecolor=c, lw=0))
+    ax.text(0.030, 0.50, "retained", va="center", fontsize=4.6, color=st.INK)
+    ax.add_patch(Rectangle((0.088, 0.18), 0.020, 0.64, facecolor=tint(c, 0.45), edgecolor=c,
+                           hatch="/////", lw=0))
+    ax.text(0.114, 0.50, "rejected", va="center", fontsize=4.6, color=st.INK)
+    plt.rcParams["hatch.linewidth"] = hl0
+    ax.add_patch(Rectangle((0.172, 0.34), 0.055, 0.32, facecolor=c, alpha=0.55, lw=0))
+    ax.text(0.233, 0.50, "ribbon: retained \u2192 retained mass, on the same axis as the bars "
+                         "(uniform marginals, so a state's nominal mass is its share of the side's cells)",
+            va="center", fontsize=4.6, color=st.INK)
+    return ax
+
+
 # ---------------------------------------------------------------- e: rejection per state, with names
 def panel_e(sh, C, x, y, cw, rh, names=True):
     M = np.full((len(STATES), len(SIDES)), np.nan)
@@ -311,7 +331,7 @@ def main() -> None:
     W, H = 7.09, 9.72
     sh = st.Sheet(W, H)
     cur = H - 0.10
-    GAP = 0.042
+    GAP = 0.038
 
     def row(title_h, content_h):
         nonlocal cur
@@ -321,12 +341,12 @@ def main() -> None:
         return t, y
 
     # ================= Level I: the global landscape
-    t, y = row(0.14, 1.10)
-    F.panel_a(sh, C, 0.10, y - 0.06, 3.30, 1.16)
+    t, y = row(0.14, 1.07)
+    F.panel_a(sh, C, 0.10, y - 0.06, 3.30, 1.13)
     sh.panel("a", 0.02, t); ttl(sh, 0.15, t, "study design (schematic)")
-    F.panel_b1(sh, C, box, 3.64, y, 1.10, 1.10)
+    F.panel_b1(sh, C, box, 3.64, y, 1.07, 1.07)
     sh.panel("b", 3.54, t); ttl(sh, 3.66, t, "joint UMAP, all 51,726 cells")
-    kb = sh.ax(4.84, y + 0.02, 2.20, 1.06); blank(kb); kb.set_xlim(0, 1); kb.set_ylim(0, 1)
+    kb = sh.ax(4.81, y + 0.02, 2.23, 1.03); blank(kb); kb.set_xlim(0, 1); kb.set_ylim(0, 1)
     for i, s_ in enumerate(STATES):
         kb.scatter([0.02], [0.96 - i * 0.092], s=9, c=SCOL[s_], linewidths=0)
         kb.text(0.06, 0.96 - i * 0.092, SLAB[s_], va="center", fontsize=st.FS_MIN, color=st.INK)
@@ -338,24 +358,28 @@ def main() -> None:
     F.panel_b2(sh, C, box, 0.22, y, 0.40, 0.20)
     ttl(sh, 0.10, t, "one collection at a time; cells of other times in light grey", fs=st.FS_SUB)
 
-    cs = 0.34
+    cs = 0.325
     t, y = row(0.14, 2 * cs + 0.17 + 0.24)
-    _plab = F.PLAB
+    # 23_'s panel_c titles its columns with the long pair names and its facets with the long time names,
+    # both of which collide at this pitch. Short names for this call only; 23_ is left as it is.
+    _plab, _tlab = F.PLAB, F.TLAB
     F.PLAB = {k: PSHORT[k] for k in PSHORT}
+    F.TLAB = {"w00": "pre", "w02": "2", "w04": "4", "w08": "8", "w12": "12", "w16": "16",
+              "w20R": "20R", "w22R": "22R"}
     Rt = F.panel_c(sh, C, box, 0.32, y + cs + 0.17, cs, 0.17)
-    F.PLAB = _plab
+    F.PLAB, F.TLAB = _plab, _tlab
     Rt.to_csv(sd / "c_rejected_per_pair_side.tsv", sep="\t", index=False)
     sh.panel("c", 0.02, t)
     ttl(sh, 0.15, t, "retained and rejected, all seven pairs \u00d7 both sides \u00b7 a middle collection "
                      "carries two independent gates, never merged")
 
     # ================= Level II: state-specific correspondence
-    t, y = row(0.14, 0.58 + 0.24 + 0.10)
-    F.panel_bars(sh, C, flows, S, 0.52, y + 0.24, 6.30, 0.58)
+    t, y = row(0.14, 0.58 + 0.24 + 0.10 + 0.13)     # 0.13 at the foot for d's own key
+    F.panel_bars(sh, C, flows, S, 0.52, y + 0.37, 6.30, 0.58)
+    key_d(sh, 0.52, y, 6.30, 0.11)
     S.to_csv(sd / "d_side_composition.tsv", sep="\t", index=False)
     sh.panel("d", 0.02, t)
-    ttl(sh, 0.52, t, "composition of every fitted side \u00b7 solid retained, hatched rejected \u00b7 ribbon "
-                     "thickness is the transported mass itself, never rescaled")
+    ttl(sh, 0.52, t, "composition of every fitted side \u00b7 the ribbon is never rescaled per pair")
 
     eh = 0.058
     t, y = row(0.17, len(STATES) * eh + 0.42)      # 0.42 below for the s/t row and the
@@ -407,7 +431,7 @@ def main() -> None:
     ttl(sh, 3.90, t, "its own transport: mass and conditional share", fs=st.FS_SUB)
     pd.DataFrame({"cells": cnt}).to_csv(sd / "h_two_gates_crossed.tsv", sep="\t")
 
-    ms = 0.36
+    ms = 0.345
     t, y = row(0.13, ms + 0.22)
     Tj = panel_j(sh, inzoom, g, zb, 0.36, y + 0.10, ms, 0.05)
     Tj.to_csv(sd / "j_marker_ranges.tsv", sep="\t", index=False)
