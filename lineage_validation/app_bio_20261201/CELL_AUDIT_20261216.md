@@ -1605,8 +1605,9 @@ without recomputation.
 NOD-SCID hosts; the host is castrated at week 0 and tumours are collected at eight time points, two of them after
 relapse (20 and 22 weeks, marked R in the deposit's own sample names). The solid arrow is the one experimental
 step the drawing shows, the grafting; the dashed arrow is a correspondence rather than a procedure, and the
-right-hand icon is the clinical entity the relapsed graft models, treatment-induced NEPC. The two human icons
-differ only in the tumour's colour. The schematic's palette is deliberately disjoint from the state colours of
+right-hand icon is the clinical entity the relapsed graft models, treatment-induced NEPC. The patient tumour and
+the host are joined by a plus rather than an arrow: there is one host animal, shown before and after grafting. The
+two human icons differ only in the tumour's colour. The schematic's palette is deliberately disjoint from the state colours of
 b-e, so that no shape in it can be read as a key. Cell numbers are those passing the authors' quality control,
 which was applied before deposit. **One tumour was collected per time point, so the design contains no
 biological replicate.** Lower arrows: the seven adjacent-pair OT fits; a middle time point enters two of them,
@@ -1748,7 +1749,7 @@ there so that cost is visible.
 | V13 | all three sheets together | Main g gained a white rule between pairs and a source / target strip with its own key; S4 gained air between c and d; S5's matrices enlarged again to use the sheet. Rendered and inspected; no overlap, no clipping |
 
 
-### 9.13 Panel a redesigned on the project's own line art (V14, 2026-12-28)
+### 9.13 Panel a redesigned on the project's own line art (V14 / V15, 2026-12-28)
 
 User request 2026-12-28: rebuild panel a around four supplied line-art icons (a mouse; the same mouse with a kidney
 and a graft nodule; a patient silhouette with a pale tumour; the same silhouette with a dark red tumour).
@@ -1762,12 +1763,13 @@ outline; the classes are drawn back to front, so that overlap is covered. Output
 rings, 4,181 points), with the md5 of each source image; `23_ltl331_figure.py` draws it as `PathPatch`es. Nothing in
 panel a is rasterised: the 79 image objects in the PDF are the UMAP scatters, which were already rasterised by design.
 
-**What the panel now shows**, left to right: the patient's AR+ PRAD, an arrow labelled *graft*, the host mouse with the
-graft under the renal capsule (a hairline leader runs from the graft nodule to its caption; the leader's start is
-computed from the blue layer's own extent, not hard-coded), a dashed arrow labelled *castration, week 0 / relapse by
-20 wk*, and the relapsed tumour as the clinical entity it models. Below it, unchanged in content: the eight
-collections with their cell counts from the same table the other panels read, the no-replicate statement, and the
-seven adjacent-pair fits.
+**What the panel now shows**, left to right: the patient's AR+ PRAD **+** the male NOD-SCID host, an arrow labelled
+*graft*, the same host carrying the graft under the renal capsule (a hairline leader runs from the graft nodule to its
+caption; the leader's start is computed from the blue layer's own extent, not hard-coded), a dashed arrow labelled
+*castration, week 0 / relapse by 20 wk*, and the relapsed tumour as the clinical entity it models. The mice are drawn
+at 0.27 in and the people at 0.33 in, aligned on a shared centre line: that is both true to scale and what lets four
+icons share one row 3.80 in wide. Below it, unchanged in content: the eight collections with their cell counts from
+the same table the other panels read, the no-replicate statement, and the seven adjacent-pair fits.
 
 **Three decisions worth recording.**
 
@@ -1775,7 +1777,7 @@ seven adjacent-pair fits.
 |---|---|
 | The cartoon palette is disjoint from the state colours of panels b-e | A drawn shape must not be readable as a key. Pale `#E9CBCB` tissue and `#BF645B` for the relapsed tumour are in neither `SCOL` nor the retained / rejected pair |
 | The two human icons differ only in the tumour's colour | That is the one comparison they are there to make: AR+ PRAD against treatment-induced NEPC |
-| The plain mouse is in `assets/` but not drawn | The chain `patient -> host -> grafted host` put two mice side by side for one step; the second was redundant and cost the panel a third of its width. Recorded in `figure_provenance.json` as `in_asset_unused` |
+| All four icons are drawn, with the first two joined by `+` rather than by an arrow | A chain `patient -> host -> grafted host` reads as two mice in sequence, which is wrong: there is one host. `tumour + host --graft--> grafted host` states the same step with no second animal implied. `figure_provenance.json` records which icons are drawn |
 
 The arrow into the relapsed tumour is dashed because it is a correspondence, not a procedure performed on a patient;
 the solid arrow is the one experimental step the panel draws. "schematic" is stated in the panel title, not as grey
@@ -1783,7 +1785,8 @@ text inside the drawing.
 
 | Version | Checked | Found and changed |
 |---|---|---|
-| V14 | panel a, rendered and viewed at full size three times | First attempt: the castration arrow was drawn as an arc from the third icon back to the timeline and swept across both mice and all three captions - removed, and castration moved onto the arrow that spans the time course. "schematic" had been set as grey text in the drawing - moved into the panel title. The plain mouse and the grafted mouse stood next to each other for one step - the plain mouse dropped. The leader to the kidney started at the kidney's centroid and crossed the hind leg - moved to the graft nodule and shortened |
+| V14 | panel a, rendered and viewed at full size three times | First attempt: the castration arrow was drawn as an arc from the third icon back to the timeline and swept across both mice and all three captions - removed, and castration moved onto the arrow that spans the time course. "schematic" had been set as grey text in the drawing - moved into the panel title. The plain mouse and the grafted mouse stood next to each other for one step, so the plain mouse was dropped. The leader to the kidney started at the kidney's centroid and crossed the hind leg - moved to the graft nodule and shortened |
+| V15 | the four icons in one row, then the whole page | User asked for all four. The redundancy of V14 is resolved by the grammar rather than by removal: `tumour + host --graft--> grafted host`. Mice reduced to 0.27 in, people to 0.33 in, centres aligned, captions shortened so that neighbouring captions do not touch; the kidney leader re-anchored to the smaller icon. Whole page re-rendered and viewed: no overlap between a and b, and the rest of the figure is untouched. Supplementary S4 and S5 have no design panel and are unchanged |
 
 
 ### 8.9 Figure 3 with the authors' fibroblast subtypes, and the complete supplementary set (2026-12-28)

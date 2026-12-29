@@ -209,24 +209,32 @@ def panel_a(sh, C, x, y, w, h):
         if dashed:
             ap["linestyle"] = (0, (2.2, 1.6))
         ax.annotate("", xy=(x1, yy), xytext=(x0, yy), arrowprops=ap)
-        ax.text((x0 + x1) / 2, yy + 2.0, label, ha="center", va="bottom", fontsize=st.FS_CARTOON,
+        ax.text((x0 + x1) / 2, yy + 2.4, label, ha="center", va="bottom", fontsize=st.FS_CARTOON,
                 color=st.INK, linespacing=1.3)
 
-    # ---- the arc the model reproduces: patient PRAD -> graft under the renal capsule -> relapse as NEPC.
-    # The two human icons differ only in the tumour's colour; the deeper tone is the relapsed, NE tumour.
-    ih, base = 0.36, 78.0
-    w1 = cartoon(ax, "patient_prad", 4.0, base, ih, w, h)
-    cap(4.0 + w1 / 2, base - 2.0, "LTL331 patient tumour\nPRAD, AR+")
-    w2 = cartoon(ax, "mouse_graft", 33.0, base, ih, w, h)
-    cap(33.0 + w2 / 2, base - 2.0, "male NOD-SCID host, 11th generation\ngraft under the renal capsule")
+    # ---- the arc the model reproduces: the patient's AR+ PRAD and the host go in, the graft under the renal
+    # capsule comes out, and after castration the relapsed graft stands for treatment-induced NEPC. The two
+    # human icons differ only in the tumour's colour; the deeper tone is the relapsed, NE tumour. The mice are
+    # drawn smaller than the people, which is both true and what lets four icons share one row.
+    ihp, ihm, mid = 0.33, 0.27, 86.0           # people, mice, and the line their centres share
+    bp, bm = mid - 0.5 * ihp / h * 100.0, mid - 0.5 * ihm / h * 100.0
+    ty = 76.0
+
+    w1 = cartoon(ax, "patient_prad", 2.0, bp, ihp, w, h)
+    cap(2.0 + w1 / 2, ty, "LTL331 patient\ntumour, PRAD AR+")
+    ax.text(14.8, mid, "+", ha="center", va="center", fontsize=st.FS_AXLAB, color=st.INK)
+    w2 = cartoon(ax, "mouse", 17.1, bm, ihm, w, h)
+    cap(17.1 + w2 / 2, ty, "male NOD-SCID\nhost")
+    arrow(39.8, 50.8, mid, "graft")
+    w3 = cartoon(ax, "mouse_graft", 52.5, bm, ihm, w, h)
+    cap(52.5 + w3 / 2, ty, "graft under the renal capsule\n11th generation")
     kx, ky = icon_anchor("mouse_graft", "blue")          # the kidney, wherever the artwork places it
-    ax.plot([33.0 + kx * 100.0 / w * ih + 1.0, 33.0 + w2 * 0.80],
-            [base + ky * 100.0 / h * ih - 1.0, base + 0.5], color=st.RULE, lw=st.LW_GUIDE, zorder=4,
+    ax.plot([52.5 + kx * 100.0 / w * ihm + 0.8, 52.5 + w3 * 0.80],
+            [bm + ky * 100.0 / h * ihm - 0.8, ty + 1.0], color=st.RULE, lw=st.LW_GUIDE, zorder=4,
             solid_capstyle="round")
-    w3 = cartoon(ax, "patient_nepc", 80.0, base, ih, w, h, CART_NEPC)
-    cap(80.0 + w3 / 2, base - 2.0, "relapsed graft\nmodels t-NEPC in patients")
-    arrow(18.0, 31.0, base + 9.0, "graft")
-    arrow(59.0, 78.0, base + 9.0, "castration, week 0\nrelapse by 20 wk", dashed=True)
+    arrow(72.0, 85.5, mid, "castration, week 0\nrelapse by 20 wk", dashed=True)
+    w4 = cartoon(ax, "patient_nepc", 87.0, bp, ihp, w, h, CART_NEPC)
+    cap(87.0 + w4 / 2, ty, "relapsed graft\nmodels t-NEPC")
 
     # ---- the eight collections, with the cells each contributed
     n = C.time.value_counts()
@@ -651,8 +659,8 @@ def main():
                "state_map_source": "Sar et al., bioRxiv 2025.04.25.650369v2; Genome Medicine version unreachable",
                "panel_a_icons": {"generated_by": _CART["generator"], "on": _CART["generated"],
                                  "source_md5": _CART["source_md5"],
-                                 "drawn": ["patient_prad", "mouse_graft", "patient_nepc"],
-                                 "in_asset_unused": ["mouse"]},
+                                 "drawn": ["patient_prad", "mouse", "mouse_graft", "patient_nepc"],
+                                 "in_asset_unused": []},
                "pairs": {k: {"mnn_gate": "open" if gate_open(fits[k]) else "closed",
                              "active_mass": fits[k]["active_mass"],
                              "source_rejected": fits[k]["dense"]["source_rejected"],
