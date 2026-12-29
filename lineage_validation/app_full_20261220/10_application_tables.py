@@ -109,6 +109,12 @@ SCHIEBINGER_MARKERS = (
     "Nanog", "Pou5f1", "Sox2", "Zfp42", "Dppa5a", "Esrrb", "Obox6", "Klf4", "Myc", "Col1a1", "Col1a2", "Thy1", "Acta2",
     "Tagln", "Fn1", "Postn", "Cdh1", "Epcam", "Krt8", "Krt18", "Shisa8", "Fgf5", "Tfap2c", "Gata3", "Krt7", "Cdx2", "Prl3d1",
     "Tpbpa", "Sox10", "Pmp22", "Stmn2", "Tubb3", "Ngfr", "Mki67", "Top2a", "Cdkn2a", "Il6", "Cxcl5", "Ccl2")
+# The Packer matrix carries the twelve mitochondrial protein-coding genes under their CGC names, not under
+# the MTCE.* sequence names of the WormBase mitochondrial contig. A "MTCE." prefix matches nothing, which is
+# why mito_fraction was 0.0 for all 86,024 cells of the first celegans tables (cells.json mito_genes: 0).
+CELEGANS_MITO = ("nduo-1", "nduo-2", "nduo-3", "nduo-4", "nduo-5", "nduo-6", "ndfl-4", "atp-6", "ctb-1",
+                 "ctc-1", "ctc-2", "ctc-3")
+
 CELEGANS_MARKERS = (
     "hlh-1", "myo-3", "unc-54", "pat-10", "elt-7", "elt-2", "ges-1", "end-1", "end-3", "pha-4", "myo-2", "ceh-22",
     "lin-26", "dpy-7", "col-12", "elt-3", "nhr-25", "egl-18", "unc-86", "ttx-3", "che-2", "osm-6", "unc-119", "rab-3",
@@ -277,7 +283,7 @@ DATASETS = {
             ("100-130", "130-170", "170-210", "210-270", "270-330", "330-390", "390-450", "450-510", "510-580", "580-650", "gt650"))),
         id_col=None, labels=("cell_type", "lineage"), keep=("embryo_time", "cell_subtype", "batch"),
         replicate=lambda o: o["batch"].astype(str), replicate_name="batch",
-        mito_prefix="MTCE.", markers=CELEGANS_MARKERS, orthologs=False),
+        mito_prefix=CELEGANS_MITO, markers=CELEGANS_MARKERS, orthologs=False),
 }
 SEED = 0
 MIN_DETECT = 0.10
@@ -318,6 +324,14 @@ def gate_sides(cfg, a):
             assert s.index.is_unique, (key, side, "member fits overlap")
             yield key, f"{len(units)} fits: " + ",".join(units), side, t, s
 MIN_PB_CELLS = 10
+
+
+def mito_index(names, pat) -> np.ndarray:
+    """Positions of the mitochondrial genes. A str is a name prefix (every dataset but C. elegans); a tuple is
+    an explicit list of gene names, which C. elegans needs because its mitochondrial genes carry CGC names in
+    this matrix rather than the MTCE.* sequence names."""
+    idx = pd.Index(names)
+    return np.flatnonzero(idx.str.startswith(pat) if isinstance(pat, str) else idx.isin(pat))
 
 
 def times_of(cfg) -> list[str]:
@@ -426,7 +440,7 @@ def stage_cells(cfg, a) -> None:
     print("cells", U.n_obs, "genes", U.n_vars, {t: int((U.obs.time == t).sum()) for t in T_ORDER}, flush=True)
     C = U.X
     tot = np.asarray(C.sum(1)).ravel(); ngenes = np.asarray((C > 0).sum(1)).ravel()
-    mt = np.flatnonzero(pd.Index(U.var_names).str.startswith(cfg["mito_prefix"]))
+    mt = mito_index(U.var_names, cfg["mito_prefix"])
     mito = np.asarray(C[:, mt].sum(1)).ravel() / np.maximum(tot, 1)
     lognorm(U)
     sc.pp.highly_variable_genes(U, flavor="seurat", n_top_genes=2000)
