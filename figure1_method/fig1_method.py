@@ -112,178 +112,186 @@ def txt(ax, x, y, s, size=fs.FS_SMALL, color=INK, ha="center", va="center", **kw
 
 
 # ------------------------------------------------------------------------------------------------------------- panel a
+POS = {"P1": (0.30, 0.76), "P2": (0.64, 0.47), "P3": (0.30, 0.18), "P4": (0.70, 0.18)}
+NAME = {"P1": "state 1", "P2": "state 2", "P3": "state 3", "P4": "state 4"}
+
+
 def panel_a(sh, y0, h):
     W = 7.2
     sh.panel("a", 0, y0, W, y0 + h, "Why rejection? Two samples share some cell states but not others (schematic; ground truth)")
-    ax = canvas(sh, 0, y0, W, h - 0.22)
-    H = h - 0.22
-    bw, bh = 2.25, H - 0.30
-    boxes = {"Source": 0.30, "Target": W - 0.30 - bw}
-    pos = {"P1": (0.30, 0.72), "P2": (0.72, 0.70), "P3": (0.30, 0.24), "P4": (0.72, 0.26)}
+    H = h - 0.24
+    ax = canvas(sh, 0, y0, W, H)
+    bw, bh, by = 2.30, H - 0.10, 0.05
+    boxes = {"Source": 0.25, "Target": W - 0.25 - bw}
     members = {"Source": ["P1", "P2", "P3"], "Target": ["P1", "P2", "P4"]}
     col = {"Source": fs.SRC, "Target": fs.TGT}
     for side, bx in boxes.items():
-        by = 0.10
         ax.add_patch(Rectangle((bx, by), bw, bh, fc="white", ec=fs.NEUTRAL, lw=0.6, zorder=0))
-        txt(ax, bx + 0.06, by + bh - 0.07, f"{side} sample: cell-state space", size=fs.FS_ANNOT, color=col[side], ha="left", va="top")
-        for k, (px, py) in pos.items():
+        txt(ax, bx + 0.06, by + bh - 0.06, f"{side} sample", size=fs.FS_ANNOT, color=col[side], ha="left", va="top")
+        for k, (px, py) in POS.items():
             cx, cy = bx + px * bw, by + py * bh
             if k in members[side]:
                 if k in ("P3", "P4"):
-                    halo(ax, cx, cy, 0.86, 0.50, "reject")
-                cloud(ax, cx, cy, 70, 0.13, 0.055, POPC[k], seed=(0 if side == "Source" else 50) + int(k[1]), rot=0.35 if k != "P2" else -0.3,
-                      curve=0.6 if k == "P1" else 0.0)
+                    halo(ax, cx, cy, 0.95, 0.40, "reject")
+                cloud(ax, cx, cy, 70, 0.12, 0.045, POPC[k], seed=(0 if side == "Source" else 50) + int(k[1]),
+                      rot=0.30 if k != "P2" else -0.25, curve=0.5 if k == "P1" else 0.0)
+                txt(ax, cx + 0.30, cy + 0.12, NAME[k], size=fs.FS_SMALL, ha="left")
             else:
-                halo(ax, cx, cy, 0.62, 0.32, "absent")
-                txt(ax, cx, cy, "absent", size=fs.FS_SMALL, color=INK)
-    # labels of the populations, next to the source / target boxes
-    sx, tx = boxes["Source"], boxes["Target"]
-    names = {"P1": "state 1 (shared)", "P2": "state 2 (shared)", "P3": "state 3 (source only)", "P4": "state 4 (target only)"}
-    # links between the shared states
+                halo(ax, cx, cy, 0.62, 0.26, "absent")
+                txt(ax, cx, cy, "absent", size=fs.FS_SMALL)
+    sx, tx = boxes["Source"] + bw, boxes["Target"]
     for k in ("P1", "P2"):
-        (px, py) = pos[k]
-        a = (sx + px * bw + 0.22, 0.10 + py * bh); b = (tx + px * bw - 0.22, 0.10 + py * bh)
-        ax.plot([sx + bw + 0.02, tx - 0.02], [a[1], b[1]], color=fs.RETAIN, lw=0.9, zorder=1)
-    ym = 0.10 + 0.71 * bh
-    txt(ax, W / 2, ym + 0.13, "shared states: a correspondence exists", size=fs.FS_ANNOT, color=fs.RETAIN)
-    yr = 0.10 + 0.25 * bh
-    txt(ax, W / 2, yr + 0.10, "unmatched states: no counterpart, should be rejected", size=fs.FS_ANNOT, color=REJECTED)
-    txt(ax, W / 2, yr - 0.08, "state 3 (source only)            state 4 (target only)", size=fs.FS_SMALL, color=INK)
-    for k in ("P1", "P2"):
-        txt(ax, W / 2, 0.10 + pos[k][1] * bh - 0.09, names[k], size=fs.FS_SMALL, color=INK)
+        y = by + POS[k][1] * bh
+        arrow(ax, sx + 0.08, y, tx - 0.08, y, color=INK, lw=0.7, ms=5)
+        ax.add_patch(FancyArrowPatch((tx - 0.08, y), (sx + 0.08, y), arrowstyle="-|>", mutation_scale=5, color=INK, lw=0.7))
+        txt(ax, W / 2, y + 0.09, f"{NAME[k]} = {NAME[k]}: a correspondence exists", size=fs.FS_SMALL)
+    yr = by + POS["P3"][1] * bh
+    txt(ax, W / 2, yr + 0.08, "state 3 (source only), state 4 (target only):", size=fs.FS_ANNOT, color=REJECTED)
+    txt(ax, W / 2, yr - 0.08, "no counterpart, should be rejected", size=fs.FS_ANNOT, color=REJECTED)
 
 
 # ------------------------------------------------------------------------------------------------------------- panel b
+def b_key(sh, x, y):
+    ax = canvas(sh, x, y - 0.08, 7.2 - x, 0.16)
+    band(ax, 0.02, 0.08, 0.30, 0.08, 0.08)
+    txt(ax, 0.36, 0.08, "transported mass (ribbon width)", ha="left")
+    ax.add_patch(Ellipse((1.95, 0.08), 0.16, 0.12, fc="none", ec=RETAINED, lw=0.8))
+    txt(ax, 2.07, 0.08, "retained", ha="left")
+    ax.add_patch(Ellipse((2.62, 0.08), 0.16, 0.12, fc=tint(REJECTED, 0.16), ec=REJECTED, lw=0.8))
+    txt(ax, 2.74, 0.08, "rejected", ha="left")
+
+
 def panel_b(sh, y0, h):
     W = 7.2
-    sh.panel("b", 0, y0, W, y0 + h, "Same two samples, three transport models (schematic)")
-    H = h - 0.22
+    sh.panel("b", 0, y0, W, y0 + h, "Same samples, three transport models (schematic)")
+    b_key(sh, 4.05, y0 + h - 0.11)
+    H = h - 0.26
     ax = canvas(sh, 0, y0, W, H)
     cw = W / 3
     heads = ["Balanced OT", "Unbalanced OT (UOT)", "ConfidenceOT"]
-    rules = [r"fixed marginals: $\pi\mathbf{1}=a,\ \pi^{\top}\mathbf{1}=b$",
-             r"relaxed marginals: $+\lambda\,\mathrm{KL}(\pi\mathbf{1}\Vert a)+\lambda\,\mathrm{KL}(\pi^{\top}\mathbf{1}\Vert b)$",
+    rules = [r"fixed marginals $\pi\mathbf{1}=a,\ \pi^{\top}\mathbf{1}=b$",
+             r"KL-relaxed marginals $\lambda\,\mathrm{KL}(\pi\mathbf{1}\Vert a)+\lambda\,\mathrm{KL}(\pi^{\top}\mathbf{1}\Vert b)$",
              r"UOT + binary cell gates $\delta_i,\ \eta_j\in\{0,1\}$"]
-    notes = ["all mass is transported:\nunmatched states are forced together",
-             "less mass on poor matches,\nbut no cell is declared unmatched",
-             "output: retained x retained coupling\n+ rejected cells on both sides"]
-    # mass sent by each state (schematic): rows = shared 1, shared 2, unmatched
+    notes = ["every cell sends and receives all its mass:\nunmatched states are forced together",
+             "less mass where matches are poor,\nbut no cell is declared unmatched",
+             "two outputs: retained x retained coupling\nand rejected cells on both sides"]
     mass = [[1.0, 1.0, 1.0], [0.92, 0.92, 0.38], [1.0, 1.0, 0.0]]
-    ys = [H - 0.55, H - 0.98, H - 1.41]
+    ys = [H - 0.62, H - 0.98, H - 1.34]
     for m in range(3):
         x0 = m * cw
         if m:
-            ax.plot([x0, x0], [0.05, H - 0.02], color=fs.GUIDE, lw=0.6)
-        txt(ax, x0 + cw / 2, H - 0.10, heads[m], size=fs.FS_TITLE, color=fs.METHOD["ConfidenceOT"] if m == 2 else INK)
-        txt(ax, x0 + cw / 2, H - 0.27, rules[m], size=fs.FS_SMALL)
-        xs, xt = x0 + 0.42, x0 + cw - 0.42
+            ax.plot([x0, x0], [0.02, H - 0.02], color=fs.GUIDE, lw=0.6)
+        txt(ax, x0 + cw / 2, H - 0.08, heads[m], size=fs.FS_TITLE)
+        txt(ax, x0 + cw / 2, H - 0.24, rules[m], size=fs.FS_SMALL)
+        xs, xt = x0 + 0.40, x0 + cw - 0.40
+        txt(ax, xs, H - 0.42, "source", size=fs.FS_SMALL, color=fs.SRC)
+        txt(ax, xt, H - 0.42, "target", size=fs.FS_SMALL, color=fs.TGT)
         for i, (ks, kt) in enumerate((("P1", "P1"), ("P2", "P2"), ("P3", "P4"))):
-            y = ys[i]
-            w = 0.20 * mass[m][i]
+            y = ys[i]; w = 0.17 * mass[m][i]
+            forced = i == 2 and m == 0
             if w > 0:
-                band(ax, xs + 0.14, y, xt - 0.14, y, w, ls="--" if (i == 2 and m == 0) else "-",
-                     ec=INK if (i == 2 and m == 0) else "none", alpha=0.35)
+                band(ax, xs + 0.15, y, xt - 0.15, y, w, ls=(0, (2.5, 1.5)) if forced else "-", ec=INK if forced else "none")
             if m == 2:
-                halo(ax, xs, y, 0.36, 0.30, "reject" if i == 2 else "retain")
-                halo(ax, xt, y, 0.36, 0.30, "reject" if i == 2 else "retain")
-            cloud(ax, xs, y, 26, 0.06, 0.05, POPC[ks], seed=10 * m + i, s=2.0)
-            cloud(ax, xt, y, 26, 0.06, 0.05, POPC[kt], seed=10 * m + i + 5, s=2.0)
-        if m == 0:
-            txt(ax, x0 + cw / 2, ys[2] + 0.17, "forced", size=fs.FS_SMALL, color=INK)
-        if m == 1:
-            txt(ax, x0 + cw / 2, ys[2] + 0.17, "reduced, still matched", size=fs.FS_SMALL, color=INK)
-        if m == 2:
-            txt(ax, x0 + cw / 2, ys[2], "rejected       rejected", size=fs.FS_SMALL, color=REJECTED)
-        txt(ax, xs, ys[0] + 0.24, "source", size=fs.FS_SMALL, color=fs.SRC)
-        txt(ax, xt, ys[0] + 0.24, "target", size=fs.FS_SMALL, color=fs.TGT)
-        txt(ax, x0 + cw / 2, 0.22, notes[m], size=fs.FS_SMALL, color=REJECTED if m == 2 else INK, linespacing=1.3)
+                halo(ax, xs, y, 0.38, 0.28, "reject" if i == 2 else "retain")
+                halo(ax, xt, y, 0.38, 0.28, "reject" if i == 2 else "retain")
+            cloud(ax, xs, y, 26, 0.06, 0.045, POPC[ks], seed=10 * m + i, s=2.0)
+            cloud(ax, xt, y, 26, 0.06, 0.045, POPC[kt], seed=10 * m + i + 5, s=2.0)
+        lab = ["forced match (state 3 to state 4)", "reduced mass, still matched", "rejected on both sides"][m]
+        txt(ax, x0 + cw / 2, ys[2] + 0.14, lab, size=fs.FS_SMALL, color=REJECTED if m == 2 else INK)
+        txt(ax, x0 + cw / 2, 0.20, notes[m], size=fs.FS_SMALL, linespacing=1.3)
 
 
 # ------------------------------------------------------------------------------------------------------------- panel c
+def gate_diamond(ax, x, y, r=0.10):
+    ax.add_patch(Polygon([(x, y + r), (x + r * 1.3, y), (x, y - r), (x - r * 1.3, y)], closed=True, fc="white", ec=INK,
+                         lw=0.6, zorder=3))
+
+
 def panel_c(sh, y0, h):
     W = 7.2
-    sh.panel("c", 0, y0, W, y0 + h, "ConfidenceOT framework (schematic of the frozen benchmark configuration)")
-    H = h - 0.22
+    sh.panel("c", 0, y0, W, y0 + h, "How ConfidenceOT works (schematic of the frozen benchmark configuration)")
+    H = h - 0.24
     ax = canvas(sh, 0, y0, W, H)
-    widths = [2.30, 2.20, 2.55]; gap = 0.075
+    widths = [2.32, 2.13, 2.60]; gap = 0.075
     xs = [0.0, widths[0] + gap, widths[0] + widths[1] + 2 * gap]
-    heads = ["I  Cell-state representation", "II  Rejection-cost calibration", "III  Joint transport and rejection"]
+    heads = ["I  Cell-state representation", "II  Data-driven rejection cost", "III  Joint transport and rejection"]
     for x, w, hd in zip(xs, widths, heads):
         ax.add_patch(Rectangle((x, 0.02), w, H - 0.04, fc=fs.PALE, ec="none", zorder=0))
         txt(ax, x + 0.08, H - 0.12, hd, size=fs.FS_TITLE, ha="left")
     # ---- I
-    x = xs[0]; yy = H - 0.42; step = 0.36
-    steps = ["counts (source, target)",
-             "rank encoding: per cell, top 512 genes\nvalue 1 - r / 512 (ties: expected value)",
-             "W_full: each side weighted 1/2;\n2,000 genes, scaled, PCA 50, unit rows",
-             None,
-             r"cost $C_{ij}=\Vert x_i-y_j\Vert^2$ / median"]
-    for i, s in enumerate(steps):
-        y = yy - i * step
-        if s is None:
-            # MNN correction gate with its two branches
-            ax.add_patch(Polygon([(x + 0.26, y + 0.10), (x + 0.40, y), (x + 0.26, y - 0.10), (x + 0.12, y)], closed=True,
-                                 fc="white", ec=INK, lw=0.6, zorder=3))
-            txt(ax, x + 0.47, y + 0.07, "MNN correction gate (not a cell decision)", size=fs.FS_SMALL, ha="left")
-            txt(ax, x + 0.47, y - 0.06, "open: shift target locally | closed: unchanged", size=fs.FS_SMALL, ha="left")
-            continue
-        ax.add_patch(Rectangle((x + 0.15, y - 0.07), 0.22, 0.14, fc="white", ec=fs.NEUTRAL, lw=0.5, zorder=3))
-        txt(ax, x + 0.47, y, s, size=fs.FS_SMALL, ha="left", linespacing=1.25)
-        if i < len(steps) - 1:
-            arrow(ax, x + 0.26, y - 0.09, x + 0.26, y - step + 0.11, ms=4)
+    x = xs[0]; ix = x + 0.27; tx = x + 0.52
+    yy = [H - 0.42, H - 0.80, H - 1.18, H - 1.58, H - 2.02]
+    import glyphs as g
+    g.matrix_icon(ax, ix - 0.05, yy[0] + 0.03, 0.085, fs.SRC, seed=1)
+    g.matrix_icon(ax, ix + 0.05, yy[0] - 0.03, 0.085, fs.TGT, seed=2)
+    txt(ax, tx, yy[0], "UMI counts, source and target", ha="left")
+    g.rank_icon(ax, ix, yy[1], 0.10, INK)
+    txt(ax, tx, yy[1], "rank encoding, per cell: top 512 genes,\nvalue 1 - r / 512 (ties: expected value)", ha="left",
+        linespacing=1.25)
+    g.scatter_icon(ax, ix, yy[2], 0.10, [fs.SRC, fs.TGT], seed=4, n=7)
+    txt(ax, tx, yy[2], "W_full: both sides weighted 1/2; 2,000 genes,\nscaled, PCA 50, unit length (cosine)", ha="left",
+        linespacing=1.25)
+    gate_diamond(ax, ix, yy[3])
+    txt(ax, tx, yy[3] + 0.11, "MNN correction gate (representation only)", ha="left")
+    txt(ax, tx, yy[3] - 0.02, "open: shift target cells locally", ha="left")
+    txt(ax, tx, yy[3] - 0.14, "closed: leave coordinates unchanged", ha="left")
+    g.heat_icon(ax, ix, yy[4], 0.10, INK)
+    txt(ax, tx, yy[4], r"cost $C_{ij}=\Vert x_i-y_j\Vert^{2}$ / median", ha="left")
+    for a_, b_ in zip(yy[:-1], yy[1:]):
+        arrow(ax, ix, a_ - 0.13, ix, b_ + 0.14, ms=4, lw=0.6)
     # ---- II
     x = xs[1]
-    cy = H - 0.55
+    cy = H - 0.50
     rng = np.random.default_rng(3)
-    px, py = rng.normal(0, 0.16, 60), rng.normal(0, 0.10, 60)
-    half = rng.permutation(60) < 30
-    ax.scatter(x + 0.45 + px[half], cy + py[half], s=2.2, color="#555B61", lw=0, zorder=3)
-    ax.scatter(x + 0.45 + px[~half], cy + py[~half], s=2.2, color=fs.NEUTRAL, lw=0, zorder=3)
-    txt(ax, x + 0.45, cy - 0.24, "one side, random halves", size=fs.FS_SMALL)
-    txt(ax, x + 1.40, cy + 0.06, "null pair with no unmatched\ncells by construction", size=fs.FS_SMALL, linespacing=1.25)
-    txt(ax, x + 1.40, cy - 0.17, "(source, then target)", size=fs.FS_SMALL)
-    arrow(ax, x + 1.10, cy - 0.36, x + 1.10, cy - 0.50, ms=4)
-    txt(ax, x + 1.10, cy - 0.58, "M4-E on each null at cost c", size=fs.FS_SMALL)
-    # acceptance curve (schematic)
-    ax2 = sh.ax(xs[1] + 0.42, y0 + 0.24, 1.55, 0.95)
-    c = np.linspace(0, 1, 200); acc = 1 / (1 + np.exp(-(c - 0.42) / 0.07))
+    px, py = rng.normal(0, 0.15, 70), rng.normal(0, 0.075, 70)
+    half = rng.permutation(70) < 35
+    ax.scatter(x + 0.40 + px[half], cy + py[half], s=2.2, color="#4B5156", lw=0, zorder=3)
+    ax.scatter(x + 0.40 + px[~half], cy + py[~half], s=2.2, color=fs.NEUTRAL, lw=0, zorder=3)
+    txt(ax, x + 0.80, cy + 0.08, "random halves of one sample:", ha="left")
+    txt(ax, x + 0.80, cy - 0.05, "same states, nothing to reject", ha="left")
+    txt(ax, x + 0.80, cy - 0.18, "(source halves; target halves)", ha="left")
+    arrow(ax, x + 0.40, cy - 0.16, x + 0.40, cy - 0.36, ms=4, lw=0.6)
+    txt(ax, x + 0.40, cy - 0.45, "fit M4-E to each null pair over a grid of c", ha="left")
+    ax2 = sh.ax(x + 0.46, y0 + 0.24, 1.50, 0.92)
+    c = np.linspace(0, 1, 200); acc = 1 / (1 + np.exp(-(c - 0.45) / 0.07))
     ax2.plot(c, acc, color=INK, lw=0.9)
     cstar = c[np.argmax(acc >= 0.99)]
-    ax2.axhline(0.99, **fs.REF_KW); ax2.axvline(cstar, color=REJECTED, lw=0.8)
-    ax2.set_xlim(0, 1); ax2.set_ylim(0, 1.05); ax2.set_xticks([]); ax2.set_yticks([0, 0.99]); ax2.set_yticklabels(["0", "0.99"])
+    ax2.axhline(0.99, **fs.REF_KW); ax2.axvline(cstar, color=REJECTED, lw=0.9)
+    ax2.set_xlim(0, 1); ax2.set_ylim(0, 1.05); ax2.set_xticks([cstar]); ax2.set_xticklabels(["c*"], color=REJECTED)
+    ax2.set_yticks([0, 0.99]); ax2.set_yticklabels(["0", "0.99"])
     ax2.set_xlabel("rejection cost c", fontsize=fs.FS_SMALL, labelpad=1)
     ax2.set_ylabel("null cells accepted", fontsize=fs.FS_SMALL, labelpad=1)
     ax2.tick_params(labelsize=fs.FS_SMALL)
     fs.tidy(ax2)
-    ax2.text(cstar + 0.03, 0.30, "c* = smallest c\nwith both halves\n>= 0.99 accepted", fontsize=fs.FS_SMALL, color=REJECTED,
-             va="center", linespacing=1.25)
+    ax2.text(0.03, 0.80, "c* = smallest c\naccepting >= 0.99\nof both halves", fontsize=fs.FS_SMALL, color=REJECTED,
+             va="center", ha="left", linespacing=1.25)
     # ---- III
-    x = xs[2]
-    txt(ax, x + 0.10, H - 0.36, r"$\tilde C_{ij}=C_{ij}$ if $\delta_i\eta_j=1$, else $c$", size=fs.FS_SMALL, ha="left")
-    lines = [(r"$\pi \leftarrow \arg\min\ \langle\tilde C,\pi\rangle+\varepsilon\mathrm{KL}(\pi\Vert ab^{\top})"
-              r"+\lambda\mathrm{KL}(\pi\mathbf{1}\Vert a)+\lambda\mathrm{KL}(\pi^{\top}\mathbf{1}\Vert b)$", "transport"),
-             (r"$\delta_i=1 \Leftrightarrow \sum_j \pi_{ij}\eta_j(C_{ij}-c)<0$", "source gate"),
-             (r"$\eta_j=1 \Leftrightarrow \sum_i \pi_{ij}\delta_i(C_{ij}-c)<0$", "target gate")]
-    for i, (s, lab) in enumerate(lines):
-        y = H - 0.62 - i * 0.30
-        txt(ax, x + 0.10, y, lab, size=fs.FS_SMALL, ha="left", color=fs.SRC if i == 1 else (fs.TGT if i == 2 else INK))
-        txt(ax, x + 0.10, y - 0.12, s, size=fs.FS_SMALL - 0.3, ha="left")
-    arrow(ax, x + 2.45, H - 1.30, x + 2.45, H - 0.62, rad=0.0, ms=4)
-    txt(ax, x + 2.40, H - 0.96, "repeat until\ngates fixed", size=fs.FS_SMALL, ha="right", linespacing=1.2)
-    txt(ax, x + 0.10, H - 1.50, r"$\varepsilon=0.1,\ \lambda=1$; c from II", size=fs.FS_SMALL, ha="left")
-    # output matrix
-    ox, oy, s = x + 0.20, 0.18, 0.62
-    nr, nc = 0.72, 0.68
+    x = xs[2]; lx = x + 0.10
+    txt(ax, lx, H - 0.38, r"gated cost $\tilde C_{ij}=C_{ij}$ if $\delta_i\eta_j=1$, else $c$", ha="left")
+    steps = [("1  transport", INK,
+              r"$\pi=\arg\min\,\langle\tilde C,\pi\rangle+\varepsilon\mathrm{KL}(\pi\Vert ab^{\top})"
+              r"+\lambda\mathrm{KL}(\pi\mathbf{1}\Vert a)+\lambda\mathrm{KL}(\pi^{\top}\mathbf{1}\Vert b)$"),
+             ("2  source gate", fs.SRC, r"$\delta_i=1\ \Leftrightarrow\ \sum_j\pi_{ij}\eta_j\,(C_{ij}-c)<0$"),
+             ("3  target gate", fs.TGT, r"$\eta_j=1\ \Leftrightarrow\ \sum_i\pi_{ij}\delta_i\,(C_{ij}-c)<0$")]
+    for i, (lab, cc, f) in enumerate(steps):
+        y = H - 0.62 - i * 0.29
+        txt(ax, lx, y, lab, color=cc, ha="left")
+        txt(ax, lx + 0.02, y - 0.13, f, size=fs.FS_SMALL - 0.4, ha="left")
+    ax.add_patch(FancyArrowPatch((x + 2.50, H - 1.30), (x + 2.50, H - 0.58), arrowstyle="-|>", mutation_scale=4.5, color=INK,
+                                 lw=0.6, connectionstyle="arc3,rad=0.0"))
+    txt(ax, x + 2.44, H - 1.01, "repeat until\nthe gates\nstop changing", ha="right", linespacing=1.2)
+    txt(ax, lx, H - 1.52, r"$\varepsilon=0.1$, $\lambda=1$, c from II; $\delta,\eta$ are cell gates, not the MNN gate", ha="left")
+    ox, oy, s = x + 0.30, 0.14, 0.58
+    nr, nc = 0.70, 0.66
     ax.add_patch(Rectangle((ox, oy + s * (1 - nr)), s * nc, s * nr, fc=tint(RETAINED, 0.35), ec=RETAINED, lw=0.9, zorder=3))
     ax.add_patch(Rectangle((ox, oy), s, s * (1 - nr), fc=tint(REJECTED, 0.25), ec="none", zorder=2))
     ax.add_patch(Rectangle((ox + s * nc, oy), s * (1 - nc), s, fc=tint(REJECTED, 0.25), ec="none", zorder=2))
     ax.add_patch(Rectangle((ox, oy), s, s, fc="none", ec=INK, lw=0.5, zorder=4))
-    txt(ax, ox - 0.05, oy + s / 2, "source", size=fs.FS_SMALL, ha="right", rotation=90)
-    txt(ax, ox + s / 2, oy + s + 0.06, "target", size=fs.FS_SMALL)
-    txt(ax, ox + s + 0.10, oy + s * 0.70, "retained x retained:\nthe output coupling", size=fs.FS_SMALL, color=RETAINED, ha="left",
+    txt(ax, ox - 0.06, oy + s / 2, "source cells", ha="right", rotation=90)
+    txt(ax, ox + s / 2, oy + s + 0.07, "target cells", ha="center")
+    txt(ax, ox + s + 0.10, oy + s * 0.78, "output: retained x retained\nblock of the coupling", color=RETAINED, ha="left",
         linespacing=1.2)
-    txt(ax, ox + s + 0.10, oy + s * 0.20, "rows / columns of\nrejected cells", size=fs.FS_SMALL, color=REJECTED, ha="left",
-        linespacing=1.2)
+    txt(ax, ox + s + 0.10, oy + s * 0.22, "rejected source and\ntarget cells", color=REJECTED, ha="left", linespacing=1.2)
 
 
 # ------------------------------------------------------------------------------------------------------------- panel d
@@ -314,8 +322,8 @@ def panel_d(sh, y0, h, src: Path):
     sh.panel("d", 0, y0, W, y0 + h, "Real output: Splatter L5, replicate 101, Case 2a (one population lost from the target)")
     X, Y = c.umap1_md2_sp4.to_numpy(), c.umap2_md2_sp4.to_numpy()
     xl = (X.min(), X.max()); yl = (Y.min(), Y.max()); pad = 0.04 * (xl[1] - xl[0]), 0.04 * (yl[1] - yl[0])
-    s = 0.74; lab_w = 0.95; gap = 0.06
-    top = y0 + h - 0.42
+    s = 0.69; lab_w = 0.95; gap = 0.06
+    top = y0 + h - 0.44
     rows = [("States", "group"), ("Ground truth", "should_reject"), ("ConfidenceOT-UOT", "rejected")]
     for j, side in enumerate(("source", "target")):
         sh.text(lab_w + j * (s + gap) + s / 2, top + 0.04, side.capitalize(), fontsize=fs.FS_AXLAB, ha="center", va="bottom",
@@ -339,8 +347,9 @@ def panel_d(sh, y0, h, src: Path):
             if col == "rejected":
                 k, v = sc[side]
                 ax.text(0.5, -0.04, f"{k} {v:.2f}", transform=ax.transAxes, fontsize=fs.FS_SMALL, ha="center", va="top", color=INK)
-    sh.text(lab_w, top - 3 * s - 2 * 0.13 - 0.20, "UMAP of the OT coordinates, display only", fontsize=fs.FS_SMALL, ha="left",
-            va="top", color=INK)
+    kx0 = lab_w + 2 * (s + gap) + 0.10
+    sh.text(kx0, top - 2 * s - 2 * 0.13 - s / 2, "one joint UMAP of the OT\ncoordinates for both sides\n(display only)",
+            fontsize=fs.FS_SMALL, ha="left", va="center", color=INK, linespacing=1.3)
     # keys (one for the three rows)
     kx = lab_w + 2 * (s + gap) + 0.10
     ky = top - 0.10
@@ -351,13 +360,13 @@ def panel_d(sh, y0, h, src: Path):
                 va="center", color=INK)
     for k_i, (col, t1) in enumerate(((RETAINED, "retained (truth: should be retained)"),
                                      (REJECTED, "rejected (truth: should be rejected)"))):
-        yk = top - s - 0.13 - 0.18 - k_i * 0.14
+        yk = top - s - 0.13 - s / 2 + 0.07 - k_i * 0.14
         sh.ax(kx, yk - 0.03, 0.06, 0.06).scatter([0], [0], s=7, c=col, lw=0); sh.fig.axes[-1].set_axis_off()
         sh.text(kx + 0.09, yk, t1, fontsize=fs.FS_SMALL, va="center", color=INK)
     # coupling heatmap
     rows_g = list(M.index); cols_g = list(M.columns)
     share = M.div(M.sum(axis=1).replace(0, np.nan), axis=0)
-    hx, hy, hw, hh = 4.95, y0 + 0.35, 1.25, 1.40
+    hx, hy, hw, hh = 4.95, y0 + 0.50, 1.25, 1.35
     ax = sh.ax(hx, hy, hw, hh)
     cmap = LinearSegmentedColormap.from_list("ret", ["#FFFFFF", RETAINED])
     ax.imshow(share.fillna(0).to_numpy(), cmap=cmap, vmin=0, vmax=1, aspect="auto")
@@ -373,7 +382,9 @@ def panel_d(sh, y0, h, src: Path):
     ax.set_yticks(range(len(rows_g))); ax.set_yticklabels([g.replace("Group", "") for g in rows_g], fontsize=fs.FS_SMALL)
     ax.set_xlabel("target group", fontsize=fs.FS_SMALL, labelpad=1); ax.set_ylabel("source group", fontsize=fs.FS_SMALL, labelpad=1)
     ax.xaxis.set_label_position("top"); ax.xaxis.tick_top()
-    ax.set_title("retained x retained coupling, row share", fontsize=fs.FS_ANNOT, pad=14)
+    sh.text(hx + (hw + 0.63) / 2, hy + hh + 0.42, "ConfidenceOT output coupling (retained x retained)", fontsize=fs.FS_ANNOT,
+            ha="center", va="bottom", color=INK)
+    sh.text(hx + hw / 2, hy + hh + 0.27, "row share", fontsize=fs.FS_SMALL, ha="center", va="bottom", color=INK)
     # row mass bars
     bx = sh.ax(hx + hw + 0.08, hy, 0.55, hh)
     rm = M.sum(axis=1).to_numpy()
@@ -382,8 +393,9 @@ def panel_d(sh, y0, h, src: Path):
     bx.set_xticks([0, 0.1]); bx.tick_params(labelsize=fs.FS_SMALL)
     fs.tidy(bx, left=False)
     bx.set_xlabel("row mass", fontsize=fs.FS_SMALL, labelpad=1)
-    sh.text(hx, hy - 0.22, f"effective mass {m_eff:.2f} (full internal coupling {m_full:.2f}; input mass 1 per side)",
-            fontsize=fs.FS_SMALL, ha="left", va="top", color=INK)
+    sh.text(hx, hy - 0.22, f"retained x retained mass {m_eff:.2f} of input mass 1 per side\n"
+            f"(full solver coupling {m_full:.2f}, incl. rows / columns of rejected cells)", fontsize=fs.FS_SMALL, ha="left",
+            va="top", color=INK, linespacing=1.3)
     out = M.copy(); out["row_mass"] = rm; out.to_csv(src / "Figure1d_group_mass.tsv", sep="\t")
     json.dump({"unit": UNIT, "scores": {k: list(v) for k, v in sc.items()}, "M_eff": m_eff, "full_coupling_mass": m_full},
               open(src / "Figure1d_meta.json", "w"), indent=1, default=float)
@@ -397,7 +409,7 @@ def main():
     out = Path(a.out or HERE / f"out_{a.version}")
     src = out / "source_data"; src.mkdir(parents=True, exist_ok=False)
     fs.apply()
-    ha, hb, hc, hd = 1.75, 2.05, 2.30, 2.65
+    ha, hb, hc, hd = 1.55, 2.05, 2.62, 2.80
     H = ha + hb + hc + hd + 0.30
     sh = fs.Sheet(7.2, H, f"Figure1_{a.version}")
     y = H - ha
