@@ -1,6 +1,6 @@
 """Figures-only zebrafish deck on the user's Oden template (user 2026-12-29): no text, only figures; one slide per
 Figure 3 panel (cropped from the 400-dpi composite of 23_zebrafish_fig3_complete.py), then the full figure, then one
-slide per supplementary page. No PDX. The template (D:/Xia_lab/ConfidenceOT_report_20260916.pptx) is read, never
+slide per supplementary page. No PDX. The template (D:/Xia_lab/Progress_report/Archive/ConfidenceOT_report_20260916.pptx) is read, never
 written: its slides are dropped from the copy and its chrome is redrawn on every slide (Oden logo top left,
 burnt-orange bottom bar, slide-number block). Usage: python 24_zebrafish_deck.py"""
 import io
@@ -14,7 +14,7 @@ from pptx.enum.text import PP_ALIGN, MSO_ANCHOR
 from pptx.util import Inches, Pt
 
 ROOT = Path(__file__).resolve().parents[3]
-TEMPLATE = ROOT.parent / "ConfidenceOT_report_20260916.pptx"
+TEMPLATE = ROOT.parent / "Progress_report" / "Archive" / "ConfidenceOT_report_20260916.pptx"   # moved there by the user
 FIN = ROOT / "results" / "app_full_20261220" / "figures" / "zebrafish_complete" / "final"
 PAN = FIN / "ppt_panels"
 OUT = FIN / "Zebrafish_Figure3_Oden.pptx"
