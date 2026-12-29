@@ -413,8 +413,7 @@ def fig_main(C, flows, R, Macc, out):
         ax = sh.ax(xx, y3 + 0.62, cw * len(MAIN_GROUPS), rh3 * len(FIB))
         im = ax.imshow(np.ma.masked_invalid(S.values), cmap=Z.CMAP, vmin=0, vmax=1, aspect="auto",
                        interpolation="nearest")
-        for r_ in np.where(S.isna().all(1))[0]:
-            ax.text(len(MAIN_GROUPS) / 2, r_, "N/A (no retained cells)", ha="center", va="center", fontsize=st.FS_MIN)
+        # rows with no retained cells stay white (user 2026-12-29: explained in the caption, not in the panel)
         lab_axis(ax, [short(g) for g in MAIN_GROUPS], MAIN_GROUPS, "x", rot=90)
         if i == 0:
             lab_axis(ax, [short(g) for g in FIB], FIB, "y", fs=FS_N)
