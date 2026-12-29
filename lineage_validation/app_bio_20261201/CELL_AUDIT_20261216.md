@@ -1074,8 +1074,14 @@ figure's cut.
 #### What ConfidenceOT found here
 
 **1. The coupling reconstructs the authors' own roadmap, step by step.** At E13.5->E14.5 the retained mass of Tip
-goes 91% to the proliferating acinar pool and of Prlf. Tip 93%; Trunk sends its mass to Ductal (33%) and Ngn3 low
-EP (28%). At E14.5->E15.5, Prlf. Acinar sends 94% of its mass to Mature Acinar.
+goes 91% to the proliferating acinar pool and of Prlf. Tip 93%. At E14.5->E15.5, Prlf. Acinar sends 94% of its
+mass to Mature Acinar. The trunk arm is a step earlier: at **E12.5->E13.5** Trunk sends its retained mass to Ductal
+(33%) and Ngn3 low EP (28%), and by E13.5->E14.5 its largest destination is Trunk itself (37%), then Ngn3 low EP
+(19%) and Ductal (17%).
+
+> Correction, 2026-12-29. The sentence above previously attributed Ductal 33% / Ngn3 low EP 28% to E13.5->E14.5.
+> Those are the E12.5->E13.5 values, re-read from `e_state_mass_16x16.tsv`. No figure was affected: the figures
+> read the flow table directly, and panel g's bar chart is labelled with the pair it draws.
 
 **2. The expanded mature acinar population is half matched and half not, and the two halves differ.** E15.5 holds
 6,959 mature acinar cells against 108 at E14.5. **3,323 are retained and 3,636 rejected (52%).** The mass arriving
@@ -1601,17 +1607,18 @@ All panels use the 51,726 cells of GSE297328 with no subsampling, the frozen app
 epsilon 0.1, lambda 1, within-side split null, acceptance 0.99), and one joint UMAP computed once over all cells
 (CP10k, log1p, 2,000 Seurat HVGs, 50 PCs, umap-learn with 15 neighbours and min_dist 0.3, seed 0) and reused
 without recomputation.
-**(a)** Design, drawn as a schematic. LTL331, 11th generation, grafted under the kidney capsule of male
-NOD-SCID hosts; the host is castrated at week 0 and tumours are collected at eight time points, two of them after
-relapse (20 and 22 weeks, marked R in the deposit's own sample names). The solid arrow is the one experimental
-step the drawing shows, the grafting; the dashed arrow is a correspondence rather than a procedure, and the
-right-hand icon is the clinical entity the relapsed graft models, treatment-induced NEPC. The patient tumour and
-the host are joined by a plus rather than an arrow: there is one host animal, shown before and after grafting. The
-two human icons differ only in the tumour's colour. The schematic's palette is deliberately disjoint from the state colours of
-b-e, so that no shape in it can be read as a key. Cell numbers are those passing the authors' quality control,
-which was applied before deposit. **One tumour was collected per time point, so the design contains no
-biological replicate.** Lower arrows: the seven adjacent-pair OT fits; a middle time point enters two of them,
-as target of one and source of the next.
+**(a)** Design, drawn as a schematic in three layers. Top: the patient's prostate tumour (LTL331, PRAD, AR+),
+grafted under the renal capsule of a male NOD-SCID host at the 11th graft generation, and each collected tumour
+dissociated for 10x 3' v3.1 sequencing. Middle: the eight collections, with the cells each contributed; the host
+is castrated at week 0, between the pre-castration tumour and the 2-week collection, and the two relapse
+collections (the deposit's own term, at 20 and 22 weeks, marked R) carry the same warm ink as the castration
+marker. The time points are drawn equally spaced and are **not to scale**, the tumour icon is the same size at
+every point and is never scaled by cell count, and **one tumour was collected per time point, so the design
+contains no biological replicate**. Bottom: the seven adjacent-pair ConfidenceOT fits, in their own band and
+colour because they are a computational correspondence and not an observed transition; a middle time point enters
+two of them, as target of one and source of the next. Cell numbers are those passing the authors' quality control,
+which was applied before deposit. The schematic's palette is disjoint from the state colours of b-g, so that no
+shape in it can be read as a key.
 **(b)** The joint UMAP coloured by the authors' states. The 18 published clusters are grouped into eight states -
 AR-high PRAD (11, 15), AR-low PRAD (0, 2, 5, 8, 12, 16), pre / early EMT (4, 6), the intermediate EMT / stem
 cluster (17), ASCL1-positive NEPC (10), early ASCL1-negative NEPC (13), the terminal NEPC state (7) and the
@@ -1901,3 +1908,83 @@ time points shared by two units hold identical counts (0 differing entries). Reb
 compatibility) are also reached by kNN in the OT geometry and are not OT-specific evidence; the gate readouts are the
 argument. m4e_inference_valid is false for the Kang pooled fit and for 4 of 8 donor fits, 12/28 sciPlex2, 8/11
 C. elegans, 5/14 Schiebinger, 1/4 LARRY (kept and marked, never dropped).
+
+### 7.15 Figure 5 captions (V17, 2026-12-29)
+
+For `Figure5_pancreas_V17.pdf` and `Figure5_pancreas_supplementary_V17.pdf`
+(`lineage_validation/app_full_20261220/fig_pancreas/`, gitignored). Every number below was re-read from the
+figure's own `source_data/` tables and from each unit's `fit.json` on 2026-12-29, not carried over from an
+earlier draft. Panel letters are V17's: the per-stage UMAP row became panel c in V15, so d-h here are the
+panels that were c-g up to V14.
+
+#### Main figure
+
+**Figure 5 | ConfidenceOT on normal pancreatic development reproduces the authors' roadmap and separates the
+expanded acinar pool into a matched and an unmatched half.**
+
+**a**, Design. Ngn3-Venus fusion (NVF) embryos, pancreas dissected, endocrine progenitors enriched by FACS,
+one 10x sample per embryonic day (GSE132188; Bastidas-Ponce et al., *Development* 2019). Cells per stage
+10,790 / 5,042 / 9,633 / 10,886, 36,351 in all. Three ConfidenceOT fits on adjacent stages; a middle stage is
+fitted twice, once as target and once as source, and those two gates are independent. **Because the population
+was FACS-enriched, no rate of developmental loss or gain may be read from any composition in this figure.**
+
+**b**, Joint UMAP of all 36,351 cells, coloured by the authors' sixteen cell states, grouped into five lineage
+families. This key serves every panel of the figure.
+
+**c**, The same embedding, one stage at a time; cells of the other three stages in light grey.
+
+**d**, Retained and rejected cells of each pair and side on the joint embedding (left), and the same inside
+every author state with that state's cell count (right). Rejected fraction per side: source 21.9% / 13.7% /
+39.3%, target 7.2% / 9.9% / 35.7%. Grey marks a state absent from that side; it is not a rejection of zero.
+
+**e**, Composition of every fitted side, stacked by author state as a share of that side's cells; solid is
+retained, hatched tint rejected. Ribbon thickness is the retained-to-retained transported mass in the bars'
+own units and is never renormalised per pair, so ribbons are comparable between pairs and a thin ribbon means
+little mass, not a weak association.
+
+**f**, Left, the full 16 x 16 state-to-state mass of each pair, row-normalised, with the pair's effective mass
+against its total: 0.538 of 0.751 (72%), 0.597 of 0.778 (77%), 0.309 of 0.811 (38%). All three MNN correction
+gates are open. Right, the 120 largest retained-to-retained entries of each pair drawn on the embedding - a
+selection of entries, not a measure of mass.
+
+**g**, Progenitor remodelling. Progenitor cells per stage 6,879 / 1,791 / 438 / 60. Source rejection of each
+progenitor state rises across the course. Where the retained mass goes, E13.5->E14.5: Tip 91% and Prlf. Tip
+93% to the proliferating acinar pool.
+
+**h**, The expanded E15.5 mature acinar population: 6,959 cells against 108 at E14.5, of which 3,323 are
+retained and 3,636 rejected (52%). The mass arriving in them is 0.1301, 42% of that pair's active mass, and
+96% of it comes from the E14.5 proliferating acinar pool against 3.6% from the 108 pre-existing mature acinar
+cells. Retained and rejected halves differ in the authors' own markers (median log CP10k, retained vs
+rejected): *Cpa1* 3.85 vs 4.37, *Mki67* 0.45 vs 0.00, *Sox9* 0.30 vs 0.00.
+
+#### Supplementary figure
+
+**Supplementary Figure | Markers, raw coupling mass, fit diagnostics and the complete hallmark GSEA.**
+
+**a**, Every marker gene of the panel on the joint UMAP; dark is high; each panel carries its own 1st-99th
+percentile range, printed in the panel. 11 of the 33 markers requested are shown; all 33 were present in the
+matrix (`markers_missing: []`).
+
+**b**, The same three couplings as raw transported mass on one shared scale, not row-normalised.
+
+**c**, Effective against total transported mass per pair.
+
+**d**, Hallmark GSEA of rejected against retained cells within one stage x pair side x author state, every
+group kept, cell level, exploratory. 16 sets x 68 columns; dots mark FDR < 0.05.
+
+#### Statements that must travel with the figure
+
+- **Preprocessing and fit.** `ranknm512-expected | none | scale | cos | pca50`, W_full weighted coordinates,
+  symmetric `min` MNN correction gate with local-shift correction, ConfidenceOT-UOT (M4-E), epsilon 0.1,
+  lambda 1, within-side split null, acceptance 0.99, CUDA float64, tolerance 1e-4. All cells, no cap, no
+  subsample (`source_priority_kept = 0`).
+- **Calibration.** `calibration_valid` is false on all three units and `m4r_validation_clean` on all three.
+  Project-wide this holds for 165 of 165 units of this rerun, so it is a property of the frozen pipeline, not
+  of this dataset. It is stated, never used to drop a unit.
+- **No replicate.** One sample per stage, so no biological replicate and no pseudobulk DEG
+  (`deg_pseudobulk.tsv.gz` is empty by design, not by failure).
+- **QC.** None was applied by us. The counts are the authors' deposited matrix; depth equalisation and the
+  frozen representation above are the only transforms, and the UMAP recipe (CP10k, log1p, 2,000 HVG, 50 PCs,
+  15 neighbours, min_dist 0.3, seed 0) is for display only and enters no fit.
+- **This dataset is one of moscot's own demonstration datasets** (Klein et al., *Nature* 2025), which should
+  be said wherever it is presented as an independent application.
