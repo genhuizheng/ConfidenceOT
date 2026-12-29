@@ -1884,6 +1884,30 @@ sections 9.14 and 9.15 cite them and the earlier ones cannot be re-rendered from
 is generated output and is gitignored; V18 is reproduced by `23_ltl331_figure.py --version V18` and
 `24_ltl331_supplementary.py --version V18`.
 
+### 9.17 Figure 4 as slides, and one defect it exposed (2026-12-29)
+
+User request 2026-12-29: put the figure on slides, pictures only, a + b together, c alone, d + e together,
+f + g together. `27_ltl331_slides.py` cuts the rendered page into four bands and places each on its own slide.
+
+**The cuts are at gaps the layout already has**, taken from `23_ltl331_figure.py`'s own block arithmetic rather
+than by eye (inches from the foot of the 9.72 in page): a + b 6.865-9.720, c 5.075-6.865, d + e 2.315-5.075,
+f + g 0.000-2.315. Each boundary falls between the bottom of one block and the top of the next block's title,
+so no cut crosses a panel, a title or a tick label; all four bands were rendered and inspected.
+
+**The deck.** Base `Progress_report2026_1229_before_fig2.pptx` (22 slides, 13.333 x 7.5 in), written out as
+`Progress_report2026_1229_fig4_ltl331.pptx` with four slides appended - the base file is not modified, and
+neither is `Progress_report2026_1229.pptx`, which was open in PowerPoint at the time and is another session's.
+The new slides reuse the deck's own chrome, copied from its last slide: the logo at 0.10/0.10, the burnt-orange
+footer bar, the slide number. Each band is centred in the deck's content area at its 12.14 in width, which puts
+the figure on the slide at 234 ppi - the same effective resolution as the deck's existing figures. No text is
+added to the slides; panels keep the titles they have in the figure.
+
+**A defect the magnification exposed.** At 1.7x, panel g's title line was seen to run into the source / target
+key. The key moved from `y7 + 0.52` to `y7 + 0.44` and `dot: FDR < 0.05` from `+ 0.44` to `+ 0.36`. The first
+attempt at that edit put a comment at the end of the `kg = sh.ax(...)` line, which commented out the rest of it:
+the key axes then drew its own spines and 0-1 ticks over the heatmap. Caught on the next render and fixed. V18
+was re-rendered; only panel g's key block moved.
+
 **Still open.** The prostate is the one icon in the project that is drawn rather than supplied. If an icon in the
 same style is produced for it, `26_cartoon_assets.py` takes any flat-colour PNG on a transparent ground and it
 drops straight in.

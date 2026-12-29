@@ -684,8 +684,9 @@ def main():
     cbf = plt.colorbar(im_f, cax=fax); cbf.outline.set_visible(False)
     cbf.ax.tick_params(labelsize=st.FS_MIN, length=1.5, color=st.RULE, labelcolor=st.INK)
     cbf.set_label("NES", fontsize=st.FS_MIN, labelpad=1, color=st.INK)
-    sh.text(fx, y7 + 0.44, "dot: FDR < 0.05", fontsize=st.FS_MIN, color=st.INK)
-    kg = sh.ax(fx, y7 + 0.52, 0.80, 0.22); blank(kg); kg.set_xlim(0, 1); kg.set_ylim(0, 1)
+    sh.text(fx, y7 + 0.36, "dot: FDR < 0.05", fontsize=st.FS_MIN, color=st.INK)
+    # the key sits below g's title line, which it used to run into
+    kg = sh.ax(fx, y7 + 0.44, 0.80, 0.22); blank(kg); kg.set_xlim(0, 1); kg.set_ylim(0, 1)
     for i, (c_, t_) in enumerate(((st.INK, "source side"), (st.NEUTRAL, "target side"))):
         kg.add_patch(Rectangle((0.0, 0.62 - i * 0.44), 0.14, 0.30, facecolor=c_, lw=0))
         kg.text(0.20, 0.77 - i * 0.44, t_, va="center", fontsize=st.FS_MIN, color=st.INK)
