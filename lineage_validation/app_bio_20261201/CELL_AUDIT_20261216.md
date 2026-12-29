@@ -1975,6 +1975,74 @@ j programmes with the depth control. Supplement S6: the fourteen gate UMAPs, the
 **Verdict on the five questions** is in the session reply and stands on the tables in
 `figures/ltl331/N10/source_data/` and `figures/ltl331/assessment/`.
 
+### 9.19 The revision that changed the conclusion: depth adjustment, and the transport put back (R1-R4, 2026-12-29)
+
+User request 2026-12-29, ten points. The two that mattered scientifically were 5 and 6: total counts reach
+AUROC 0.664 against the programmes' 0.59-0.61, and agreement of sign across depth quartiles does not show the
+confounding is gone. `30_ltl331_focal_stats.py` does the work the quartile check was not.
+
+**The focused transport, verified twice.** Read from each fit's own retained x retained cluster table; each
+state table sums to that pair's `active_mass`, and the focal row and column equal the per-cell `mass_active`
+of the same cells to 1e-9.
+
+| into 12 wk AR-low PRAD, from 8 wk | mass | share | out of it, to 16 wk | mass | share |
+|---|---|---|---|---|---|
+| AR-low PRAD | 0.3048 | **91.9%** | pre / early EMT | 0.0392 | **55.0%** |
+| pre / early EMT | 0.0264 | 8.0% | AR-low PRAD | 0.0291 | 40.9% |
+| everything else | 0.0005 | 0.2% | everything else | 0.0029 | 4.1% |
+| **total** | **0.3317** | | **total** | **0.0712** | |
+
+The population's correspondence does not only shrink by a factor of 4.7 on the way out, it changes
+destination: it arrives almost entirely from its own state and leaves mostly to a different one. The share
+column is meaningless without the total beside it, which is why the panel prints both.
+
+**The depth adjustment, and what it did to the story.** Each programme and marker refitted as
+`rejected ~ term + log10(counts) + log10(genes) + mito`, all terms standardised, and separately compared on
+2,036 rejected / retained pairs matched on log10 counts to within 0.05 dex (depth AUROC after matching: 0.500).
+
+| term | OR unadj | OR adj (95% CI) | p adj | AUROC all | AUROC matched |
+|---|---|---|---|---|---|
+| NKX3-1 | 1.58 | **1.28** (1.21-1.36) | <1e-15 | 0.626 | **0.593** |
+| PRAD panel | 1.48 | **1.34** (1.27-1.42) | <1e-15 | 0.613 | **0.595** |
+| AD panel | 1.33 | **1.25** (1.19-1.32) | <1e-15 | 0.587 | **0.568** |
+| FOLH1 | 1.36 | 1.17 (1.11-1.23) | <1e-7 | 0.588 | 0.552 |
+| AR | 1.37 | 1.14 (1.08-1.20) | <1e-5 | 0.581 | 0.541 |
+| KLK3 | 1.12 | 1.06 (1.00-1.12) | 0.063 | 0.522 | 0.508 |
+| TMPRSS2 | 1.13 | 1.02 (0.96-1.07) | 0.577 | 0.559 | 0.508 |
+| NE panel | 0.55 | 0.78 (0.73-0.83) | <1e-15 | 0.307 | 0.419 |
+| **Neuroendocrine panel** | 0.57 | **1.04** (0.95-1.13) | **0.375** | 0.327 | 0.457 |
+
+**The AR-axis association survives both adjustments but is weak**: the best single marker is NKX3-1 at a
+matched AUROC of 0.593 and an adjusted 1.28-fold odds per SD. TMPRSS2 and KLK3 lose significance. **The NE
+direction does not survive**: the Neuroendocrine panel's association is gone after adjustment. Section 9.18
+overstated this; the corrected reading is in the table above.
+
+**Wording corrected, per points 7 and 9.** pre / early EMT at the same collection is **consistency across two
+states of one sampled tumour**, not independent biological replication - there is one tumour per collection,
+so no independent replicate exists anywhere in this series. And the finding is **relatively lower AR-axis
+expression**, not loss of androgen identity; the flat NE markers say those genes are not detected in these
+cells at this collection, not that no neuroendocrine differentiation occurs.
+
+**The figure.** The DE bar chart became a volcano with all 105 ribosomal and mitochondrial genes kept and
+marked, nothing removed. Panel h is the focused transport, h and k carry absolute mass beside conditional
+share and unadjusted beside adjusted, panel e became the per-state mass accounting of the two focal pairs,
+and the aggregate version moved to the supplement with the gate UMAPs, the matrices and the candidates.
+
+| Iteration | Found and changed |
+|---|---|
+| R1 | All panels in and the page fits, but h's and k's own titles ran into the row titles above - the clearance has to live inside content_h. A note block of prose had crept into the figure; notes belong in the caption, so it became the depth-matched AUROC panel instead, which shows the same thing as data |
+| R2 | The log x axis leaked a "6x10^-0.7" minor tick under k; the volcano's ten ribosomal labels piled on each other and its key sat over k's row labels |
+| R3 | Labels thinned to the AR-axis and NE genes, key moved inside the volcano, k's two sub-titles split. h's row title still ran into i's |
+| R4, final | h's title shortened; supplement extended to four panels and re-laid on the same cursor |
+
+**Recommendation: Supplementary, not main text.** The correspondence results are solid - the nested gates
+(one cell of 11,062 retained forward but not backward), the 4.7-fold drop in transported mass with a change of
+destination, the per-state mass accounting. The molecular result that would make it a *biological* main-text
+application is weak after honest adjustment: a matched AUROC of 0.59 at best, with the NE half of the story
+gone and one tumour per collection, so no replicate exists. The zebrafish application has multiple hearts and
+should carry the main text. If LTL331 appears in the main text at all, it should be the transport and gate
+structure, with the molecular panel stated as exploratory and attenuated.
+
 **Still open.** The prostate is the one icon in the project that is drawn rather than supplied. If an icon in the
 same style is produced for it, `26_cartoon_assets.py` takes any flat-colour PNG on a transparent ground and it
 drops straight in.

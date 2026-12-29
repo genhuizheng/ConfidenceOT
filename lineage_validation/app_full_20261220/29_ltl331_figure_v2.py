@@ -383,12 +383,157 @@ def panel_prog(sh, g, x, y, w, h):
     return T
 
 
+# ---------------------------------------------------------------- g: the focal population's own transport
+ASSESS = RES / "figures" / "ltl331" / "assessment"
+
+
+def panel_transport(sh, x, y, w, h):
+    """Which states send retained -> retained mass into the focal population, and which receive it. The
+    absolute mass is the bar; the conditional share is printed on it, because a share near 1 can sit on
+    almost no mass - which is exactly what happens on the way out."""
+    T = pd.read_csv(ASSESS / "focal_transport.tsv", sep="\t", index_col=0).reindex(STATES)
+    axes = []
+    for i, (col, sh_, lab, tot) in enumerate((
+            ("incoming_from_8wk", "incoming_share", "in, from 8 wk", T.incoming_from_8wk.sum()),
+            ("outgoing_to_16wk", "outgoing_share", "out, to 16 wk", T.outgoing_to_16wk.sum()))):
+        ax = sh.ax(x + i * (w + 0.46), y, w, h)
+        v = T[col].to_numpy()
+        yy = np.arange(len(STATES))[::-1]
+        ax.barh(yy, v, color=[SCOL[s_] for s_ in STATES], height=0.74, lw=0)
+        ax.set_xlim(0, max(T.incoming_from_8wk.max(), T.outgoing_to_16wk.max()) * 1.38)
+        for j, s_ in enumerate(STATES):
+            if v[j] > 0:
+                ax.text(v[j] + ax.get_xlim()[1] * 0.02, yy[j], f"{100 * T[sh_].iloc[j]:.0f}%",
+                        va="center", fontsize=4.6, color=st.INK)
+        ax.set_yticks(yy); ax.set_yticklabels([str(k + 1) for k in range(len(STATES))], fontsize=4.8)
+        ax.tick_params(axis="y", length=0, pad=1)
+        ax.tick_params(axis="x", labelsize=4.6, length=1.6, color=st.RULE, labelcolor=st.INK)
+        for s2 in ("top", "right", "left"):
+            ax.spines[s2].set_visible(False)
+        ax.spines["bottom"].set_linewidth(st.LW_AXIS); ax.spines["bottom"].set_color(st.RULE)
+        ax.set_xlabel("retained \u2192 retained mass", fontsize=4.8, labelpad=1)
+        ax.set_title(f"{lab} \u00b7 total {tot:.3f}", fontsize=st.FS_SUB, color=st.INK, pad=2.0)
+        axes.append(ax)
+    return T
+
+
+# ---------------------------------------------------------------- h: per-state mass, the two focal pairs
+def panel_focal_mass(sh, x, y, w, h):
+    A = pd.read_csv(ASSESS / "focal_pair_mass_by_state.tsv", sep="\t")
+    A = A[A.cells >= 30]
+    keys = [("w8-12", "source", "8 wk\nsource"), ("w8-12", "target", "12 wk\ntarget"),
+            ("w12-16", "source", "12 wk\nsource"), ("w12-16", "target", "16 wk\ntarget")]
+    ax = sh.ax(x, y, w, h); blank(ax)
+    ax.set_xlim(-0.6, len(keys) * 3 - 0.4); ax.set_ylim(0, 1.0)
+    pos = 0
+    for k, side, lab in keys:
+        d = A[(A.pair == k) & (A.side == side)]
+        d = d.set_index("state").reindex(STATES).dropna(subset=["cells"])
+        for _, r in d.iterrows():
+            s_ = r.name
+            base = 0.0
+            for v, c_ in ((r.active, SCOL[s_]), (r.to_rejected, tint(REJ, 0.45)), (r.untransported, BG)):
+                if v > 1e-9:
+                    ax.add_patch(Rectangle((pos - 0.40, base), 0.80, v, facecolor=c_, lw=0))
+                base += v
+            ax.text(pos, -0.025, str(STATES.index(s_) + 1), ha="center", va="top", fontsize=4.6,
+                    color=st.INK)
+            pos += 1
+        ax.text(pos - len(d) / 2 - 0.5, -0.13, lab, ha="center", va="top", fontsize=4.8, color=st.INK,
+                linespacing=1.2)
+        pos += 1.0
+    for yy in (0.0, 0.5, 1.0):
+        ax.plot([-0.6, pos], [yy, yy], color=st.GUIDE if yy else st.RULE, lw=st.LW_GUIDE, zorder=0)
+        ax.text(-0.75, yy, f"{yy:g}", ha="right", va="center", fontsize=4.6, color=st.INK)
+    ax.set_xlim(-0.6, pos - 0.6)
+    return A
+
+
+# ---------------------------------------------------------------- j: the DE contrast as a volcano
+def panel_volcano(sh, x, y, w, h, label_n=9):
+    D = pd.read_csv(AN / "deg_cells.tsv.gz", sep="\t", low_memory=False)
+    d = D[(D.pair == FWD[0]) & (D.side == FWD[1]) & (D.time == FOCAL_TIME)
+          & (D.label == "seurat_clusters") & (D.value.astype(str) == str(FOCAL_CLUSTER))].copy()
+    idx = pd.read_csv(AN / "deg_index.tsv", sep="\t")
+    im = idx[(idx.pair == FWD[0]) & (idx.side == FWD[1]) & (idx.time == FOCAL_TIME)
+             & (idx.label == "seurat_clusters") & (idx.value.astype(str) == str(FOCAL_CLUSTER))].iloc[0]
+    d["nlp"] = -np.log10(d.p_bh.clip(lower=1e-300))
+    d["kind"] = np.where(d.gene.str.match(r"^(RPL|RPS|MT-)"), "ribosomal / mitochondrial",
+                         np.where(d.gene.isin(AR_AXIS), "AR axis",
+                                  np.where(d.gene.isin(NE_AXIS), "NE", "other")))
+    ax = sh.ax(x, y, w, h)
+    order = ["other", "ribosomal / mitochondrial", "AR axis", "NE"]
+    style = {"other": (st.NEUTRAL, 1.2), "ribosomal / mitochondrial": ("#8E9BA5", 2.4),
+             "AR axis": (REJ, 9.0), "NE": ("#1F6F8B", 9.0)}
+    for kind in order:
+        q = d[d.kind == kind]
+        c_, sz = style[kind]
+        ax.scatter(q.log2fc, q.nlp, s=sz, c=c_, linewidths=0, rasterized=(kind == "other"),
+                   zorder=3 if sz > 5 else 2)
+    for _, r in d[d.kind.isin(("AR axis", "NE"))].iterrows():
+        ax.annotate(r.gene, (r.log2fc, r.nlp), textcoords="offset points", xytext=(3, 2),
+                    fontsize=4.4, color=st.INK, zorder=4)
+    ax.axvline(0, color=st.RULE, lw=st.LW_REF)
+    ax.axhline(-np.log10(0.05), color=st.RULE, lw=st.LW_REF, linestyle=(0, (2, 1.6)))
+    ax.set_xlabel("log2 fold change, rejected vs retained", fontsize=st.FS_AXLAB, labelpad=1)
+    ax.set_ylabel("\u2212log10 BH", fontsize=st.FS_AXLAB, labelpad=1)
+    ax.tick_params(labelsize=st.FS_MIN, length=1.6, color=st.RULE, labelcolor=st.INK)
+    for s2 in ("top", "right"):
+        ax.spines[s2].set_visible(False)
+    for s2 in ("left", "bottom"):
+        ax.spines[s2].set_linewidth(st.LW_AXIS); ax.spines[s2].set_color(st.RULE)
+    ax.set_title(f"cluster {FOCAL_CLUSTER} at {TLAB[FOCAL_TIME]}, source of {PSHORT[FWD[0]]} \u00b7 "
+                 f"{int(im.rejected_cells):,} vs {int(im.retained_cells):,} cells\n"
+                 f"nothing removed: {int((d.kind == 'ribosomal / mitochondrial').sum())} ribosomal and "
+                 f"mitochondrial genes are kept and marked", fontsize=st.FS_SUB, color=st.INK, pad=2.0,
+                 linespacing=1.3)
+    return d, im, style, order
+
+
+# ---------------------------------------------------------------- k: the effect sizes, before and after
+def panel_adjusted(sh, x, y, w, h):
+    D = pd.read_csv(ASSESS / "focal_adjusted_effects.tsv", sep="\t")
+    M = pd.read_csv(ASSESS / "focal_depth_matched.tsv", sep="\t")
+    D = D.merge(M, on="term", how="left").dropna(subset=["or_raw"])
+    keep = ["PRAD", "AD", "NE", "Neuroendocrine", "Proliferation",
+            "gene NKX3-1", "gene FOLH1", "gene AR", "gene KLK3", "gene TMPRSS2", "gene CHGA", "gene SYP"]
+    D = D.set_index("term").reindex(keep).dropna(subset=["or_raw"]).reset_index()
+    ax = sh.ax(x, y, w, h)
+    yy = np.arange(len(D))[::-1]
+    ax.axvline(1.0, color=st.RULE, lw=st.LW_REF)
+    for i, r in D.iterrows():
+        ax.plot([r.or_raw, r.or_adj], [yy[i]] * 2, color=st.NEUTRAL, lw=0.7, zorder=1,
+                solid_capstyle="round")
+        ax.plot([r.or_adj_lo, r.or_adj_hi], [yy[i]] * 2, color=st.INK, lw=1.3, zorder=2,
+                solid_capstyle="round")
+        ax.scatter([r.or_raw], [yy[i]], s=7, facecolors="white", edgecolors=st.RULE, linewidths=0.5,
+                   zorder=3)
+        sig = r.p_adj < 0.05
+        ax.scatter([r.or_adj], [yy[i]], s=11, color=st.INK if sig else "white",
+                   edgecolors=st.INK, linewidths=0.5, zorder=4)
+    ax.set_yticks(yy); ax.set_yticklabels([t.replace("gene ", "") for t in D.term], fontsize=4.8)
+    ax.tick_params(axis="y", length=0, pad=1)
+    ax.set_xscale("log")
+    ax.set_xticks([0.5, 0.7, 1.0, 1.4, 2.0]); ax.set_xticklabels(["0.5", "0.7", "1", "1.4", "2"])
+    ax.set_xticks([], minor=True)
+    ax.set_xlim(0.45, 2.1)
+    ax.tick_params(axis="x", labelsize=4.8, length=1.6, color=st.RULE, labelcolor=st.INK)
+    ax.set_xlabel("odds of rejection per SD", fontsize=st.FS_AXLAB, labelpad=1)
+    for s2 in ("top", "right", "left"):
+        ax.spines[s2].set_visible(False)
+    ax.spines["bottom"].set_linewidth(st.LW_AXIS); ax.spines["bottom"].set_color(st.RULE)
+    ax.set_title("open: unadjusted \u00b7 filled: adjusted for log counts,\nlog genes, mito \u00b7 bar: 95% CI "
+                 "\u00b7 hollow if p \u2265 0.05", fontsize=st.FS_SUB, color=st.INK, pad=2.0,
+                 linespacing=1.3)
+    return D
+
+
 # ---------------------------------------------------------------- the supplementary
 def supplement(out, sd, C, flows, fits, box, S, g):
     """What the main figure gave up when it narrowed: the fourteen gate UMAPs and the fourteen state
     matrices, both at full size, and the assessment that chose the focus - every candidate, not only the
     one taken."""
-    W, H = 7.09, 7.46
+    W, H = 7.09, 8.50
     sh = st.Sheet(W, H)
     cur = H - 0.10
     GAP = 0.13
@@ -423,11 +568,23 @@ def supplement(out, sd, C, flows, fits, box, S, g):
         cbb.ax.tick_params(labelsize=4.6, length=1.4, color=st.RULE, labelcolor=st.INK)
         cbb.set_label(lab, fontsize=4.6, labelpad=1, color=st.INK)
 
-    # c: every candidate the focus was chosen from
+    # c: the aggregate mass accounting, which the main figure replaced with the two focal pairs
+    t, y = row(0.15, 0.62 + 0.26)
+    Tm = panel_mass(sh, C, 0.60, y + 0.26, 5.10, 0.62)
+    Tm.to_csv(sd / "s_mass_decomposition_all_sides.tsv", sep="\t", index=False)
+    sh.panel("c", 0.02, t)
+    ttl(sh, 0.16, t, "where every side's nominal mass goes, all fourteen \u00b7 coloured part: retained "
+                     "\u2192 retained, by the state that moves it")
+    kf = sh.ax(5.96, y + 0.40, 0.62, 0.30); blank(kf); kf.set_xlim(0, 1); kf.set_ylim(0, 1)
+    for i, (c_, t_) in enumerate(((tint(REJ, 0.45), "to a rejected partner"), (BG, "never transported"))):
+        kf.add_patch(Rectangle((0.0, 0.66 - i * 0.42), 0.14, 0.20, facecolor=c_, lw=0))
+        kf.text(0.20, 0.76 - i * 0.42, t_, va="center", fontsize=4.6, color=st.INK)
+
+    # d: every candidate the focus was chosen from
     A = pd.read_csv(RES / "figures" / "ltl331" / "assessment" / "state_candidates_scored.tsv", sep="\t")
     A = A[A.cells > 0].copy()
-    t, y = row(0.17, 2.34)
-    ax = sh.ax(0.62, y + 0.28, 5.30, 2.00)
+    t, y = row(0.17, 2.14)
+    ax = sh.ax(0.62, y + 0.28, 5.30, 1.80)
     for s_ in ("top", "right"):
         ax.spines[s_].set_visible(False)
     for s_ in ("left", "bottom"):
@@ -444,7 +601,7 @@ def supplement(out, sd, C, flows, fits, box, S, g):
     ax.set_xlabel("cells of that state on that fitted side (log)", fontsize=st.FS_AXLAB, labelpad=1)
     ax.set_ylabel("rejected fraction", fontsize=st.FS_AXLAB, labelpad=1)
     ax.tick_params(labelsize=st.FS_TICK, length=1.8, color=st.RULE, labelcolor=st.INK)
-    sh.panel("c", 0.02, t)
+    sh.panel("d", 0.02, t)
     ttl(sh, 0.16, t, "every candidate the focus was chosen from \u00b7 band and dashed line: criteria fixed "
                      "before the numbers \u00b7 dot area: active mass \u00b7 faded: fails one")
     kk = sh.ax(6.22, y + 1.10, 0.60, 1.10); blank(kk); kk.set_xlim(0, 1); kk.set_ylim(0, 1)
@@ -483,14 +640,7 @@ def main() -> None:
     W, H = 7.09, 9.72
     sh = st.Sheet(W, H)
 
-    # Laid out by a cursor that walks down from the top and cannot be moved back, so the page cannot
-    # overflow by accident. Each row declares a title strip and a content height; the content height
-    # includes anything a panel draws outside its own axes (facet titles above, tick labels below).
-    #
-    # N4 fitted all twelve panels but gave the biological payload the thinnest rows on the page. The two
-    # most space-hungry panels are the ones a compact panel already supersedes: the fourteen gate UMAPs say
-    # spatially what panel d says per state and per side with numbers, and the fourteen state matrices are
-    # detail behind the alluvial. Both moved to the supplementary, and the focal chain took the space.
+    # Cursor layout: content_h holds the clearance a panel needs for anything it draws outside its axes.
     cur = H - 0.10
     GAP = 0.11
 
@@ -502,12 +652,12 @@ def main() -> None:
         return t, y
 
     # ---- a design, b joint UMAP
-    t, y = row(0.15, 1.52)
-    F.panel_a(sh, C, 0.10, y - 0.06, 3.52, 1.58)
+    t, y = row(0.15, 1.32)
+    F.panel_a(sh, C, 0.10, y - 0.06, 3.46, 1.38)
     sh.panel("a", 0.02, t); ttl(sh, 0.16, t, "study design (schematic)")
-    F.panel_b1(sh, C, box, 3.86, y, 1.52, 1.52)
-    sh.panel("b", 3.74, t); ttl(sh, 3.88, t, "joint UMAP, all 51,726 cells")
-    kb = sh.ax(5.44, y + 0.06, 1.60, 1.42); blank(kb); kb.set_xlim(0, 1); kb.set_ylim(0, 1)
+    F.panel_b1(sh, C, box, 3.80, y, 1.32, 1.32)
+    sh.panel("b", 3.68, t); ttl(sh, 3.82, t, "joint UMAP, all 51,726 cells")
+    kb = sh.ax(5.22, y + 0.02, 1.80, 1.26); blank(kb); kb.set_xlim(0, 1); kb.set_ylim(0, 1)
     for i, s_ in enumerate(STATES):
         kb.scatter([0.03], [0.96 - i * 0.090], s=9, c=SCOL[s_], linewidths=0)
         kb.text(0.08, 0.96 - i * 0.090, f"{i + 1} {SLAB[s_]}", va="center", fontsize=st.FS_MIN, color=st.INK)
@@ -515,77 +665,101 @@ def main() -> None:
         kb.scatter([0.03], [0.20 - i * 0.070], s=9, c=c_, linewidths=0)
         kb.text(0.08, 0.20 - i * 0.070, t_, va="center", fontsize=st.FS_MIN, color=st.INK)
 
-    # ---- b2 the collections (content includes the facet titles drawn above each axes)
-    t, y = row(0.14, 0.52 + 0.12)
-    F.panel_b2(sh, C, box, 0.26, y, 0.52, 0.12)
+    # ---- b2 the collections
+    t, y = row(0.13, 0.46 + 0.13)
+    F.panel_b2(sh, C, box, 0.26, y, 0.46, 0.14)
     ttl(sh, 0.10, t, "one collection at a time; cells of other times in light grey")
 
-    # ---- c the alluvial (content includes the tick labels that hang below)
-    t, y = row(0.19, 0.78 + 0.17)
-    F.panel_bars(sh, C, flows, S, 0.52, y + 0.17, 6.30, 0.78)
+    # ---- c the alluvial
+    t, y = row(0.17, 0.66 + 0.17)
+    F.panel_bars(sh, C, flows, S, 0.52, y + 0.17, 6.30, 0.66)
     S.to_csv(sd / "c_side_composition.tsv", sep="\t", index=False)
     sh.panel("c", 0.02, t)
     ttl(sh, 0.52, t, "composition of every fitted side \u00b7 solid retained, hatched rejected \u00b7 ribbon "
                      "thickness is the transported mass itself, never rescaled")
 
-    # ---- d rejection per state and side, e where the mass goes
-    eh = 0.068
-    t, y = row(0.15, len(STATES) * eh + 0.28)
-    ey = y + 0.28
-    im_e, Te, Tn = panel_rej(sh, C, 0.46, ey, 0.150, eh)
+    # ---- d rejection per state and side
+    eh = 0.056
+    t, y = row(0.14, len(STATES) * eh + 0.26)
+    im_e, Te, Tn = panel_rej(sh, C, 0.46, y + 0.26, 0.124, eh)
     Te.to_csv(sd / "d_rejection_state_by_side.tsv", sep="\t")
     Tn.to_csv(sd / "d_cells_state_by_side.tsv", sep="\t")
     sh.panel("d", 0.02, t)
     ttl(sh, 0.16, t, "rejected fraction per state and side \u00b7 dotted: under 30 cells", fs=st.FS_SUB)
-    cax = sh.ax(2.66, ey + 0.04, 0.030, len(STATES) * eh - 0.08)
+    cax = sh.ax(2.26, y + 0.30, 0.028, len(STATES) * eh - 0.08)
     cb = plt.colorbar(im_e, cax=cax); cb.outline.set_visible(False)
-    cb.ax.tick_params(labelsize=4.4, length=1.4, color=st.RULE, labelcolor=st.INK)
-    cb.set_label("rejected", fontsize=4.4, labelpad=1, color=st.INK)
-    Tm = panel_mass(sh, C, 3.54, ey, 2.46, len(STATES) * eh)
-    Tm.to_csv(sd / "e_mass_decomposition.tsv", sep="\t", index=False)
-    sh.panel("e", 3.10, t)
-    ttl(sh, 3.24, t, "where each side's nominal mass goes, as a share of it", fs=st.FS_SUB)
-    kf = sh.ax(6.18, ey + 0.06, 0.62, 0.34); blank(kf); kf.set_xlim(0, 1); kf.set_ylim(0, 1)
-    for i, (c_, t_) in enumerate(((tint(REJ, 0.45), "to a rejected partner"), (BG, "never transported"),
-                                  (BG, "d: no cell of that state"))):
-        kf.add_patch(Rectangle((0.0, 0.74 - i * 0.32), 0.14, 0.16, facecolor=c_, lw=0))
-        kf.text(0.19, 0.82 - i * 0.32, t_, va="center", fontsize=4.6, color=st.INK)
+    cb.ax.tick_params(labelsize=4.2, length=1.2, color=st.RULE, labelcolor=st.INK)
+    cb.set_label("rejected", fontsize=4.2, labelpad=1, color=st.INK)
+    # the per-state mass of the two focal pairs sits beside it: the aggregate version is in the supplement
+    Tfm = panel_focal_mass(sh, 2.80, y + 0.30, 3.30, len(STATES) * eh - 0.04)
+    Tfm.to_csv(sd / "e_focal_pair_mass_by_state.tsv", sep="\t", index=False)
+    sh.panel("e", 2.62, t)
+    ttl(sh, 2.76, t, "where each state's nominal mass goes, the two focal pairs", fs=st.FS_SUB)
+    kf = sh.ax(6.30, y + 0.34, 0.60, 0.26); blank(kf); kf.set_xlim(0, 1); kf.set_ylim(0, 1)
+    for i, (c_, t_) in enumerate(((tint(REJ, 0.45), "to a rejected partner"), (BG, "never transported"))):
+        kf.add_patch(Rectangle((0.0, 0.66 - i * 0.42), 0.14, 0.20, facecolor=c_, lw=0))
+        kf.text(0.20, 0.76 - i * 0.42, t_, va="center", fontsize=4.4, color=st.INK)
 
     # ---- f the focal population, g the two gates crossed
-    fs = 0.76
+    fs = 0.62
     t, y = row(0.17, fs + 0.20)
-    panel_focal_umap(sh, C, g, box, 0.34, y, fs, 0.11)
+    panel_focal_umap(sh, C, g, box, 0.34, y, fs, 0.09)
     sh.panel("f", 0.02, t)
     ttl(sh, 0.16, t, f"{SLAB[FOCAL_STATE]} at {TLAB[FOCAL_TIME]}, {len(g):,} cells, in its two independent "
                      f"fits \u00b7 the gates are never merged")
-    cnt = panel_cross(sh, g, 3.06, y - 0.02, 2.30, fs + 0.20)
-    Tc = panel_cross_clusters(sh, g, 5.72, y + 0.06, 1.22, fs - 0.02)
-    sh.panel("g", 2.92, t)
+    cnt = panel_cross(sh, g, 2.62, y - 0.02, 2.06, fs + 0.20)
+    Tc = panel_cross_clusters(sh, g, 5.06, y + 0.04, 1.16, fs - 0.04)
+    sh.panel("g", 2.48, t)
     pd.DataFrame({"cells": cnt}).to_csv(sd / "g_two_gates_crossed.tsv", sep="\t")
     Tc.to_csv(sd / "g_two_gates_by_cluster.tsv", sep="\t")
 
-    # ---- h markers across the focal population
-    ms = 0.58
-    t, y = row(0.15, ms + 0.26)      # 0.14 above for the gene names, 0.12 below for the ranges
-    Tj = panel_focal_markers(sh, C, g, box, 0.40, y + 0.12, ms, 0.10, MARKERS)
-    Tj.to_csv(sd / "h_marker_ranges.tsv", sep="\t", index=False)
+    # ---- h the focal population's own transport, i its markers
+    t, y = row(0.17, 0.70 + 0.46)      # 0.20 above for the two panel titles, 0.26 below for x labels
+    Tt = panel_transport(sh, 0.46, y + 0.26, 0.90, 0.70)
+    Tt.to_csv(sd / "h_focal_transport.tsv", sep="\t")
     sh.panel("h", 0.02, t)
-    ttl(sh, 0.16, t, "the same cells, AR axis then NE \u00b7 own 1st\u201399th range below each \u00b7 the NE "
-                     "markers are off at this collection")
+    ttl(sh, 0.16, t, "the focal population's own transport: mass (bar), conditional share (%)")
+    Tj = panel_focal_markers(sh, C, g, box, 3.44, y + 0.30, 0.56, 0.06, MARKERS)
+    Tj.to_csv(sd / "i_marker_ranges.tsv", sep="\t", index=False)
+    sh.panel("i", 3.24, t)
+    ttl(sh, 3.38, t, "the same cells, AR axis then NE", fs=st.FS_SUB)
 
-    # ---- i the one DE contrast, j the programmes with their depth control
-    kh = 1.42
-    t, y = row(0.17, kh + 0.34)      # 0.16 above the axes for its own title, 0.18 below for the x label
-    y9 = y + 0.18
-    Tk, im_k = panel_de(sh, 0.80, y9, 1.95, kh)
-    Tk.to_csv(sd / "i_de_top_genes.tsv", sep="\t", index=False)
-    sh.panel("i", 0.02, t)
-    ttl(sh, 0.16, t, "rejected vs retained in one cluster \u00b7 faded: ribosomal, mitochondrial",
-        fs=st.FS_SUB)
-    Tl = panel_prog(sh, g, 3.90, y9 + 0.30, 1.70, kh - 0.30)
-    Tl.to_csv(sd / "j_programme_auroc.tsv", sep="\t", index=False)
-    sh.panel("j", 3.10, t)
-    ttl(sh, 3.24, t, "programmes of the same cells")
+    # ---- j the volcano, k the adjusted effects
+    kh = 1.30
+    t, y = row(0.17, kh + 0.56)      # 0.34 above for two-line titles, 0.22 below
+    Dv, im_k, vstyle, vorder = panel_volcano(sh, 0.70, y + 0.22, 1.78, kh)
+    Dv.to_csv(sd / "j_de_volcano.tsv.gz", sep="\t", index=False)
+    sh.panel("j", 0.02, t)
+    for i, kind in enumerate(vorder):
+        Dv_ax = sh.fig.axes[-2] if False else None
+    kv = sh.ax(0.78, y + kh - 0.34, 0.52, 0.30); blank(kv); kv.set_xlim(0, 1); kv.set_ylim(0, 1)
+    for i, kind in enumerate(vorder):
+        kv.scatter([0.06], [0.86 - i * 0.28], s=9, c=vstyle[kind][0], linewidths=0)
+        kv.text(0.16, 0.86 - i * 0.28, kind, va="center", fontsize=4.4, color=st.INK)
+    Tadj = panel_adjusted(sh, 3.80, y + 0.22, 1.60, kh)
+    Tadj.to_csv(sd / "k_adjusted_effects.tsv", sep="\t", index=False)
+    sh.panel("k", 3.16, t)
+    ttl(sh, 3.30, t, "effect sizes before and after the depth adjustment", fs=st.FS_SUB)
+    # the depth-matched AUROCs, as a second reading of the same contrast, beside the model's odds ratios
+    MM = pd.read_csv(ASSESS / "focal_depth_matched.tsv", sep="\t").set_index("term")
+    mx = sh.ax(5.62, y + 0.22, 1.18, kh)
+    kk = [t_ for t_ in Tadj.term]
+    yy = np.arange(len(kk))[::-1]
+    mx.axvline(0.5, color=st.RULE, lw=st.LW_REF)
+    for i_, t_ in enumerate(kk):
+        a0, a1 = MM.loc[t_, "auroc_all"], MM.loc[t_, "auroc_matched"]
+        mx.plot([a0, a1], [yy[i_]] * 2, color=st.NEUTRAL, lw=0.7, solid_capstyle="round", zorder=1)
+        mx.scatter([a0], [yy[i_]], s=7, facecolors="white", edgecolors=st.RULE, linewidths=0.5, zorder=3)
+        mx.scatter([a1], [yy[i_]], s=11, color=st.INK, zorder=4, linewidths=0)
+    mx.set_yticks([]); mx.set_xlim(0.28, 0.72)
+    mx.set_xticks([0.3, 0.4, 0.5, 0.6, 0.7])
+    mx.tick_params(axis="x", labelsize=4.8, length=1.6, color=st.RULE, labelcolor=st.INK)
+    mx.set_xlabel("AUROC", fontsize=st.FS_AXLAB, labelpad=1)
+    for s2 in ("top", "right", "left"):
+        mx.spines[s2].set_visible(False)
+    mx.spines["bottom"].set_linewidth(st.LW_AXIS); mx.spines["bottom"].set_color(st.RULE)
+    mx.set_title("open: all cells \u00b7 filled: 2,036 pairs\nmatched on depth (its AUROC then 0.500)",
+                 fontsize=st.FS_SUB, color=st.INK, pad=2.0, linespacing=1.3)
     assert cur > 0.02, f"the page overflows: the cursor ended at {cur:.3f} in"
     print(f"  layout: {cur:.3f} in left at the foot")
 
