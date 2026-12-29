@@ -165,7 +165,6 @@ _CART = json.loads((HERE / "assets" / "cartoons.json").read_text(encoding="utf-8
 # collections are the same tissue in a warmer, still unsaturated tone.
 CART = {"fill": "#EFF1F2", "blue": "#D3E0E6", "pink": "#E7C3B8", "rule": st.RULE, "stroke": st.INK}
 CART_RELAPSE = dict(CART, pink="#CE8E78")
-OTC = "#5B7C8D"                       # the analysis layer, which is not an experimental step
 STROKE_W = _CART["stroke_width_icon_heights"]
 STROKE_BOOST = 0.15                   # pt added to every outline: the traced art alone is under 0.2 pt
 
@@ -212,9 +211,9 @@ def icon_anchor(name, cls):
 
 
 def panel_a(sh, C, x, y, w, h):
-    """The design, as a schematic in three layers: how the model was made, when each tumour was collected,
-    and which collections ConfidenceOT compared. Every number on it - the time points, the cell counts, the
-    number of fitted pairs - is read from the same table the other panels use."""
+    """The biological design, as a schematic in two layers: how the model was made and one collection is
+    taken, then when the eight tumours were collected. Which collections ConfidenceOT compared is left to
+    the caption and to panels c-e. The cell counts are read from the table the other panels use."""
     ax = sh.ax(x, y, w, h); blank(ax); ax.set_xlim(0, 100); ax.set_ylim(0, 100)
 
     def cap(cx, ty, lines, col=st.INK):
@@ -232,9 +231,9 @@ def panel_a(sh, C, x, y, w, h):
                 color=st.INK, linespacing=1.3)
 
     # ---- 1. how the model was made, and what one collection is
-    mid, cty = 85.0, 73.0
-    ihp, ihm, iht = 0.40, 0.29, 0.17
-    xp = 7.0
+    mid, cty = 80.0, 62.0
+    ihp, ihm, iht = 0.46, 0.34, 0.20
+    xp = 4.0
     wp = cartoon(ax, "prostate", xp, mid - 0.5 * ihp / h * 100.0, ihp, w, h)
     cap(xp + wp / 2, cty, "patient prostate tumour\nLTL331, PRAD AR+")
     arrow(xp + wp + 2.0, xp + wp + 13.0, mid, "graft")
@@ -248,49 +247,35 @@ def panel_a(sh, C, x, y, w, h):
     arrow(xm + wm + 2.0, xm + wm + 13.0, mid, "collect")
     xt = xm + wm + 15.0
     wt = cartoon(ax, "tumour", xt, mid - 0.5 * iht / h * 100.0, iht, w, h)
-    ax.annotate("", xy=(xt + wt + 7.5, mid), xytext=(xt + wt + 1.5, mid),
+    ax.annotate("", xy=(xt + wt + 8.0, mid), xytext=(xt + wt + 1.5, mid),
                 arrowprops=dict(arrowstyle="-|>", color=st.INK, lw=st.LW_ARROW, mutation_scale=st.ARROW_MS))
     rng = np.random.default_rng(0)                        # a fixed scatter: decoration, not data
-    for dx, dy in rng.uniform(-1, 1, (11, 2)) * [3.2, 5.2]:
-        dot(xt + wt + 12.0 + dx, mid + dy, 0.016, CART["pink"])
-    cap(xt + wt / 2 + 6.0, cty, "tumour collected, dissociated\n10x 3\u2032 v3.1 scRNA-seq")
+    for dx, dy in rng.uniform(-1, 1, (11, 2)) * [3.6, 6.2]:
+        dot(xt + wt + 13.0 + dx, mid + dy, 0.018, CART["pink"])
+    cap(xt + wt / 2 + 6.5, cty, "tumour collected, dissociated\n10x 3\u2032 v3.1 scRNA-seq")
 
     # ---- 2. when each tumour was collected
     n = C.time.value_counts()
     xs = np.linspace(9, 90, len(TIMES))
-    ax.plot([xs[0] - 4, xs[-1] + 4], [41, 41], color=st.INK, lw=st.LW_AXIS, solid_capstyle="butt")
+    ax.plot([xs[0] - 4, xs[-1] + 4], [23, 23], color=st.INK, lw=st.LW_AXIS, solid_capstyle="butt")
     for t, xx in zip(TIMES, xs):
         relapse = t.endswith("R")
-        tw = cartoon(ax, "tumour", xx, 43.0, 0.085, w, h, CART_RELAPSE if relapse else CART)
-        ax.plot([xx + tw / 2, xx + tw / 2], [41, 42.6], color=st.INK, lw=st.LW_AXIS, solid_capstyle="butt")
-        ax.text(xx + tw / 2, 50.5, TLAB[t], ha="center", va="bottom", fontsize=st.FS_CARTOON,
+        tw = cartoon(ax, "tumour", xx, 25.4, 0.125, w, h, CART_RELAPSE if relapse else CART)
+        ax.plot([xx + tw / 2, xx + tw / 2], [23, 25.0], color=st.INK, lw=st.LW_AXIS,
+                solid_capstyle="butt")
+        ax.text(xx + tw / 2, 35.0, TLAB[t], ha="center", va="bottom", fontsize=st.FS_CARTOON,
                 color="#A24A28" if relapse else st.INK)
-        ax.text(xx + tw / 2, 38.5, f"{n[t]:,}", ha="center", va="top", fontsize=st.FS_CARTOON_SM,
+        ax.text(xx + tw / 2, 20.0, f"{n[t]:,}", ha="center", va="top", fontsize=st.FS_CARTOON_SM,
                 color=st.INK)
-    ax.text(0.5, 38.5, "cells", ha="left", va="top", fontsize=st.FS_CARTOON_SM, color=st.INK)
+    ax.text(0.5, 20.0, "cells", ha="left", va="top", fontsize=st.FS_CARTOON_SM, color=st.INK)
     xcx = (xs[0] + xs[1]) / 2 - 1.0                        # week 0 sits between preCx and the 2 wk collection
-    ax.plot([xcx, xcx], [37, 57], color="#A24A28", lw=st.LW_ARROW, linestyle=(0, (2.0, 1.4)), zorder=2)
-    ax.text(xcx + 1.4, 57.5, "host castration, week 0", ha="left", va="bottom", fontsize=st.FS_CARTOON,
+    ax.plot([xcx, xcx], [18, 42], color="#A24A28", lw=st.LW_ARROW, linestyle=(0, (2.0, 1.4)), zorder=2)
+    ax.text(xcx + 1.6, 42.5, "host castration, week 0", ha="left", va="bottom",
+            fontsize=st.FS_CARTOON, color="#A24A28")
+    ax.text(100, 42.5, "warm: relapsed tumours", ha="right", va="bottom", fontsize=st.FS_CARTOON,
             color="#A24A28")
-    ax.text(100, 57.5, "warm: relapsed tumours", ha="right", va="bottom", fontsize=st.FS_CARTOON,
-            color="#A24A28")
-    ax.text(50, 33.5, "eight separately collected tumours, one per time point: no biological replicate "
+    ax.text(50, 11.0, "eight separately collected tumours, one per time point: no biological replicate "
                       "\u00b7 equally spaced, not to scale", ha="center", va="top",
-            fontsize=st.FS_CARTOON, color=st.INK)
-
-    # ---- 3. which collections ConfidenceOT compared. A separate layer, in its own colour, because these
-    # arrows are a computational correspondence and not an observed transition.
-    ax.add_patch(Rectangle((1.0, 2.0), 98.0, 26.0, facecolor="#F3F6F7", edgecolor="none", zorder=0))
-    ax.text(2.6, 25.0, "ConfidenceOT analysis", ha="left", va="top", fontsize=st.FS_CARTOON, color=OTC)
-    for i in range(len(TIMES) - 1):
-        xa, xb = xs[i] + 1.4, xs[i + 1] + 1.4
-        yy = 17.0 - (i % 2) * 5.0
-        ax.annotate("", xy=(xb - 0.6, yy), xytext=(xa + 0.6, yy),
-                    arrowprops=dict(arrowstyle="-|>", color=OTC, lw=st.LW_ARROW, mutation_scale=st.ARROW_MS))
-        ax.plot([xa, xa], [yy, 21.5], color=st.GUIDE, lw=st.LW_GUIDE, zorder=1)
-        ax.plot([xb, xb], [yy, 21.5], color=st.GUIDE, lw=st.LW_GUIDE, zorder=1)
-    ax.text(50, 3.0, "seven adjacent-pair fits \u00b7 a middle time point is fitted twice, as the target of "
-                     "one pair and the source of the next", ha="center", va="bottom",
             fontsize=st.FS_CARTOON, color=st.INK)
 
 

@@ -1607,18 +1607,19 @@ All panels use the 51,726 cells of GSE297328 with no subsampling, the frozen app
 epsilon 0.1, lambda 1, within-side split null, acceptance 0.99), and one joint UMAP computed once over all cells
 (CP10k, log1p, 2,000 Seurat HVGs, 50 PCs, umap-learn with 15 neighbours and min_dist 0.3, seed 0) and reused
 without recomputation.
-**(a)** Design, drawn as a schematic in three layers. Top: the patient's prostate tumour (LTL331, PRAD, AR+),
-grafted under the renal capsule of a male NOD-SCID host at the 11th graft generation, and each collected tumour
-dissociated for 10x 3' v3.1 sequencing. Middle: the eight collections, with the cells each contributed; the host
-is castrated at week 0, between the pre-castration tumour and the 2-week collection, and the two relapse
-collections (the deposit's own term, at 20 and 22 weeks, marked R) carry the same warm ink as the castration
-marker. The time points are drawn equally spaced and are **not to scale**, the tumour icon is the same size at
-every point and is never scaled by cell count, and **one tumour was collected per time point, so the design
-contains no biological replicate**. Bottom: the seven adjacent-pair ConfidenceOT fits, in their own band and
-colour because they are a computational correspondence and not an observed transition; a middle time point enters
-two of them, as target of one and source of the next. Cell numbers are those passing the authors' quality control,
+**(a)** The biological design, drawn as a schematic in two layers. Top: the patient's prostate tumour
+(LTL331, PRAD, AR+), grafted under the renal capsule of a male NOD-SCID host at the 11th graft generation, and
+each collected tumour dissociated for 10x 3' v3.1 sequencing. Bottom: the eight collections, with the cells each
+contributed; the host is castrated at week 0, between the pre-castration tumour and the 2-week collection, and
+the two relapse collections (the deposit's own term, at 20 and 22 weeks, marked R) carry the same warm ink as
+the castration marker. The time points are drawn equally spaced and are **not to scale**, the tumour icon is the
+same size at every point and is never scaled by cell count, and **one tumour was collected per time point, so
+the design contains no biological replicate**. Cell numbers are those passing the authors' quality control,
 which was applied before deposit. The schematic's palette is disjoint from the state colours of b-g, so that no
-shape in it can be read as a key.
+shape in it can be read as a key. ConfidenceOT was fitted on the seven adjacent pairs of this series - preCx to
+2 wk, 2 to 4, 4 to 8, 8 to 12, 12 to 16, 16 to 20 wk R and 20 to 22 wk R - so each middle time point enters two
+fits, once as the target of the earlier pair and once as the source of the later one, and the two gates are
+never merged; those fits are the subject of c to e and are not drawn in a.
 **(b)** The joint UMAP coloured by the authors' states. The 18 published clusters are grouped into eight states -
 AR-high PRAD (11, 15), AR-low PRAD (0, 2, 5, 8, 12, 16), pre / early EMT (4, 6), the intermediate EMT / stem
 cluster (17), ASCL1-positive NEPC (10), early ASCL1-negative NEPC (13), the terminal NEPC state (7) and the
@@ -1842,6 +1843,20 @@ traced or drawn, now gets 0.15 pt of stroke added, so the drawn prostate and the
 | A3 | the prostate at its printed size, magnified from the rendered PNG | Still read as a circle with a blue hat: the gland was flattened and widened, the bladder enlarged and seated in the notch, the urethra darkened, the nodule enlarged, the icon taken to 0.40 in |
 | A4 | the panel inside the whole page, against panel b | The timeline guide lines ran through the `ConfidenceOT analysis` label - stopped below it |
 | A5, final | the finished panel at full size, and the page | No overlap, no clipping, nothing off the sheet. `panel_a_final.svg` carries no embedded image: the panel is entirely vector |
+
+### 9.15 The analysis layer leaves panel a (V17, iterations B1-B3, 2026-12-29)
+
+User request 2026-12-29: drop the grey `ConfidenceOT analysis` band, its seven arrows and its note from panel a,
+keep the PDX establishment, castration, collection, library and all eight time points, enlarge what remains and
+redistribute the space. Panel a is now about the biological design only; the pairing moved into the Figure 4
+caption, where it states the seven pairs and the two-gate rule, and panels c to e remain its evidence. Panels b
+to g, the OT fits and every parameter are untouched; nothing was rerun. Rendered as V17.
+
+| Iteration | What was checked | Found and changed |
+|---|---|---|
+| B1 | the band removed and the remaining two layers enlarged into the space | Enlarged too far: the library station and its caption ran off the right edge and only one of the eleven dissociated cells was still on the sheet |
+| B2 | the row refitted | Fits, but both layers sat in the upper two thirds with all the freed space at the foot |
+| B3, final | spread, then the whole page | Drawing and time course each gained about a fifth in size, margins even, no overlap. The page is unchanged below panel a |
 
 **Still open.** The prostate is the one icon in the project that is drawn rather than supplied. If an icon in the
 same style is produced for it, `26_cartoon_assets.py` takes any flat-colour PNG on a transparent ground and it
