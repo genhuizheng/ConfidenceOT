@@ -2275,3 +2275,83 @@ by two sides only: Germline's 0.95 is lt100-source (370 cells) and gt650-target 
 holds one to three germline cells, whose rates are noise. Z1_Z4's figure is the same 265 cells counted twice.
 Per-side numbers with their denominators are what this section and the figure use. The 7.12 line stands as
 written but should be read with this correction.
+
+### 7.18 C. elegans rerun: the method, drawn before it runs (2026-12-29)
+
+Drawn before submission, not after, so that a missing control is still cheap to fix. Counts on the edges are
+measured; the three marked `?` are filled in by the run itself and are not guessed here.
+
+```
+ Packer GSE126954, WormBase WS260          RAW, READ ONLY, never rewritten
+ 86,024 cells x 20,222 genes
+     |
+     |  QC APPLIED BY US: none. No cell, gene or count is filtered, capped,
+     |  imputed or collapsed anywhere in this pipeline.
+     |  INHERITED QC: the authors' own, as deposited (86,024 is already their
+     |  post-QC count). We did not reproduce or alter it.
+     v
+ 01_prepare.py --------> 22 side h5ad = 11 adjacent-time pairs x 2 sides
+     |                   every cell of a bin enters both sides it belongs to;
+     |                   a middle bin is a target once and a source once
+     v
+ 02_ot.py  ConfidenceOT-UOT (M4-E), FROZEN, NOT RERUN
+     |     ranknm512-expected | none | scale | cos | pca50, W_full, symmetric
+     |     min MNN gate, eps 0.1, lambda 1, within-side split null,
+     |     acceptance 0.99, CUDA float64, tol 1e-4
+     |     ---> potentials.npz, fit.json, cells.tsv.gz   (untouched by this rerun)
+     v
+ 29_worm_gene_sets.py                      THE ONLY NEW CODE
+     |
+     |  GSE126954_gene_annotation.csv.gz -> WBGene <-> gene_short_name
+     |      asserted one to one; conversion 20,222 / 20,222 = 100%
+     |
+     +--> g:Profiler celegans ENSG GMT, 20,959 sets
+     |      drop HP 9,921 + REAC 1,302 + MIRNA 69 + WP 58  (projected from human)
+     |      keep GO 9,609 -> namespace == biological_process via go-basic.obo
+     |      -> GO BP sets: ?        covers 9,343 / 20,222 genes (46.2%)
+     |
+     +--> WormCat 2.0 whole genome, 31,389 rows, joined on WBGene
+     |      (joining on its Sequence ID column would match 10,036, not 20,004)
+     |      -> Cat1 34 / Cat2 249 / Cat3 471 before the >= 3 gene floor
+     |      covers 20,004 / 20,222 genes (98.9%)
+     v
+ celegans_score_sets.gmt  (WormCat Cat1 only)      celegans_gsea_sets.gmt (GO BP + Cat1-3)
+     |                                                   |
+     v                                                   v
+ 10_application_tables.py cells, deg, links       10_application_tables.py gsea
+     |  UNCHANGED except mito_index():                   |  UNCHANGED
+     |  mito now the 12 CGC names, not "MTCE."           |  gseapy.prerank, Wilcoxon z,
+     |  -> mito_fraction becomes real (was 0.0           |  min_size 15, max_size 500,
+     |     on all 86,024 cells)                          |  1000 permutations, seed 0
+     |  -> score__<WormCat1 set> columns appear          |  -> NES, nominal p, FDR q
+     |     (0 columns before: all 50 hallmark            |  sets within 15..500: ?
+     |      sets matched 0 worm genes)                   |
+     v                                                   v
+ analysis/celegans/cells.tsv.gz                   analysis/celegans/gsea_hallmark.tsv.gz
+ (filename kept by the unchanged stage; its content is worm-native, not hallmark)
+     |
+     v
+ 30_celegans_figure.py  -> main + supplementary, >= 3 rendered iterations
+```
+
+**What this rerun does NOT change:** no OT fit, no gate, no coupling, no rejection decision, no cell count.
+`mito_prefix` was traced through the whole pipeline and is read at one place only, producing a reported
+column; `01_prepare.py` and `02_ot.py` contain no reference to it.
+
+**One thing the rerun does change that is worth watching:** the `cells` stage recomputes the UMAP
+(CP10k, log1p, 2,000 HVG, 50 PCs, 15 neighbours, min_dist 0.3, seed 0). Same seed and same input, but
+umap-learn is not guaranteed bit-identical across machines, so the embedding may shift slightly. No figure
+exists yet that would have to stay consistent with the old one.
+
+#### Declarations for every number reported from C. elegans so far
+
+| | |
+|---|---|
+| **Metric** | Rejected fraction = cells whose ConfidenceOT-UOT gate is false, divided by the cells of that side. Nothing else is defined or derived. |
+| **Computed over** | One (pair, side) at a time, and within it one author label at a time. Never pooled across sides: a middle bin appears as a target and again as a source, and pooling counts it twice (this is the correction to 7.12). |
+| **Scored against** | The contrast is within a single side, so the gate, the fit and the null are shared and the comparison is internal: germline against the somatic cells beside it, and against those same somatic cells restricted to the germline's own depth band. |
+| **N** | All 86,024 cells, all 11 pairs, all 22 sides. Full data; no cap, no subsample, no label-based selection. Every per-group number is reported with its denominator. |
+| **Implementation** | Rejection is read from the frozen fits. GO/WormCat sets go to the project's existing `scanpy.pp` / `gseapy.prerank 1.3.1` paths, unchanged. One reimplementation: the go-basic.obo namespace parser in `29_worm_gene_sets.py`, written because `goatools` is in neither environment. Verified against the GO consortium's own GAF aspect column: **0 disagreements over 6,788 shared terms**; obsolete handling reconciled exactly against an independent stanza count (30,885 BP stanzas - 6,911 obsolete = 23,974, equal to the parser's output); the 5 `[Typedef]` stanzas correctly excluded. |
+| **Scope** | Worm scores are never placed beside the hallmark scores of the other applications. Different organisms use different, species-appropriate annotation, and cross-species pathway scores are not compared (user instruction, 2026-12-29). |
+| **Exclusions** | **None.** No cell, side, pair or unit is dropped. Unannotated cells are kept as their own category. From the gene-set *collections*, HP / REAC / MIRNA / WP are dropped before any result was seen, because they are projected from human; the counts are in the diagram. |
+| **QC** | **None applied by us** - no filter, cap, normalisation, imputation or collapse anywhere. The inherited QC is the authors', as deposited. `mito_fraction` is reported, never used as a threshold. |
