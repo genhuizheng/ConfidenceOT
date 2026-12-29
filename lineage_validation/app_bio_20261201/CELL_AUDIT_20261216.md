@@ -2043,6 +2043,52 @@ gone and one tumour per collection, so no replicate exists. The zebrafish applic
 should carry the main text. If LTL331 appears in the main text at all, it should be the transport and gate
 structure, with the molecular panel stated as exploratory and attenuated.
 
+### 9.20 Rebuilt from the original figure, with the focused levels added (W1-W5, 2026-12-29)
+
+User correction 2026-12-29: the N and R series **replaced** the global correspondence results with a focused
+statistical investigation. The intent was to **extend** the original figure. Rebuilt in `31_ltl331_figure_v3.py`
+on 23_'s panels, in the zebrafish figure's three levels. Nothing refitted; the depth adjustment of 9.19 is
+reused as it stands.
+
+| Level | Panels |
+|---|---|
+| I, global | a design · b joint UMAP and the eight collections · c **all fourteen gate UMAPs, back in the main figure** |
+| II, state-specific | d mass-true alluvial · e rejection per state and side, **with state names** · f where each source state's nominal mass goes, **all eight states x all seven pairs** · g **all seven state matrices, back in the main figure** |
+| III, focal | h the focal population in a **zoomed region** of the same UMAP, and the two gates crossed · i its incoming and outgoing transport by named state · j its markers on the same region · k the volcano · l the programme distributions with the adjustment's verdict |
+
+**Panel f is new work, not a relabelling.** For every source state of every pair it splits that state's own
+nominal mass four ways: retained → retained **within the same state**, retained → retained **to other
+states**, mass whose partner was rejected, and mass that never moved. The within / cross split comes from the
+diagonal and off-diagonal of each pair's state matrix; the other two from the per-cell masses. The four sum to
+the state's nominal mass, which is a partition only because 28_ checked that no cell exceeds its nominal 1/n.
+
+**Panel g keeps the conditional matrices with each pair's absolute total printed beside it** and a red frame
+under 0.10, so a concentrated row cannot read as strong correspondence; the absolute matrices are in the
+supplement, as the brief allows.
+
+| Iteration | Found and changed |
+|---|---|
+| W1 | All twelve panels in, 0.37 in to spare. Label collisions everywhere the page tightened: b2's and c's facet titles, d's rotated y label against e's title, e's pair labels at 0.082 in per column, i's state names running back into the crossed-gate panel, l's title against its own axes title |
+| W2 | e's pair labels turned 90 degrees, i moved right, the facet pitches widened. The cursor's assert caught the 0.10 in this cost before anything ran off the page. g was still leaving 2.5 in of the page empty |
+| W3 | g's matrices enlarged to fill the width; e's and f's titles separated; h's subtitles shortened. d's y label still reached its own title, and l's axes title still reached the row title |
+| W4 | d given clearance above its axes, l's axes title split over two lines, and c's columns titled with the short pair names (23_'s `PLAB` swapped for the call only, so the old figure is untouched) |
+| W5, final | The odds ratios in l were drawn at the axes top, which is where its title goes - moved inside the axes |
+
+**What the figure now says, and what it does not.** ConfidenceOT finds **partial and asymmetric transcriptional
+correspondence** during treatment-induced remodelling: the gates differ by side at every middle collection
+(panel c, e), the transported mass is 0.73-0.78 of nominal everywhere and collapses across the switch (d, f, g),
+and within one annotated state at one collection the two directions disagree - 12 wk AR-low PRAD is 29.5%
+rejected looking back and 81.6% looking forward, its incoming mass is 91.9% from its own state while 55.0% of
+the little that leaves goes to a different one (h, i). The molecular reading is **exploratory context**: after
+adjustment the AR axis holds but weakens (NKX3-1 AUROC 0.63 → 0.59 depth-matched, OR 1.28) and the NE
+direction does not hold. **Not claimed**: complete androgen identity loss, validated lineage conversion, or
+independent biological replication - there is one tumour per collection, so pre / early EMT at 12 wk is
+consistency across two states of the same tumour, nothing more.
+
+Per the user's instruction, the earlier recommendation to move the application to the supplement is withdrawn
+as premature: LTL331's contribution is the characterisation of partial and asymmetric correspondence, and the
+manuscript decision comes after all applications are compared.
+
 **Still open.** The prostate is the one icon in the project that is drawn rather than supplied. If an icon in the
 same style is produced for it, `26_cartoon_assets.py` takes any flat-colour PNG on a transparent ground and it
 drops straight in.

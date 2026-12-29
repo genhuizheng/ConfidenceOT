@@ -1,0 +1,451 @@
+"""Figure 4/5, rebuilt from the original global figure with the focused analysis added after it.
+
+The N and R series replaced the global correspondence results with a focused statistical investigation.
+That was the wrong move: the global panels are what give the focused result its context. This rebuilds on
+23_ltl331_figure.py's panels - the design, the joint UMAP, all fourteen gate UMAPs, the mass-true alluvial,
+all seven state matrices - and then adds the focused levels, in the zebrafish figure's three-level order.
+
+  Level I   a design \u00b7 b joint UMAP and the eight collections \u00b7 c all fourteen gate UMAPs
+  Level II  d composition and mass-true alluvial \u00b7 e rejection per state and side \u00b7 f where each
+            state's nominal mass goes, all states and all seven pairs \u00b7 g all seven state matrices
+  Level III h the focal population, zoomed \u00b7 i its incoming and outgoing transport \u00b7 j its markers
+            \u00b7 k rejected vs retained \u00b7 l the programmes, with the depth adjustment's verdict
+
+Nothing is refitted, recalibrated or re-preprocessed. The depth adjustment of 30_ltl331_focal_stats.py is
+reused as it stands; its full tables are in the supplement.
+
+Usage: python 31_ltl331_figure_v3.py --version V1 [--what main|supp]
+"""
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import json
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+from matplotlib.patches import Rectangle  # noqa: E402
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent.parent
+
+
+def _mod(name, path):
+    s = importlib.util.spec_from_file_location(name, path)
+    m = importlib.util.module_from_spec(s)
+    s.loader.exec_module(m)
+    return m
+
+
+F = _mod("ltl331_fig", HERE / "23_ltl331_figure.py")
+G = _mod("ltl331_fig2", HERE / "29_ltl331_figure_v2.py")
+st = F.st
+RES, AN = F.RES, F.AN
+ASSESS = RES / "figures" / "ltl331" / "assessment"
+STATES, SCOL, SLAB = F.STATES, F.SCOL, F.SLAB
+PAIRS, PSHORT, TIMES, TLAB = F.PAIRS, F.PSHORT, F.TIMES, F.TLAB
+RET, REJ, BG = F.RET, F.REJ, F.BG
+blank, umap, ttl, tint = F.blank, F.umap, F.ttl, F.tint
+FOCAL_TIME, FOCAL_STATE, BACK, FWD = G.FOCAL_TIME, G.FOCAL_STATE, G.BACK, G.FWD
+FOCAL_CLUSTER, CATS, CATCOL = G.FOCAL_CLUSTER, G.CATS, G.CATCOL
+SIDES = G.SIDES
+MARKERS = ["NKX3-1", "AR", "FOLH1", "KLK3", "CHGA", "SYP"]      # author-supported, AR axis first
+ZOOM_Q = 0.005                      # the focal region: the central 99% of the focal cells
+SHORT = {"AR-high PRAD": "AR-high PRAD", "AR-low PRAD": "AR-low PRAD", "pre / early EMT": "pre/early EMT",
+         "intermediate EMT / stem": "interm. EMT/stem", "NEPC ASCL1+": "NEPC ASCL1+",
+         "early NEPC ASCL1-": "early NEPC ASCL1\u2212", "terminal NEPC ASCL1-": "terminal NEPC ASCL1\u2212",
+         "other NEPC ASCL1-": "other NEPC ASCL1\u2212"}
+
+
+# ---------------------------------------------------------------- e: rejection per state, with names
+def panel_e(sh, C, x, y, cw, rh, names=True):
+    M = np.full((len(STATES), len(SIDES)), np.nan)
+    N = np.zeros_like(M)
+    for j, (k, side, t) in enumerate(SIDES):
+        col = f"retained__{k}__{side}"
+        d = C[C[col].notna()]
+        for i, s_ in enumerate(STATES):
+            q = d[d.state == s_]
+            N[i, j] = len(q)
+            if len(q):
+                M[i, j] = 1 - q[col].astype(bool).mean()
+    ax = sh.ax(x, y, len(SIDES) * cw, len(STATES) * rh)
+    cmap = plt.get_cmap("Reds").copy(); cmap.set_bad(BG)
+    im = ax.imshow(np.ma.masked_invalid(M), cmap=cmap, vmin=0, vmax=1, aspect="auto")
+    ax.set_xticks([]); ax.set_yticks([])
+    for i, s_ in enumerate(STATES):
+        ax.add_patch(Rectangle((-0.5 - 0.40, i - 0.5), 0.34, 1, facecolor=SCOL[s_], lw=0, clip_on=False))
+        if names:
+            ax.text(-0.5 - 0.56, i, SHORT[s_], ha="right", va="center", fontsize=4.8, color=st.INK,
+                    clip_on=False)
+        for j in range(len(SIDES)):
+            if N[i, j] == 0:
+                continue                      # grey from set_bad: no cell of that state on that side
+            if M[i, j] == 0:
+                ax.text(j, i, "0", ha="center", va="center", fontsize=4.0, color=st.INK)
+            if N[i, j] < 30:
+                ax.add_patch(Rectangle((j - 0.5, i - 0.5), 1, 1, facecolor="none", edgecolor=st.RULE,
+                                       lw=0.35, linestyle=(0, (1.2, 1.0))))
+    for j, (k, side, t) in enumerate(SIDES):
+        ax.text(j, len(STATES) - 0.5 + 0.26, "s" if side == "source" else "t", ha="center", va="top",
+                fontsize=4.4, color=st.INK, clip_on=False)
+        if side == "source":
+            ax.text(j + 0.5, len(STATES) - 0.5 + 1.00, PSHORT[k], ha="center", va="top", fontsize=4.4,
+                    color=st.INK, clip_on=False, rotation=90)
+    for s2 in ax.spines.values():
+        s2.set_linewidth(st.LW_AXIS); s2.set_color(st.RULE)
+    T = pd.DataFrame(M, index=STATES, columns=[f"{k}|{s}" for k, s, _ in SIDES])
+    return im, T, pd.DataFrame(N, index=STATES, columns=T.columns)
+
+
+# ---------------------------------------------------------------- f: four-component mass, every state
+def panel_f(sh, C, flows, x, y, cw, rh):
+    """For every source state of every pair: retained -> retained inside the same state, retained ->
+    retained to other states, mass whose partner is rejected, and nominal mass that never moved. The four
+    sum to the state's nominal mass on that side, which the verification in 28_ showed is a partition."""
+    rows = []
+    for k, _, ts, _ in PAIRS:
+        M = F.state_flow(flows, k)
+        col = f"retained__{k}__source"
+        d = C[C[col].notna()]
+        n = len(d)
+        for s_ in STATES:
+            q = d[d.state == s_]
+            if not len(q):
+                rows.append({"pair": k, "time": ts, "state": s_, "cells": 0})
+                continue
+            within = float(M.loc[s_, s_])
+            tot = float(M.loc[s_].sum())
+            allm = q[f"mass_all__{k}__source"].sum()
+            act = q[f"mass_active__{k}__source"].sum()
+            rows.append({"pair": k, "time": ts, "state": s_, "cells": len(q), "nominal": len(q) / n,
+                         "within_state": within, "to_other_states": tot - within,
+                         "partner_rejected": allm - act, "untransported": len(q) / n - allm})
+    T = pd.DataFrame(rows)
+    ax = sh.ax(x, y, len(PAIRS) * cw, len(STATES) * rh); blank(ax)
+    ax.set_xlim(0, len(PAIRS)); ax.set_ylim(len(STATES), 0)
+    comp = [("within_state", None), ("to_other_states", "#B9C7CF"), ("partner_rejected", tint(REJ, 0.45)),
+            ("untransported", BG)]
+    for j, (k, _, _, _) in enumerate(PAIRS):
+        for i, s_ in enumerate(STATES):
+            r = T[(T.pair == k) & (T.state == s_)].iloc[0]
+            if r.cells == 0:
+                ax.add_patch(Rectangle((j + 0.06, i + 0.18), 0.88, 0.64, facecolor=BG, lw=0))
+                continue
+            left = 0.0
+            for name, c_ in comp:
+                v = r[name] / r.nominal
+                if v > 1e-6:
+                    ax.add_patch(Rectangle((j + 0.06 + 0.88 * left, i + 0.18), 0.88 * v, 0.64,
+                                           facecolor=SCOL[s_] if c_ is None else c_, lw=0))
+                left += v
+        ax.text(j + 0.5, len(STATES) + 0.30, PSHORT[k], ha="center", va="top", fontsize=4.4, color=st.INK)
+    for i in range(len(STATES) + 1):
+        ax.plot([0, len(PAIRS)], [i, i], color="white", lw=0.6, zorder=3)
+    return T
+
+
+# ---------------------------------------------------------------- g: all seven state matrices
+def panel_g(sh, fits, flows, x, y, cw, gap):
+    im = None
+    for i, (k, _, _, _) in enumerate(PAIRS):
+        M = F.state_flow(flows, k)
+        R = M.div(M.sum(1).replace(0, np.nan), axis=0)
+        ax = sh.ax(x + i * (len(STATES) * cw + gap), y, len(STATES) * cw, len(STATES) * cw)
+        cmap = plt.get_cmap("Blues").copy(); cmap.set_bad(BG)
+        im = ax.imshow(np.ma.masked_invalid(R.to_numpy()), cmap=cmap, vmin=0, vmax=1, aspect="auto")
+        ax.set_xticks([]); ax.set_yticks([])
+        n = len(STATES)
+        for j, s_ in enumerate(STATES):
+            ax.add_patch(Rectangle((-0.5 - 0.40, j - 0.5), 0.36, 1, facecolor=SCOL[s_], lw=0, clip_on=False))
+            ax.add_patch(Rectangle((j - 0.5, n - 0.5 + 0.04), 1, 0.36, facecolor=SCOL[s_], lw=0,
+                                   clip_on=False))
+        for s2 in ax.spines.values():
+            s2.set_linewidth(st.LW_AXIS); s2.set_color(st.RULE)
+        am = fits[k]["active_mass"]
+        ax.set_title(f"{PSHORT[k]}\nmass {am:.3f}", fontsize=4.6, color=st.INK, pad=2.2, linespacing=1.2)
+        if am < 0.10:
+            ax.add_patch(Rectangle((-0.5, -0.5), n, n, facecolor="none", edgecolor=REJ, lw=0.8, zorder=5))
+    return im
+
+
+# ---------------------------------------------------------------- h: the focal population, zoomed
+def zoom_box(g, q=ZOOM_Q, pad=0.06):
+    x0, x1 = g.umap1.quantile([q, 1 - q])
+    y0, y1 = g.umap2.quantile([q, 1 - q])
+    dx, dy = (x1 - x0) * pad, (y1 - y0) * pad
+    return (x0 - dx, x1 + dx, y0 - dy, y1 + dy)
+
+
+def panel_h(sh, C, g, zb, x, y, s, gap):
+    inzoom = C[(C.umap1.between(zb[0], zb[1])) & (C.umap2.between(zb[2], zb[3]))]
+    for i, (lab, col) in enumerate((("all cells here", None),
+                                    (f"target of {PSHORT[BACK[0]]}", f"retained__{BACK[0]}__{BACK[1]}"),
+                                    (f"source of {PSHORT[FWD[0]]}", f"retained__{FWD[0]}__{FWD[1]}"))):
+        ax = sh.ax(x + i * (s + gap), y, s, s); blank(ax)
+        ax.scatter(inzoom.umap1, inzoom.umap2, s=0.5, c=BG, linewidths=0, rasterized=True)
+        if col is None:
+            ax.scatter(g.umap1, g.umap2, s=0.5, c=SCOL[FOCAL_STATE], linewidths=0, rasterized=True)
+            sub = f"{len(g):,} focal"
+        else:
+            v = g[col].astype(bool).to_numpy()
+            o = np.argsort(v)                       # rejected drawn last
+            ax.scatter(g.umap1.to_numpy()[o], g.umap2.to_numpy()[o], s=0.5,
+                       c=np.where(v, RET, REJ)[o], linewidths=0, rasterized=True)
+            sub = f"{(~v).sum():,} rej \u00b7 {100 * (~v).mean():.0f}%"
+        ax.set_xlim(zb[0], zb[1]); ax.set_ylim(zb[2], zb[3])
+        ax.set_title(f"{lab}\n{sub}", fontsize=st.FS_SUB, color=st.INK, pad=1.6, linespacing=1.25)
+    return inzoom
+
+
+# ---------------------------------------------------------------- i: the focal transport, named
+def panel_i(sh, x, y, w, h):
+    T = pd.read_csv(ASSESS / "focal_transport.tsv", sep="\t", index_col=0).reindex(STATES)
+    keep = T[(T.incoming_from_8wk > 0) | (T.outgoing_to_16wk > 0)].index.tolist()
+    xmax = max(T.incoming_from_8wk.max(), T.outgoing_to_16wk.max()) * 1.45
+    for i, (col, sh_, lab, tot) in enumerate((
+            ("incoming_from_8wk", "incoming_share", f"in, from {TLAB['w08']}", T.incoming_from_8wk.sum()),
+            ("outgoing_to_16wk", "outgoing_share", f"out, to {TLAB['w16']}", T.outgoing_to_16wk.sum()))):
+        ax = sh.ax(x + i * (w + 0.12), y, w, h)
+        yy = np.arange(len(keep))[::-1]
+        ax.barh(yy, T.loc[keep, col], color=[SCOL[s_] for s_ in keep], height=0.70, lw=0)
+        ax.set_xlim(0, xmax)
+        for j, s_ in enumerate(keep):
+            if T.loc[s_, col] > 0:
+                ax.text(T.loc[s_, col] + xmax * 0.02, yy[j], f"{100 * T.loc[s_, sh_]:.0f}%", va="center",
+                        fontsize=4.6, color=st.INK)
+        ax.set_yticks(yy)
+        ax.set_yticklabels([SHORT[s_] for s_ in keep] if i == 0 else [""] * len(keep), fontsize=4.6)
+        ax.tick_params(axis="y", length=0, pad=1)
+        ax.tick_params(axis="x", labelsize=4.4, length=1.4, color=st.RULE, labelcolor=st.INK)
+        for s2 in ("top", "right", "left"):
+            ax.spines[s2].set_visible(False)
+        ax.spines["bottom"].set_linewidth(st.LW_AXIS); ax.spines["bottom"].set_color(st.RULE)
+        ax.set_xlabel("retained \u2192 retained mass", fontsize=4.6, labelpad=1)
+        ax.set_title(f"{lab} \u00b7 total {tot:.3f}", fontsize=st.FS_SUB, color=st.INK, pad=2.0)
+    return T
+
+
+# ---------------------------------------------------------------- j: markers on the same region
+def panel_j(sh, inzoom, g, zb, x, y, s, gap):
+    rows = []
+    for i, gn in enumerate(MARKERS):
+        ax = sh.ax(x + i * (s + gap), y, s, s); blank(ax)
+        v = g["expr__" + gn].to_numpy()
+        lo, hi = np.percentile(v, [1, 99])
+        ax.scatter(inzoom.umap1, inzoom.umap2, s=0.4, c=BG, linewidths=0, rasterized=True)
+        o = np.argsort(v)
+        ax.scatter(g.umap1.to_numpy()[o], g.umap2.to_numpy()[o], s=0.5, c=np.clip(v[o], lo, hi),
+                   cmap="magma_r", linewidths=0, rasterized=True)
+        ax.set_xlim(zb[0], zb[1]); ax.set_ylim(zb[2], zb[3])
+        ax.set_title(gn, fontsize=st.FS_SUB, color=st.INK, pad=1.4)
+        ax.text(0.5, -0.05, f"{lo:.1f}\u2013{hi:.1f}", transform=ax.transAxes, ha="center", va="top",
+                fontsize=4.2, color=st.INK)
+        rows.append({"gene": gn, "p1": lo, "p99": hi})
+    return pd.DataFrame(rows)
+
+
+# ---------------------------------------------------------------- l: programmes, retained vs rejected
+def panel_l(sh, g, x, y, w, h):
+    """The distributions the contrast is actually made of, with the adjusted odds ratio printed on each:
+    the point of the panel is that the separation is real and small."""
+    D = pd.read_csv(ASSESS / "focal_adjusted_effects.tsv", sep="\t").set_index("term")
+    M = pd.read_csv(ASSESS / "focal_depth_matched.tsv", sep="\t").set_index("term")
+    shown = ["PRAD", "AD", "NE", "Neuroendocrine"]
+    rej = (~g[f"retained__{FWD[0]}__{FWD[1]}"].astype(bool)).to_numpy()
+    ax = sh.ax(x, y, w, h)
+    for i, name in enumerate(shown):
+        col = G.PROG[name]
+        v = g[col].to_numpy()
+        for j, (m, c_, off) in enumerate(((~rej, RET, -0.18), (rej, REJ, 0.18))):
+            parts = ax.violinplot([v[m]], positions=[i + off], widths=0.32, showextrema=False)
+            for b in parts["bodies"]:
+                b.set_facecolor(c_); b.set_alpha(0.85); b.set_linewidth(0)
+            ax.plot([i + off - 0.09, i + off + 0.09], [np.median(v[m])] * 2, color="white", lw=0.7,
+                    zorder=3)
+        orr, p = D.loc[name, "or_adj"], D.loc[name, "p_adj"]
+        # inside the axes: above it is where the axes title goes
+        ax.text(i, 0.985, f"OR {orr:.2f}{'' if p < 0.05 else ' n.s.'}", transform=ax.get_xaxis_transform(),
+                ha="center", va="top", fontsize=4.4, color=st.INK if p < 0.05 else st.RULE)
+    ax.set_xticks(range(len(shown)))
+    ax.set_xticklabels([f"{n}\n{M.loc[n, 'auroc_all']:.2f}\u2192{M.loc[n, 'auroc_matched']:.2f}"
+                        for n in shown], fontsize=4.6, linespacing=1.3)
+    ax.tick_params(axis="x", length=0, pad=1)
+    ax.tick_params(axis="y", labelsize=4.6, length=1.4, color=st.RULE, labelcolor=st.INK)
+    ax.set_ylabel("programme score", fontsize=st.FS_AXLAB, labelpad=1)
+    for s2 in ("top", "right"):
+        ax.spines[s2].set_visible(False)
+    for s2 in ("left", "bottom"):
+        ax.spines[s2].set_linewidth(st.LW_AXIS); ax.spines[s2].set_color(st.RULE)
+    ax.set_title("grey retained, red rejected \u00b7 OR adjusted for depth\nunder each: AUROC all cells "
+                 "\u2192 depth-matched", fontsize=st.FS_SUB, color=st.INK, pad=2.0, linespacing=1.3)
+    return D.loc[shown].join(M[["auroc_all", "auroc_matched"]])
+
+
+# ---------------------------------------------------------------- the page
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--version", required=True)
+    ap.add_argument("--what", default="main", choices=["main", "supp"])
+    a = ap.parse_args()
+    out = RES / "figures" / "ltl331" / a.version
+    out.mkdir(parents=True, exist_ok=True)
+    sd = out / "source_data"; sd.mkdir(exist_ok=True)
+
+    C, flows, fits, links, gsea, deg_i, cj = F.load()
+    C = G.add_columns(C)
+    assert len(C) == 51726
+    box = F.umap_bounds(C)
+    st.apply()
+    g = G.focal(C)
+    zb = zoom_box(g)
+    S = F.side_table(C)
+    if a.what == "supp":
+        G.supplement(out, sd, C, flows, fits, box, S, g)
+        return
+
+    W, H = 7.09, 9.72
+    sh = st.Sheet(W, H)
+    cur = H - 0.10
+    GAP = 0.042
+
+    def row(title_h, content_h):
+        nonlocal cur
+        t = cur - title_h
+        y = t - content_h
+        cur = y - GAP
+        return t, y
+
+    # ================= Level I: the global landscape
+    t, y = row(0.14, 1.10)
+    F.panel_a(sh, C, 0.10, y - 0.06, 3.30, 1.16)
+    sh.panel("a", 0.02, t); ttl(sh, 0.15, t, "study design (schematic)")
+    F.panel_b1(sh, C, box, 3.64, y, 1.10, 1.10)
+    sh.panel("b", 3.54, t); ttl(sh, 3.66, t, "joint UMAP, all 51,726 cells")
+    kb = sh.ax(4.84, y + 0.02, 2.20, 1.06); blank(kb); kb.set_xlim(0, 1); kb.set_ylim(0, 1)
+    for i, s_ in enumerate(STATES):
+        kb.scatter([0.02], [0.96 - i * 0.092], s=9, c=SCOL[s_], linewidths=0)
+        kb.text(0.06, 0.96 - i * 0.092, SLAB[s_], va="center", fontsize=st.FS_MIN, color=st.INK)
+    for i, (c_, t_) in enumerate(((RET, "retained"), (REJ, "rejected"), (BG, "no cell / no mass"))):
+        kb.scatter([0.02], [0.18 - i * 0.068], s=9, c=c_, linewidths=0)
+        kb.text(0.06, 0.18 - i * 0.068, t_, va="center", fontsize=st.FS_MIN, color=st.INK)
+
+    t, y = row(0.12, 0.40 + 0.12)
+    F.panel_b2(sh, C, box, 0.22, y, 0.40, 0.20)
+    ttl(sh, 0.10, t, "one collection at a time; cells of other times in light grey", fs=st.FS_SUB)
+
+    cs = 0.34
+    t, y = row(0.14, 2 * cs + 0.17 + 0.24)
+    _plab = F.PLAB
+    F.PLAB = {k: PSHORT[k] for k in PSHORT}
+    Rt = F.panel_c(sh, C, box, 0.32, y + cs + 0.17, cs, 0.17)
+    F.PLAB = _plab
+    Rt.to_csv(sd / "c_rejected_per_pair_side.tsv", sep="\t", index=False)
+    sh.panel("c", 0.02, t)
+    ttl(sh, 0.15, t, "retained and rejected, all seven pairs \u00d7 both sides \u00b7 a middle collection "
+                     "carries two independent gates, never merged")
+
+    # ================= Level II: state-specific correspondence
+    t, y = row(0.14, 0.58 + 0.24 + 0.10)
+    F.panel_bars(sh, C, flows, S, 0.52, y + 0.24, 6.30, 0.58)
+    S.to_csv(sd / "d_side_composition.tsv", sep="\t", index=False)
+    sh.panel("d", 0.02, t)
+    ttl(sh, 0.52, t, "composition of every fitted side \u00b7 solid retained, hatched rejected \u00b7 ribbon "
+                     "thickness is the transported mass itself, never rescaled")
+
+    eh = 0.058
+    t, y = row(0.17, len(STATES) * eh + 0.42)      # 0.42 below for the s/t row and the
+    ey = y + 0.42                                  # rotated pair labels
+    im_e, Te, Tn = panel_e(sh, C, 1.26, ey, 0.082, eh)
+    Te.to_csv(sd / "e_rejection_state_by_side.tsv", sep="\t")
+    Tn.to_csv(sd / "e_cells_state_by_side.tsv", sep="\t")
+    sh.panel("e", 0.02, t)
+    ttl(sh, 0.15, t, "rejected fraction per state and side", fs=st.FS_SUB)
+    cax = sh.ax(2.52, ey + 0.04, 0.026, len(STATES) * eh - 0.08)
+    cb = plt.colorbar(im_e, cax=cax); cb.outline.set_visible(False)
+    cb.ax.tick_params(labelsize=4.2, length=1.2, color=st.RULE, labelcolor=st.INK)
+    cb.set_label("rejected", fontsize=4.2, labelpad=1, color=st.INK)
+    Tf = panel_f(sh, C, flows, 3.00, ey, 0.40, eh)
+    Tf.to_csv(sd / "f_mass_four_components.tsv", sep="\t", index=False)
+    sh.panel("f", 2.78, t)
+    ttl(sh, 3.00, t, "where each source state's nominal mass goes, all seven pairs", fs=st.FS_SUB)
+    kf = sh.ax(5.94, ey + 0.02, 1.10, len(STATES) * eh); blank(kf); kf.set_xlim(0, 1); kf.set_ylim(0, 1)
+    for i, (c_, t_) in enumerate(((SCOL["AR-low PRAD"], "retained \u2192 retained, same state"),
+                                  ("#B9C7CF", "retained \u2192 retained, other states"),
+                                  (tint(REJ, 0.45), "partner rejected"),
+                                  (BG, "never transported"))):
+        kf.add_patch(Rectangle((0.0, 0.80 - i * 0.22), 0.11, 0.13, facecolor=c_, lw=0))
+        kf.text(0.15, 0.865 - i * 0.22, t_, va="center", fontsize=4.4, color=st.INK)
+    kf.text(0.0, 0.03, "each bar is that state's own nominal mass", fontsize=4.2, color=st.INK)
+
+    gc = 0.058
+    t, y = row(0.14, len(STATES) * gc + 0.26)
+    im_g = panel_g(sh, fits, flows, 0.46, y, gc, 0.21)
+    sh.panel("g", 0.02, t)
+    ttl(sh, 0.15, t, "state \u2192 state retained \u2192 retained mass, row-normalised, with each pair's total "
+                     "beside it \u00b7 red frame: total under 0.10 \u00b7 absolute matrices in the supplement")
+    ca = sh.ax(6.10, y + 0.02, 0.026, len(STATES) * gc - 0.04)
+    cbg = plt.colorbar(im_g, cax=ca); cbg.outline.set_visible(False)
+    cbg.ax.tick_params(labelsize=4.2, length=1.2, color=st.RULE, labelcolor=st.INK)
+    cbg.set_label("share of row", fontsize=4.2, labelpad=1, color=st.INK)
+
+    # ================= Level III: the focal population
+    fs = 0.54
+    t, y = row(0.15, fs + 0.24)
+    inzoom = panel_h(sh, C, g, zb, 0.32, y, fs, 0.07)
+    sh.panel("h", 0.02, t)
+    ttl(sh, 0.15, t, f"{SLAB[FOCAL_STATE]} at {TLAB[FOCAL_TIME]}, {len(g):,} cells, in the focal region of "
+                     f"the same UMAP \u00b7 its two fits, never merged", fs=st.FS_SUB)
+    cnt = G.panel_cross(sh, g, 2.12, y - 0.04, 1.54, fs + 0.22)
+    Ti = panel_i(sh, 4.86, y + 0.02, 0.98, fs - 0.02)
+    Ti.to_csv(sd / "i_focal_transport.tsv", sep="\t")
+    sh.panel("i", 3.78, t)
+    ttl(sh, 3.90, t, "its own transport: mass and conditional share", fs=st.FS_SUB)
+    pd.DataFrame({"cells": cnt}).to_csv(sd / "h_two_gates_crossed.tsv", sep="\t")
+
+    ms = 0.36
+    t, y = row(0.13, ms + 0.22)
+    Tj = panel_j(sh, inzoom, g, zb, 0.36, y + 0.10, ms, 0.05)
+    Tj.to_csv(sd / "j_marker_ranges.tsv", sep="\t", index=False)
+    sh.panel("j", 0.02, t)
+    ttl(sh, 0.15, t, "the same cells and the same region, AR axis then NE", fs=st.FS_SUB)
+
+    kh = 0.86
+    t, y = row(0.15, kh + 0.46)
+    Dv, im_k, vstyle, vorder = G.panel_volcano(sh, 0.62, y + 0.20, 1.64, kh)
+    Dv.to_csv(sd / "k_de_volcano.tsv.gz", sep="\t", index=False)
+    sh.panel("k", 0.02, t)
+    kv = sh.ax(0.70, y + kh - 0.22, 0.52, 0.26); blank(kv); kv.set_xlim(0, 1); kv.set_ylim(0, 1)
+    for i, kind in enumerate(vorder):
+        kv.scatter([0.06], [0.86 - i * 0.28], s=9, c=vstyle[kind][0], linewidths=0)
+        kv.text(0.16, 0.86 - i * 0.28, kind, va="center", fontsize=4.2, color=st.INK)
+    Tl = panel_l(sh, g, 3.00, y + 0.20, 1.60, kh)
+    Tl.to_csv(sd / "l_programmes.tsv", sep="\t")
+    sh.panel("l", 2.46, t)
+    ttl(sh, 2.58, t, "programme scores of the same cells", fs=st.FS_SUB)
+    sh.text(4.86, y + kh + 0.10,
+            "One tumour per collection: no biological replicate, so every\n"
+            "cell-level contrast here is exploratory. After adjusting for\n"
+            "depth the AR-axis association holds but weakens (NKX3-1\n"
+            "AUROC 0.63\u21920.59) and the NE direction does not hold.\n"
+            "Full statistics in the supplement.",
+            fontsize=4.4, color=st.INK, va="top", linespacing=1.5)
+    assert cur > 0.02, f"the page overflows: the cursor ended at {cur:.3f} in"
+    print(f"  layout: {cur:.3f} in left at the foot")
+
+    sh.save(out, "Figure_ltl331_v3", dpi=400)
+    json.dump({"version": a.version, "cells": int(len(C)), "zoom_box": [float(v) for v in zb],
+               "focal": {"time": FOCAL_TIME, "state": FOCAL_STATE, "cells": int(len(g)),
+                         "categories": {k: int(v) for k, v in cnt.items()}},
+               "levels": {"I": ["a", "b", "c"], "II": ["d", "e", "f", "g"],
+                          "III": ["h", "i", "j", "k", "l"]}},
+              open(out / "figure_provenance.json", "w"), indent=1)
+    print("wrote", out)
+
+
+if __name__ == "__main__":
+    main()
