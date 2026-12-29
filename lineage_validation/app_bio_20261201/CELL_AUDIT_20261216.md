@@ -1638,8 +1638,11 @@ rejected fraction. Ribbons between a pair's two bars carry its retained-to-retai
 the source state: a ribbon's thickness at the source end is that state's retained share times its share of the
 mass leaving it, and at the target end its share of the mass arriving. Where a pair transports almost nothing the
 ribbons are correspondingly thin; nothing is rescaled to fill the gap.
-**(e)** Correspondence between states. For each pair, the retained-to-retained transported mass between the four
-states, normalised within each source state; grey marks a source state that transports no mass at all. Above each
+**(e)** Correspondence between states. For each pair, the retained-to-retained transported mass between the eight
+states, normalised within each source state; grey marks a source state that transports no mass at all. Rows are the
+source side and columns the target side, in the same order on every matrix: each is marked with its state's colour
+and with the number 1 to 8 that b's legend gives that state, so a matrix can be read without counting cells and
+without a second state key. Above each
 matrix: whether the MNN **correction** gate is open - it decides only whether the local displacement correction is
 applied, and is open for 2->4 weeks alone - and the active mass, the total retained-to-retained mass. A red frame
 marks the pairs whose active mass is below 0.10, a threshold stated before the figure was drawn; for those pairs
@@ -1857,6 +1860,21 @@ to g, the OT fits and every parameter are untouched; nothing was rerun. Rendered
 | B1 | the band removed and the remaining two layers enlarged into the space | Enlarged too far: the library station and its caption ran off the right edge and only one of the eleven dissociated cells was still on the sheet |
 | B2 | the row refitted | Fits, but both layers sat in the upper two thirds with all the freed space at the foot |
 | B3, final | spread, then the whole page | Drawing and time course each gained about a fifth in size, margins even, no overlap. The page is unchanged below panel a |
+
+### 9.16 Panel e's states annotated on the matrices (V18, 2026-12-29)
+
+User request 2026-12-29: annotate the cell types in panel e, directly or beside. Panel e is seven 8 x 8 matrices
+0.48 in wide; the state names run to 23 characters, which neither the rows nor the columns can carry, and a second
+named key in panel e would be a second legend for an encoding the figure already keys once in b.
+
+So the states are **numbered 1 to 8** in the order b's legend lists them, and that number is printed beside the
+colour strip on both axes of **every** matrix, not only the first - a reader looking at the fifth matrix does not
+have to count cells back to the edge. b's legend now carries the same numbers, so the figure still has exactly one
+state key. The panel title says `numbered 1-8 as in b's legend`.
+
+The numbers lengthened the longest legend entry, `4 intermediate EMT / stem`, to the page edge; the key was moved
+from x = 6.08 to 6.03 and widened to 1.00 in, which restores a 0.13 in margin. Rendered as V18 and checked whole.
+Also corrected in the caption: panel e's text still said "between the four states" from the four-state draft.
 
 **Still open.** The prostate is the one icon in the project that is drawn rather than supplied. If an icon in the
 same style is produced for it, `26_cartoon_assets.py` takes any flat-colour PNG on a transparent ground and it

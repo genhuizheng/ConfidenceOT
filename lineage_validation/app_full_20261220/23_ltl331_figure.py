@@ -423,13 +423,18 @@ def panel_d(sh, fits, flows, x, y, cw, rh, g):
         im = ax.imshow(np.ma.masked_invalid(R.to_numpy()), cmap=cmap, vmin=0, vmax=1, aspect="auto")
         ims.append(im)
         ax.set_xticks([]); ax.set_yticks([])
-        # the state order is carried by colour strips on the left (source) and below (target); b's legend names them
+        # The state order is carried by colour strips on the left (source) and below (target), each with the
+        # state's number: 1-8 as b's legend lists them, which is the figure's only key for the states.
         n = len(STATES)
         for j, state in enumerate(STATES):
             ax.add_patch(Rectangle((-0.5 - 0.42, j - 0.5), 0.38, 1, facecolor=SCOL[state], lw=0,
                                    clip_on=False))
             ax.add_patch(Rectangle((j - 0.5, n - 0.5 + 0.04), 1, 0.38, facecolor=SCOL[state], lw=0,
                                    clip_on=False))
+            ax.text(-0.5 - 0.58, j, str(j + 1), ha="right", va="center", fontsize=st.FS_MIN,
+                    color=st.INK, clip_on=False)
+            ax.text(j, n - 0.5 + 0.56, str(j + 1), ha="center", va="top", fontsize=st.FS_MIN,
+                    color=st.INK, clip_on=False)
         for s in ax.spines.values():
             s.set_linewidth(st.LW_AXIS); s.set_color(st.RULE)
         am = fits[k]["active_mass"]; op = gate_open(fits[k])
@@ -592,16 +597,17 @@ def main():
     ttl(sh, 0.18, y1 + 1.86, "study design (schematic)")
     panel_b1(sh, C, box, 4.18, y1, 1.84, 1.84)
     sh.panel("b", 4.04, H - 0.12)
-    kb = sh.ax(6.08, y1 + 0.26, 0.95, 1.40); blank(kb); kb.set_xlim(0, 1); kb.set_ylim(0, 1)
+    kb = sh.ax(6.03, y1 + 0.26, 1.00, 1.40); blank(kb); kb.set_xlim(0, 1); kb.set_ylim(0, 1)
     for i, state in enumerate(STATES):
-        kb.scatter([0.06], [0.95 - i * 0.095], s=9, c=SCOL[state], linewidths=0)
-        kb.text(0.15, 0.95 - i * 0.095, SLAB[state], va="center", fontsize=st.FS_MIN, color=st.INK)
+        kb.scatter([0.05], [0.95 - i * 0.095], s=9, c=SCOL[state], linewidths=0)
+        kb.text(0.13, 0.95 - i * 0.095, f"{i + 1} {SLAB[state]}", va="center",
+                fontsize=st.FS_MIN, color=st.INK)
     hl0 = plt.rcParams["hatch.linewidth"]; plt.rcParams["hatch.linewidth"] = 0.45
     for i, (lab_, solid) in enumerate((("retained", True), ("rejected", False))):
-        kb.add_patch(Rectangle((0.02, 0.12 - i * 0.10), 0.08, 0.065,
+        kb.add_patch(Rectangle((0.01, 0.12 - i * 0.10), 0.08, 0.065,
                                facecolor=st.RULE if solid else tint(st.RULE),
                                edgecolor=st.RULE, hatch=None if solid else "//////", lw=0))
-        kb.text(0.15, 0.152 - i * 0.10, lab_, va="center", fontsize=st.FS_MIN, color=st.INK)
+        kb.text(0.13, 0.152 - i * 0.10, lab_, va="center", fontsize=st.FS_MIN, color=st.INK)
     plt.rcParams["hatch.linewidth"] = hl0
     ttl(sh, 4.18, y1 + 1.86, "joint UMAP, all 51,726 cells")
 
@@ -644,7 +650,8 @@ def main():
     nl_empty = panel_d_links(sh, C, links, fits, box, 5.72, y5 - 0.02, 0.84, 0.84, "w16-20R")
     sh.panel("e", 0.02, y5 + 1.04)
     ttl(sh, 0.18, y5 + 1.04,
-        "state \u2192 state mass, row-normalised \u00b7 rows source, columns target, both in the legend's order "
+        "state \u2192 state mass, row-normalised \u00b7 rows source, columns target, numbered 1\u20138 as in "
+        "b's legend "
         "\u00b7 red frame: active mass < 0.10, set before drawing")
     cax = sh.ax(6.68, y5 + 0.30, 0.038, 0.28)
     cb = plt.colorbar(im_d, cax=cax); cb.outline.set_visible(False)
