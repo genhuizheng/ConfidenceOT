@@ -37,6 +37,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.collections import LineCollection
 from matplotlib.patches import Circle, Ellipse, Polygon, Rectangle
+from matplotlib.transforms import blended_transform_factory
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app_bio_20261201"))
 import nbt_style as st  # noqa: E402
@@ -63,16 +64,20 @@ STATES = ["Multipotent",
 # Built to the character of Figure 4: one hue per lineage family, and inside a family a dark member paired with
 # a light one, at the same middling saturation, on a page that is mostly white and light grey. All 16 author
 # clusters are kept; the grouping is for the eye and redefines no lineage.
-SCOL = {"Multipotent": "#1E1E2B",                                           # near-black, the earliest state
-        # tip and acinar: amber, dark paired with light
-        "Tip": "#E8A33D", "Prlf. Tip": "#F7DCB0", "Mat. Acinar": "#8A5A2B", "Prlf. Acinar": "#C68E55",
-        # trunk and ductal: blue
-        "Trunk": "#1A3A5C", "Prlf. Trunk": "#6E9BBF", "Ductal": "#2F6E8F", "Prlf. Ductal": "#9CC3E0",
-        # endocrine progenitors: green
-        "Ngn3 low EP": "#A8D5B0", "Ngn3 high EP": "#1F8A5E", "Fev+": "#0E4A33",
-        # the four endocrine fates: violet to magenta. No cell state is red, so red means rejected and
-        # nothing else on this page.
-        "Alpha": "#8E5BA8", "Beta": "#4B2E6B", "Delta": "#CBB6DE", "Epsilon": "#B5478F"}
+# Built from the project's own hues so Figure 5 sits beside Figure 3 and Figure 4 rather than next to them:
+# one nbt_style.PAL anchor per lineage family, with the light companions those two figures already use, and a
+# dark / light pair inside each family. PAL anchors: tcr #2C6E9B, peptide #B4702A, mhc #4E8A6B,
+# mutation #7D3C98. The accent #C0392B is NOT given to any state: on this page red means rejected and nothing
+# else. All 16 author clusters are kept; the grouping is for the eye and redefines no lineage.
+SCOL = {"Multipotent": "#2D1B3D",                                   # Figure 4's near-black plum
+        # tip and acinar: the peptide ochre
+        "Tip": "#B4702A", "Prlf. Tip": "#E0C49A", "Mat. Acinar": "#7A4A1E", "Prlf. Acinar": "#C9A06A",
+        # trunk and ductal: the tcr blue, with Figure 4's navy and Figure 3's pale steel
+        "Trunk": "#1A3A5C", "Prlf. Trunk": "#6E9BBF", "Ductal": "#2C6E9B", "Prlf. Ductal": "#A7C4D9",
+        # endocrine progenitors: the mhc green, with Figure 3's sage
+        "Ngn3 low EP": "#8FB8A0", "Ngn3 high EP": "#4E8A6B", "Fev+": "#255C44",
+        # the four endocrine fates: the mutation violet, with Figure 3's light violet
+        "Alpha": "#7D3C98", "Beta": "#4A1F5C", "Delta": "#9E9AC8", "Epsilon": "#C9A8DC"}
 FAMILY = {"multipotent": ["Multipotent"],
           "tip / acinar": ["Tip", "Prlf. Tip", "Mat. Acinar", "Prlf. Acinar"],
           "trunk / ductal": ["Trunk", "Prlf. Trunk", "Ductal", "Prlf. Ductal"],
@@ -87,12 +92,13 @@ COMPS = ["multipotent", "tip", "trunk", "ductal", "acinar", "Ngn3 EP", "endocrin
 CCOL = {"multipotent": SCOL["Multipotent"], "tip": SCOL["Tip"], "trunk": SCOL["Trunk"],
         "ductal": SCOL["Ductal"], "acinar": SCOL["Mat. Acinar"], "Ngn3 EP": SCOL["Ngn3 high EP"],
         "endocrine": SCOL["Beta"]}
-TCOL = {"E12.5": "#1A3A5C", "E13.5": "#9CC3E0", "E14.5": "#E8A33D", "E15.5": "#8A5A2B"}
+TCOL = {"E12.5": "#1A3A5C", "E13.5": "#A7C4D9", "E14.5": "#B4702A", "E15.5": "#7A4A1E"}
 
 RET, REJ, BG = st.RULE, "#C0392B", "#E6E8EA"
 from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
 CMAP_REJ = LinearSegmentedColormap.from_list("rej", ["#FFFFFF", "#F2C4BF", "#C0392B"])
-CMAP_MASS = plt.get_cmap("Blues")
+CMAP_MASS = LinearSegmentedColormap.from_list(
+    "mass", ["#E8EEF4", "#9FB7CC", "#2C6E9B", "#12304A"])   # Figure 3's own mass ramp
 ACTIVE_FLOOR = 0.10          # declared before drawing, as in Figure 4: a red frame marks a small active mass
 GSEA_MIN_CELLS = 300         # declared before drawing: a GSEA column needs this many cells of that cluster on
                              # that side, otherwise the enrichment rests on too few cells to show
@@ -486,7 +492,7 @@ def panel_c_heat(sh, R, x, y, cw, rh):
             if len(r) and r.n.iat[0] > 0:
                 M[i, j] = r.rej.iat[0]; N[i, j] = int(r.n.iat[0])
     ax = sh.ax(x, y, cw * len(cols), rh * len(STATES))
-    cmap = CMAP_REJ.copy(); cmap.set_bad("#FFFFFF")
+    cmap = CMAP_REJ.copy(); cmap.set_bad("#C8C8C8")   # Figure 3's own N/A grey
     im = ax.imshow(np.ma.masked_invalid(M), cmap=cmap, vmin=0, vmax=1, aspect="auto")
     for i in range(len(STATES)):
         for j in range(len(cols)):
@@ -498,8 +504,16 @@ def panel_c_heat(sh, R, x, y, cw, rh):
     ax.set_yticks(range(len(STATES)))
     ax.set_yticklabels(STATES, fontsize=st.FS_MIN, color=st.INK)
     ax.set_xticks(range(len(cols)))
-    ax.set_xticklabels([f"{PSHORT[k]}\n{sd}" for k, sd in cols], fontsize=st.FS_MIN, color=st.INK,
-                       linespacing=1.2)
+    ax.set_xticklabels(["src", "tgt"] * len(PAIRS), fontsize=st.FS_MIN, color=st.INK)
+    # the pair name once over its own two columns, so the three fits read as three blocks; drawn in a
+    # blended transform so it cannot stretch the matrix's own limits
+    tr = blended_transform_factory(ax.transData, ax.transAxes)
+    for i, (k, _, _, _) in enumerate(PAIRS):
+        c0, c1 = 2 * i, 2 * i + 1
+        ax.plot([c0 - 0.4, c1 + 0.4], [1.035, 1.035], color=st.RULE, lw=st.LW_AXIS,
+                transform=tr, clip_on=False)
+        ax.text((c0 + c1) / 2, 1.055, PSHORT[k], ha="center", va="bottom", fontsize=st.FS_MIN,
+                color=st.INK, transform=tr, clip_on=False)
     for i, s_ in enumerate(STATES):
         ax.add_patch(Rectangle((-0.5 - 0.34, i - 0.5), 0.30, 1, facecolor=SCOL[s_], lw=0,
                                clip_on=False))
@@ -541,13 +555,15 @@ def panel_e_full(sh, fits, flows, x, y, cw, g):
 def panel_prog(sh, C, R, flows, box, x, y, w, h):
     """Progenitor remodelling: where they sit, how they thin out, how they are rejected, and where the mass that
     is retained actually goes."""
-    aw = (w - 3 * 0.16) / 4.0
+    # the last sub-panel carries state names on its own y axis, so it gets a wider gutter than the rest
+    g1, g2, g3 = 0.16, 0.16, 0.52
+    aw = (w - (g1 + g2 + g3)) / 4.0
     ax1 = sh.ax(x, y, aw, h)
     m = C.state.isin(PROG).to_numpy()
     umap(ax1, C, box, C.state.map(SCOL).to_numpy(), s=0.30, bg=~m)
     ax1.set_title("progenitor states", fontsize=st.FS_SUB, color=st.INK, pad=1.6)
 
-    ax2 = sh.ax(x + aw + 0.16, y, aw, h)
+    ax2 = sh.ax(x + aw + g1, y, aw, h)
     st.tidy(ax2)
     one = C.drop_duplicates("cell_id")
     tab = pd.crosstab(one.time.astype(str), one.state).reindex(index=TIMES, columns=PROG).fillna(0)
@@ -565,7 +581,7 @@ def panel_prog(sh, C, R, flows, box, x, y, w, h):
     ax2.set_title("they thin out", fontsize=st.FS_SUB, color=st.INK, pad=1.6)
     ax2.tick_params(labelsize=st.FS_MIN, length=1.2, width=st.LW_AXIS)
 
-    ax3 = sh.ax(x + 2 * (aw + 0.16), y, aw, h)
+    ax3 = sh.ax(x + 2 * aw + g1 + g2, y, aw, h)
     st.tidy(ax3)
     for i, s_ in enumerate(PROG):
         v = [R[(R.pair == k) & (R.side == "source") & (R.state == s_)].rej.iat[0] for k, _, _, _ in PAIRS]
@@ -578,7 +594,7 @@ def panel_prog(sh, C, R, flows, box, x, y, w, h):
     ax3.set_title("and are rejected as they go", fontsize=st.FS_SUB, color=st.INK, pad=1.6)
     ax3.tick_params(labelsize=st.FS_MIN, length=1.2, width=st.LW_AXIS)
 
-    ax4 = sh.ax(x + 3 * (aw + 0.16), y, aw, h)
+    ax4 = sh.ax(x + 3 * aw + g1 + g2 + g3, y, aw, h)
     st.tidy(ax4)
     k = PAIRS[1][0]
     M = state_flow(flows, k)
@@ -797,24 +813,24 @@ def main():
     y = H - 0.10
 
     # S-a every marker, two rows
-    fs_ = 0.62
+    fs_ = 0.86
     ya = y - 0.22 - fs_
     sc, nit = panel_f(sp, C, box, 0.40, ya, fs_, 0.10, ncol=6)
     sc.to_csv(sd / "s_marker_scales.tsv", sep="\t", index=False)
     sp.panel("a", 0.02, y)
     ttl(sp, 0.18, y, "every marker on the joint UMAP \u00b7 dark = high \u00b7 each panel carries its own "
                      "1st\u201399th percentile range")
-    yb = ya - (fs_ + 0.10 + 0.13) - 0.34
+    yb = ya - (fs_ + 0.10 + 0.13) - 0.56
 
     # S-b raw 16 x 16 mass, not row-normalised
-    bcw = 0.060
+    bcw = 0.072
     bside = len(STATES) * bcw
     yb2 = yb - bside
     vmax = max(state_flow(flows, k).to_numpy().max() for k, _, _, _ in PAIRS)
     im_b = None
     for i, (k, _, _, _) in enumerate(PAIRS):
         M_ = state_flow(flows, k)
-        ax = sp.ax(0.52 + i * (bside + 0.30), yb2, bside, bside)
+        ax = sp.ax(0.52 + i * (bside + 0.26), yb2, bside, bside)
         cmap = CMAP_MASS
         im_b = ax.imshow(M_.to_numpy(), cmap=cmap, vmin=0, vmax=vmax, aspect="equal")
         ax.set_xticks([]); ax.set_yticks([])
@@ -829,13 +845,13 @@ def main():
     sp.panel("b", 0.02, yb2 + bside + 0.34)
     ttl(sp, 0.18, yb2 + bside + 0.34,
         "the same three couplings as raw transported mass on one shared scale, not row-normalised")
-    cab = sp.ax(4.36, yb2 + 0.20, 0.050, 0.56)
+    cab = sp.ax(0.52 + 3 * bside + 2 * 0.26 + 0.12, yb2 + 0.20, 0.050, 0.56)
     cbb = plt.colorbar(im_b, cax=cab); cbb.outline.set_linewidth(st.LW_AXIS)
     cbb.ax.tick_params(labelsize=st.FS_MIN, length=1.2, width=st.LW_AXIS)
     cbb.set_label("transported mass", fontsize=st.FS_MIN, labelpad=2)
 
     # S-c diagnostics
-    axd = sp.ax(5.00, yb2 + 0.10, 1.90, bside - 0.20)
+    axd = sp.ax(5.38, yb2 + 0.10, 1.40, bside - 0.20)
     st.tidy(axd)
     ys_ = np.arange(len(PAIRS))[::-1]
     for yy_, (k, _, _, _) in zip(ys_, PAIRS):
@@ -848,28 +864,32 @@ def main():
                  fontsize=st.FS_MIN, color=st.INK)
     axd.set_yticks(ys_); axd.set_yticklabels([PSHORT[k] for k, _, _, _ in PAIRS],
                                              fontsize=st.FS_MIN)
-    axd.set_xlim(0, 1.0); axd.set_xlabel("transported mass", fontsize=st.FS_AXLAB)
+    axd.set_xlim(0, 1.48); axd.set_xticks([0, 0.5, 1.0]); axd.set_xlabel("transported mass", fontsize=st.FS_AXLAB)
     axd.tick_params(labelsize=st.FS_MIN, length=1.2, width=st.LW_AXIS)
-    sp.panel("c", 4.78, yb2 + bside + 0.34)
-    ttl(sp, 4.94, yb2 + bside + 0.34, "effective against total mass")
-    sp.text(4.94, yb2 - 0.06, "all three MNN correction gates are open; calibration_valid is false on all "
-                              "three,\nas on 165 of 165 units of this rerun", fontsize=st.FS_MIN,
+    sp.panel("c", 5.00, yb2 + bside + 0.34)
+    ttl(sp, 5.16, yb2 + bside + 0.34, "effective against total mass")
+    sp.text(5.00, yb2 - 0.30, "all three MNN correction gates\nare open; calibration_valid is\nfalse on all three, as on 165 of\n"
+                              "165 units of this rerun", fontsize=st.FS_MIN,
             color=st.INK, va="top")
 
-    # S-d the complete GSEA, every column
-    yg = 0.80
-    im_g, M, F, G = panel_g(sp, gsea, 1.14, yg, 0.028, 0.072, nsets=12)
+    # S-d the complete GSEA, every column. Placed against the block above it rather than at a fixed
+    # offset, so the sheet carries no void: top is set by panel b/c, bottom by the rotated column labels.
+    NSET_S, GX, GCW = 16, 1.30, 0.075
+    g_top = yb2 - 0.86
+    yg = 1.72
+    grh = (g_top - yg) / NSET_S
+    im_g, M, F, G = panel_g(sp, gsea, GX, yg, GCW, grh, nsets=NSET_S)
     G.to_csv(sd / "s_gsea_hallmark_cell_type.tsv.gz", sep="\t", index=False)
-    sp.panel("d", 0.02, yg + M.shape[0] * 0.072 + 0.16)
-    ttl(sp, 0.18, yg + M.shape[0] * 0.072 + 0.16,
+    sp.panel("d", 0.02, yg + M.shape[0] * grh + 0.16)
+    ttl(sp, 0.18, yg + M.shape[0] * grh + 0.16,
         "hallmark GSEA, rejected against retained, within one stage \u00d7 pair side \u00d7 author state "
         "\u00b7 every group kept, cell level, exploratory")
-    xg = 1.14 + 0.028 * M.shape[1] + 0.10
+    xg = GX + GCW * M.shape[1] + 0.10
     cg = sp.ax(xg, yg + 0.08, 0.050, 0.42)
     cbg = plt.colorbar(im_g, cax=cg); cbg.outline.set_linewidth(st.LW_AXIS)
     cbg.ax.tick_params(labelsize=st.FS_MIN, length=1.2, width=st.LW_AXIS)
     cbg.set_label("NES", fontsize=st.FS_MIN, labelpad=2)
-    sp.text(xg, yg + M.shape[0] * 0.072 - 0.06, "dot: FDR < 0.05", fontsize=st.FS_MIN, color=st.INK,
+    sp.text(xg, yg + M.shape[0] * grh - 0.06, "dot: FDR < 0.05", fontsize=st.FS_MIN, color=st.INK,
             va="bottom")
     sp.save(out, f"Figure5_pancreas_supplementary_{a.version}")
     print(f"  supplementary: markers {nit}, GSEA {M.shape[0]} x {M.shape[1]}")
