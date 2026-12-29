@@ -2208,3 +2208,70 @@ map touches it.
 as "MTCE.*", which was read off the `mito_prefix` in our config rather than off the data. The data never
 contained `MTCE.*`. The check caught it with its own diagnostic; the identification above rests on the measured
 counts, not on that briefing.
+
+### 7.17 C. elegans: the germline is the population ConfidenceOT finds (2026-12-29)
+
+Computed from `analysis/celegans/cells.tsv.gz` as it stands (job 1285304), the frozen fits untouched. These
+numbers do not depend on the pending rerun: the rerun changes `mito_fraction` and adds worm gene-set score
+columns, neither of which enters anything below.
+
+#### The time axis is not clean at both ends, and this has to be said first
+
+Packer et al. place the Z2/Z3 primordial germ cells on **their own pseudotime axis**
+(`lineage = Z2/Z3:pseudotime_bin_1..3`) and give them `embryo_time` 0. In our binning they therefore land at
+the two extremes:
+
+| bin | cells | of which Z2/Z3 | their embryo_time (median) | the rest's embryo_time |
+|---|---|---|---|---|
+| lt100 | 458 | **368 (80%)** | **0** | 65 |
+| 100-130 | 462 | 9 (2%) | 110 | 120 |
+| gt650 | 2,916 | 102 (3%) | 830 | 700 |
+
+So **`lt100` is not an early-embryo sample**: four fifths of it is germline parked at time 0. Any statement
+about the first pair is a statement about germline against somatic blastomeres, not about one embryo stage
+against the next. Recorded as a limitation; no cell is removed.
+
+#### Rejection separates germline from soma inside a single side
+
+| side | group | n | rejected |
+|---|---|---|---|
+| lt100, source of lt100->100-130 | Z2/Z3 germline | 368 | **0.997** |
+| | the rest | 90 | 0.544 |
+| gt650, target of 580-650->gt650 | Z2/Z3 germline | 102 | **1.000** |
+| | the rest | 2,814 | **0.071** |
+
+The gt650 target is the clean comparison: one fit, one gate, one side, and a fourteenfold difference between
+two groups of cells that the gate never saw labelled.
+
+#### Depth is not the explanation, and the check runs the other way
+
+On that same side the germ cells are the **deepest** cells present, not the shallowest:
+
+| group | n | UMI (median) | genes (median) | rejected |
+|---|---|---|---|---|
+| Z2/Z3 germline | 102 | 5,646 | 2,466 | 1.000 |
+| somatic | 2,814 | 1,380 | 624 | 0.071 |
+
+Within the somatic cells, depth barely predicts rejection at all - by UMI quintile 0.071, 0.085, 0.053, 0.020,
+0.128, not monotone. Matched on depth, restricting both groups to the somatic 5th-95th percentile UMI band:
+**77 germ cells rejected 1.000 against 1,877 somatic cells rejected 0.064.**
+
+`mito_fraction` could not be used as a second control because of the bug in 7.16; it becomes available after
+the rerun.
+
+#### Reading, and what it is not
+
+The germline is a population that **does not take part in the somatic differentiation flow**: primordial germ
+cells are transcriptionally quiescent and have no counterpart among the somatic cells of the next time bin.
+ConfidenceOT rejects essentially all of them while retaining 94% of the depth-matched somatic cells beside
+them. This is the opposite of reading high rejection as differentiation or lineage divergence - it is a
+population correctly found to have no correspondence, which is what the gate is for.
+
+#### Pooling across sides double-counts, and the earlier figures did
+
+The 7.12 assessment reported "Germline 0.95, Z1_Z4 0.75-0.89" pooled over all sides. Those pooled values
+**double-count every middle bin**, which appears once as a target and once as a source, and they are carried
+by two sides only: Germline's 0.95 is lt100-source (370 cells) and gt650-target (105); every bin in between
+holds one to three germline cells, whose rates are noise. Z1_Z4's figure is the same 265 cells counted twice.
+Per-side numbers with their denominators are what this section and the figure use. The 7.12 line stands as
+written but should be read with this correction.
