@@ -160,30 +160,46 @@ def ttl(sh, x, y, s, fs=None):
 # The icons are the project's own line art, vectorised by 26_cartoon_assets.py; see assets/cartoons.json.
 _CART = json.loads((HERE / "assets" / "cartoons.json").read_text(encoding="utf-8"))
 
-# The cartoon keeps its own palette, deliberately disjoint from the state colours of panels b-e, so that no
-# shape in the schematic can be read as a key: pale tissue for the patient's AR+ PRAD, a deeper tone for the
-# relapsed NEPC tumour. The difference between the two human icons is the tumour's colour, nothing else.
-CART = {"fill": "#EFF1F2", "blue": "#D3E0E6", "pink": "#E9CBCB", "stroke": st.INK}
-CART_NEPC = dict(CART, pink="#BF645B")
+# The schematic keeps its own palette, deliberately disjoint from the state colours of panels b-g, so that no
+# shape in the drawing can be read as a key. Pale coral is tumour tissue wherever it appears; the relapsed
+# collections are the same tissue in a warmer, still unsaturated tone.
+CART = {"fill": "#EFF1F2", "blue": "#D3E0E6", "pink": "#E7C3B8", "rule": st.RULE, "stroke": st.INK}
+CART_RELAPSE = dict(CART, pink="#CE8E78")
+OTC = "#5B7C8D"                       # the analysis layer, which is not an experimental step
+STROKE_W = _CART["stroke_width_icon_heights"]
+STROKE_BOOST = 0.15                   # pt added to every outline: the traced art alone is under 0.2 pt
 
 
 def cartoon(ax, name, x, y, ih, w_in, h_in, col=None):
     """Draw icon `name` with its lower-left corner at (x, y) in the axes' 0-100 units, `ih` inches tall and
     with its aspect ratio kept: the axes box is w_in x h_in inches, so one x unit and one y unit are not the
-    same length. Returns the icon's width in x units."""
+    same length. Layers flagged `edge` are stroked at the traced artwork's own line weight instead of being
+    filled outline regions, which is how the drawn prostate matches the traced mice. Returns the icon's
+    width in x units."""
     ic = _CART["icons"][name]
     col = col or CART
     sx, sy = 100.0 / w_in * ih, 100.0 / h_in * ih
+    lw = STROKE_W * ih * 72.0 + STROKE_BOOST
     for L in ic["layers"]:
+        edge, is_open = L.get("edge", False), L.get("open", False)
         verts, codes = [], []
         for poly in L["polys"]:
             q = np.asarray(poly, float)
             q[:, 0] = x + q[:, 0] * sx
             q[:, 1] = y + q[:, 1] * sy
-            verts.extend(q.tolist()); verts.append(q[0].tolist())
-            codes.extend([MPath.MOVETO] + [MPath.LINETO] * (len(q) - 1) + [MPath.CLOSEPOLY])
-        ax.add_patch(PathPatch(MPath(verts, codes), facecolor=col[L["class"]], edgecolor="none", lw=0,
-                               zorder=3))
+            verts.extend(q.tolist())
+            codes.extend([MPath.MOVETO] + [MPath.LINETO] * (len(q) - 1))
+            if not is_open:
+                verts.append(q[0].tolist()); codes.append(MPath.CLOSEPOLY)
+        path = MPath(verts, codes)
+        if is_open:
+            ax.add_patch(PathPatch(path, fill=False, edgecolor=col[L["class"]], lw=lw * 0.6, zorder=3))
+        elif edge:
+            ax.add_patch(PathPatch(path, facecolor=col[L["class"]], edgecolor=col["stroke"], lw=lw,
+                                   joinstyle="round", zorder=3))
+        else:
+            ax.add_patch(PathPatch(path, facecolor=col[L["class"]], edgecolor=col[L["class"]],
+                                   lw=STROKE_BOOST if L["class"] == "stroke" else 0, zorder=3))
     return ic["aspect"] * sx
 
 
@@ -196,72 +212,86 @@ def icon_anchor(name, cls):
 
 
 def panel_a(sh, C, x, y, w, h):
-    """The design, as a schematic. Every number on it - the time points, the cell counts, the number of fitted
-    pairs - is read from the same table the other panels use; the drawing itself carries no quantity, and its
-    palette is disjoint from the state colours so that nothing in it can be read as a key."""
+    """The design, as a schematic in three layers: how the model was made, when each tumour was collected,
+    and which collections ConfidenceOT compared. Every number on it - the time points, the cell counts, the
+    number of fitted pairs - is read from the same table the other panels use."""
     ax = sh.ax(x, y, w, h); blank(ax); ax.set_xlim(0, 100); ax.set_ylim(0, 100)
 
-    def cap(cx, ty, lines):
-        ax.text(cx, ty, lines, ha="center", va="top", fontsize=st.FS_CARTOON, color=st.INK, linespacing=1.3)
+    def cap(cx, ty, lines, col=st.INK):
+        ax.text(cx, ty, lines, ha="center", va="top", fontsize=st.FS_CARTOON, color=col, linespacing=1.3)
 
-    def arrow(x0, x1, yy, label, dashed=False):
-        ap = dict(arrowstyle="-|>", color=st.INK, lw=st.LW_ARROW, mutation_scale=st.ARROW_MS)
-        if dashed:
-            ap["linestyle"] = (0, (2.2, 1.6))
-        ax.annotate("", xy=(x1, yy), xytext=(x0, yy), arrowprops=ap)
-        ax.text((x0 + x1) / 2, yy + 2.4, label, ha="center", va="bottom", fontsize=st.FS_CARTOON,
+    def dot(cx, cy, r_in, fc):
+        ax.add_patch(Ellipse((cx, cy), 2 * r_in * 100.0 / w, 2 * r_in * 100.0 / h, facecolor=fc,
+                             edgecolor=st.INK, lw=0.2, zorder=3))
+
+    def arrow(x0, x1, yy, label):
+        ax.annotate("", xy=(x1, yy), xytext=(x0, yy),
+                    arrowprops=dict(arrowstyle="-|>", color=st.INK, lw=st.LW_ARROW,
+                                    mutation_scale=st.ARROW_MS))
+        ax.text((x0 + x1) / 2, yy + 2.2, label, ha="center", va="bottom", fontsize=st.FS_CARTOON,
                 color=st.INK, linespacing=1.3)
 
-    # ---- the arc the model reproduces: the patient's AR+ PRAD and the host go in, the graft under the renal
-    # capsule comes out, and after castration the relapsed graft stands for treatment-induced NEPC. The two
-    # human icons differ only in the tumour's colour; the deeper tone is the relapsed, NE tumour. The mice are
-    # drawn smaller than the people, which is both true and what lets four icons share one row.
-    ihp, ihm, mid = 0.33, 0.27, 86.0           # people, mice, and the line their centres share
-    bp, bm = mid - 0.5 * ihp / h * 100.0, mid - 0.5 * ihm / h * 100.0
-    ty = 76.0
-
-    w1 = cartoon(ax, "patient_prad", 2.0, bp, ihp, w, h)
-    cap(2.0 + w1 / 2, ty, "LTL331 patient\ntumour, PRAD AR+")
-    ax.text(14.8, mid, "+", ha="center", va="center", fontsize=st.FS_AXLAB, color=st.INK)
-    w2 = cartoon(ax, "mouse", 17.1, bm, ihm, w, h)
-    cap(17.1 + w2 / 2, ty, "male NOD-SCID\nhost")
-    arrow(39.8, 50.8, mid, "graft")
-    w3 = cartoon(ax, "mouse_graft", 52.5, bm, ihm, w, h)
-    cap(52.5 + w3 / 2, ty, "graft under the renal capsule\n11th generation")
+    # ---- 1. how the model was made, and what one collection is
+    mid, cty = 85.0, 73.0
+    ihp, ihm, iht = 0.40, 0.29, 0.17
+    xp = 7.0
+    wp = cartoon(ax, "prostate", xp, mid - 0.5 * ihp / h * 100.0, ihp, w, h)
+    cap(xp + wp / 2, cty, "patient prostate tumour\nLTL331, PRAD AR+")
+    arrow(xp + wp + 2.0, xp + wp + 13.0, mid, "graft")
+    xm = xp + wp + 15.0
+    wm = cartoon(ax, "mouse_graft", xm, mid - 0.5 * ihm / h * 100.0, ihm, w, h)
+    cap(xm + wm / 2, cty, "male NOD-SCID host, 11th generation\ngraft under the renal capsule")
     kx, ky = icon_anchor("mouse_graft", "blue")          # the kidney, wherever the artwork places it
-    ax.plot([52.5 + kx * 100.0 / w * ihm + 0.8, 52.5 + w3 * 0.80],
-            [bm + ky * 100.0 / h * ihm - 0.8, ty + 1.0], color=st.RULE, lw=st.LW_GUIDE, zorder=4,
-            solid_capstyle="round")
-    arrow(72.0, 85.5, mid, "castration, week 0\nrelapse by 20 wk", dashed=True)
-    w4 = cartoon(ax, "patient_nepc", 87.0, bp, ihp, w, h, CART_NEPC)
-    cap(87.0 + w4 / 2, ty, "relapsed graft\nmodels t-NEPC")
+    ax.plot([xm + kx * 100.0 / w * ihm + 0.8, xm + wm * 0.78],
+            [mid - 0.5 * ihm / h * 100.0 + ky * 100.0 / h * ihm - 0.8, cty + 1.0],
+            color=st.RULE, lw=st.LW_GUIDE, zorder=4, solid_capstyle="round")
+    arrow(xm + wm + 2.0, xm + wm + 13.0, mid, "collect")
+    xt = xm + wm + 15.0
+    wt = cartoon(ax, "tumour", xt, mid - 0.5 * iht / h * 100.0, iht, w, h)
+    ax.annotate("", xy=(xt + wt + 7.5, mid), xytext=(xt + wt + 1.5, mid),
+                arrowprops=dict(arrowstyle="-|>", color=st.INK, lw=st.LW_ARROW, mutation_scale=st.ARROW_MS))
+    rng = np.random.default_rng(0)                        # a fixed scatter: decoration, not data
+    for dx, dy in rng.uniform(-1, 1, (11, 2)) * [3.2, 5.2]:
+        dot(xt + wt + 12.0 + dx, mid + dy, 0.016, CART["pink"])
+    cap(xt + wt / 2 + 6.0, cty, "tumour collected, dissociated\n10x 3\u2032 v3.1 scRNA-seq")
 
-    # ---- the eight collections, with the cells each contributed
+    # ---- 2. when each tumour was collected
     n = C.time.value_counts()
-    xs = np.linspace(8, 88, len(TIMES))
-    ax.plot([xs[0] - 3, xs[-1] + 3], [48, 48], color=st.INK, lw=st.LW_AXIS, solid_capstyle="butt")
+    xs = np.linspace(9, 90, len(TIMES))
+    ax.plot([xs[0] - 4, xs[-1] + 4], [41, 41], color=st.INK, lw=st.LW_AXIS, solid_capstyle="butt")
     for t, xx in zip(TIMES, xs):
-        col = "#A24A28" if t.endswith("R") else st.INK
-        ax.plot([xx, xx], [48, 52], color=col, lw=st.LW_AXIS, solid_capstyle="butt")
-        ax.add_patch(Circle((xx, 53.6), 1.4, facecolor=col, edgecolor="none"))
-        ax.text(xx, 56.0, TLAB[t], ha="center", va="bottom", fontsize=st.FS_CARTOON, color=st.INK)
-        ax.text(xx, 45.0, f"{n[t]:,}", ha="center", va="top", fontsize=st.FS_CARTOON_SM, color=st.INK)
-    ax.text(0.5, 45.0, "cells", ha="left", va="top", fontsize=st.FS_CARTOON_SM, color=st.INK)
-    ax.text(50, 37.5, "one tumour collected per time point, 10x 3\u2032 v3.1: no biological replicate",
-            ha="center", va="top", fontsize=st.FS_CARTOON, color=st.INK)
-
-    # ---- the seven fitted pairs
-    ax.text(50, 30.0, "seven adjacent-pair ConfidenceOT fits, all 51,726 cells", ha="center", va="top",
+        relapse = t.endswith("R")
+        tw = cartoon(ax, "tumour", xx, 43.0, 0.085, w, h, CART_RELAPSE if relapse else CART)
+        ax.plot([xx + tw / 2, xx + tw / 2], [41, 42.6], color=st.INK, lw=st.LW_AXIS, solid_capstyle="butt")
+        ax.text(xx + tw / 2, 50.5, TLAB[t], ha="center", va="bottom", fontsize=st.FS_CARTOON,
+                color="#A24A28" if relapse else st.INK)
+        ax.text(xx + tw / 2, 38.5, f"{n[t]:,}", ha="center", va="top", fontsize=st.FS_CARTOON_SM,
+                color=st.INK)
+    ax.text(0.5, 38.5, "cells", ha="left", va="top", fontsize=st.FS_CARTOON_SM, color=st.INK)
+    xcx = (xs[0] + xs[1]) / 2 - 1.0                        # week 0 sits between preCx and the 2 wk collection
+    ax.plot([xcx, xcx], [37, 57], color="#A24A28", lw=st.LW_ARROW, linestyle=(0, (2.0, 1.4)), zorder=2)
+    ax.text(xcx + 1.4, 57.5, "host castration, week 0", ha="left", va="bottom", fontsize=st.FS_CARTOON,
+            color="#A24A28")
+    ax.text(100, 57.5, "warm: relapsed tumours", ha="right", va="bottom", fontsize=st.FS_CARTOON,
+            color="#A24A28")
+    ax.text(50, 33.5, "eight separately collected tumours, one per time point: no biological replicate "
+                      "\u00b7 equally spaced, not to scale", ha="center", va="top",
             fontsize=st.FS_CARTOON, color=st.INK)
+
+    # ---- 3. which collections ConfidenceOT compared. A separate layer, in its own colour, because these
+    # arrows are a computational correspondence and not an observed transition.
+    ax.add_patch(Rectangle((1.0, 2.0), 98.0, 26.0, facecolor="#F3F6F7", edgecolor="none", zorder=0))
+    ax.text(2.6, 25.0, "ConfidenceOT analysis", ha="left", va="top", fontsize=st.FS_CARTOON, color=OTC)
     for i in range(len(TIMES) - 1):
-        xa, xb = xs[i], xs[i + 1]
-        yy = 22.0 - (i % 2) * 5.5
+        xa, xb = xs[i] + 1.4, xs[i + 1] + 1.4
+        yy = 17.0 - (i % 2) * 5.0
         ax.annotate("", xy=(xb - 0.6, yy), xytext=(xa + 0.6, yy),
-                    arrowprops=dict(arrowstyle="-|>", color=st.RULE, lw=st.LW_ARROW, mutation_scale=st.ARROW_MS))
-        ax.plot([xa, xa], [yy, 47], color=st.GUIDE, lw=st.LW_GUIDE, zorder=0)
-        ax.plot([xb, xb], [yy, 47], color=st.GUIDE, lw=st.LW_GUIDE, zorder=0)
-    ax.text(50, 2.0, "a middle time point is fitted twice: as the target of one pair\nand the source of the "
-                     "next", ha="center", va="bottom", fontsize=st.FS_CARTOON, color=st.INK, linespacing=1.25)
+                    arrowprops=dict(arrowstyle="-|>", color=OTC, lw=st.LW_ARROW, mutation_scale=st.ARROW_MS))
+        ax.plot([xa, xa], [yy, 21.5], color=st.GUIDE, lw=st.LW_GUIDE, zorder=1)
+        ax.plot([xb, xb], [yy, 21.5], color=st.GUIDE, lw=st.LW_GUIDE, zorder=1)
+    ax.text(50, 3.0, "seven adjacent-pair fits \u00b7 a middle time point is fitted twice, as the target of "
+                     "one pair and the source of the next", ha="center", va="bottom",
+            fontsize=st.FS_CARTOON, color=st.INK)
 
 
 # ---------------------------------------------------------------- b
@@ -535,6 +565,9 @@ def panel_f(sh, gsea, x, y, cw, rh, nsets=12):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--version", required=True)
+    ap.add_argument("--panel-a-only", metavar="TAG", default=None,
+                    help="render panel a alone to figures/ltl331/panel_a/<TAG>.png/.pdf/.svg and stop; "
+                         "used for the design iterations, which are kept beside the figure")
     a = ap.parse_args()
     out = RES / "figures" / "ltl331" / a.version
     out.mkdir(parents=True, exist_ok=True)
@@ -542,6 +575,17 @@ def main():
 
     C, flows, fits, links, gsea, deg_i, cj = load()
     assert len(C) == 51726, len(C)
+    if a.panel_a_only:
+        st.apply()
+        pa = RES / "figures" / "ltl331" / "panel_a"; pa.mkdir(parents=True, exist_ok=True)
+        s1 = st.Sheet(4.00, 2.16)
+        panel_a(s1, C, 0.10, 0.07, 3.80, 1.90)
+        s1.panel("a", 0.02, 2.03)
+        ttl(s1, 0.18, 2.03, "study design (schematic)")
+        s1.fig.savefig(pa / f"{a.panel_a_only}.svg", facecolor="white")
+        s1.save(pa, a.panel_a_only, dpi=400)
+        print("wrote", pa / f"{a.panel_a_only}.*")
+        return
     assert cj["cells"] == 51726
     box = umap_bounds(C)
     st.apply()

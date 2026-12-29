@@ -1796,6 +1796,57 @@ text inside the drawing.
 | V15 | the four icons in one row, then the whole page | User asked for all four. The redundancy of V14 is resolved by the grammar rather than by removal: `tumour + host --graft--> grafted host`. Mice reduced to 0.27 in, people to 0.33 in, centres aligned, captions shortened so that neighbouring captions do not touch; the kidney leader re-anchored to the smaller icon. Whole page re-rendered and viewed: no overlap between a and b, and the rest of the figure is untouched. Supplementary S4 and S5 have no design panel and are unchanged |
 
 
+### 9.14 Panel a rebuilt as a four-station schematic (V16, iterations A1-A5, 2026-12-29)
+
+User request 2026-12-29: panel a only. Panels b-g, the OT fits, the UMAP, the preprocessing and every parameter are
+untouched; nothing was rerun. The figure is rendered as V16 and panel a is also kept on its own under
+`results/app_full_20261220/figures/ltl331/panel_a/` as `A1`-`A5` plus `panel_a_final` (PNG, PDF and SVG each).
+
+**The deposit's own words, re-read before writing any label.** `GSE297328_family.soft.gz` was fetched again from
+the NCBI FTP mirror (the GEO web page is behind a CAPTCHA). All eight samples read `tissue: prostate` and
+`LTL331; 11th genenation ... tumor`, the week counts are `N weeks after PDX host castration`, and 20 and 22 weeks
+are the deposit's own `relapsed tumor`. So "host castration", "11th generation" and "relapsed" are quoted, not
+inferred. The titles end in `tumor 1` or `tumor 2`, a tumour index that repeats across time points, so it does not
+identify an animal: the panel says **eight separately collected tumours, one per time point**, which the deposit
+supports, and says nothing about how many hosts, which it does not.
+
+**The four stations**, replacing the three-icon chain of V15:
+
+| Station | Drawn as | Why it changed |
+|---|---|---|
+| Patient prostate tumour | a drawn bladder, prostate, prostatic urethra and a tumour nodule | The human silhouette could not show *where* the tumour was; a prostate can. The nodule is the traced tumour, so one shape means tumour tissue everywhere in the panel |
+| PDX host | the traced mouse with the kidney and the graft, hairline leader to its caption | unchanged |
+| Collection and library | the traced tumour, an arrow, eleven dissociated cells, caption `10x 3' v3.1` | V15 ended the row with a **human** icon for the relapsed graft. That was wrong: the relapsed tumour is in the mouse, and the icon could be read as re-implantation into a patient. Both human icons are now unused |
+| The time course | its own layer below | - |
+
+**The timeline.** The black ellipses of V13-V15 meant nothing; each time point is now the small tumour icon, the
+same shape at the same size everywhere - **the icon is never scaled by cell count, and no tumour-volume curve is
+drawn**, because the design supports neither. `host castration, week 0` is a dashed rule between preCx and 2 wk, in
+the same warm ink as the two relapse labels and the two warm tumour icons, which is the panel's only use of that
+colour and is keyed in one line. The note states that the points are equally spaced and not to scale, and that
+there is no biological replicate.
+
+**The analysis layer is separated from the experiment.** The seven adjacent-pair arrows now sit in their own tinted
+band, labelled `ConfidenceOT analysis`, drawn in a colour (`#5B7C8D`) used nowhere else: they are a computational
+correspondence, not an observed transition, and the band is what says so. No rejection rate or effective mass
+appears here - panels c to e carry those.
+
+**Line weight.** The traced artwork's outline measures 0.0073 icon heights (signed contour area over half the
+contour length), which is under 0.2 pt at the sizes used - thinner than most journals' minimum rule. Every outline,
+traced or drawn, now gets 0.15 pt of stroke added, so the drawn prostate and the traced mouse match and both print.
+
+| Iteration | What was checked | Found and changed |
+|---|---|---|
+| A1 | scientific correctness: organ, graft site, castration timing, relapsed tumour, counts, and whether experiment and analysis are told apart | The dissociated cells were `Circle`s in an axes whose x and y units differ, so they drew as ellipses - replaced by a dot helper that scales each axis separately. `host castration, week 0` sat in the time-label row and ran through "2 wk" and "4 wk". "relapsed tumours" ran into "22 wk R". The standalone sheet clipped its own title |
+| A2 | visual storytelling, read as someone who has not read the paper | The note under the timeline was 4.6 in of text in a 3.80 in panel and ran off **both** edges - shortened, with the relapse key moved up beside the castration label. The first caption overran the left edge - the whole chain shifted right. The bladder sat on the prostate like a separate cap |
+| A3 | the prostate at its printed size, magnified from the rendered PNG | Still read as a circle with a blue hat: the gland was flattened and widened, the bladder enlarged and seated in the notch, the urethra darkened, the nodule enlarged, the icon taken to 0.40 in |
+| A4 | the panel inside the whole page, against panel b | The timeline guide lines ran through the `ConfidenceOT analysis` label - stopped below it |
+| A5, final | the finished panel at full size, and the page | No overlap, no clipping, nothing off the sheet. `panel_a_final.svg` carries no embedded image: the panel is entirely vector |
+
+**Still open.** The prostate is the one icon in the project that is drawn rather than supplied. If an icon in the
+same style is produced for it, `26_cartoon_assets.py` takes any flat-colour PNG on a transparent ground and it
+drops straight in.
+
 ### 8.9 Figure 3 with the authors' fibroblast subtypes, and the complete supplementary set (2026-12-28)
 
 User request 2026-12-28 (complete cell-type reporting, heart / library robustness, no merged 'other fib.'). Code
