@@ -58,13 +58,21 @@ STATES = ["Multipotent",
 #   multipotent      one violet          tip / acinar      orange (tip) and brown (acinar)
 #   trunk / ductal   teal and blue       endocrine progenitor  pink to magenta
 #   endocrine        four separated hues, each far from the families above
-SCOL = {"Multipotent": "#3B2E6E",
-        "Tip": "#E07B00", "Prlf. Tip": "#F5B877",
-        "Mat. Acinar": "#7A3B12", "Prlf. Acinar": "#B5794A",
-        "Trunk": "#0F6E7A", "Prlf. Trunk": "#5FB3BD",
-        "Ductal": "#1F4E96", "Prlf. Ductal": "#86A9DC",
-        "Ngn3 low EP": "#F08CBA", "Ngn3 high EP": "#C2186E", "Fev+": "#7B1046",
-        "Alpha": "#2E8B57", "Beta": "#E31A1C", "Delta": "#8B5CC7", "Epsilon": "#FFB300"}
+# One hue per lineage family, a luminance ladder inside it. Desaturated throughout, as nbt_style asks: the one
+# saturated accent of this figure is kept for "rejected" and is never a cell state.
+# Built to the character of Figure 4: one hue per lineage family, and inside a family a dark member paired with
+# a light one, at the same middling saturation, on a page that is mostly white and light grey. All 16 author
+# clusters are kept; the grouping is for the eye and redefines no lineage.
+SCOL = {"Multipotent": "#1E1E2B",                                           # near-black, the earliest state
+        # tip and acinar: amber, dark paired with light
+        "Tip": "#E8A33D", "Prlf. Tip": "#F7DCB0", "Mat. Acinar": "#8A5A2B", "Prlf. Acinar": "#C68E55",
+        # trunk and ductal: blue
+        "Trunk": "#1A3A5C", "Prlf. Trunk": "#6E9BBF", "Ductal": "#2F6E8F", "Prlf. Ductal": "#9CC3E0",
+        # endocrine progenitors: green
+        "Ngn3 low EP": "#A8D5B0", "Ngn3 high EP": "#1F8A5E", "Fev+": "#0E4A33",
+        # the four endocrine fates: violet to magenta. No cell state is red, so red means rejected and
+        # nothing else on this page.
+        "Alpha": "#8E5BA8", "Beta": "#4B2E6B", "Delta": "#CBB6DE", "Epsilon": "#B5478F"}
 FAMILY = {"multipotent": ["Multipotent"],
           "tip / acinar": ["Tip", "Prlf. Tip", "Mat. Acinar", "Prlf. Acinar"],
           "trunk / ductal": ["Trunk", "Prlf. Trunk", "Ductal", "Prlf. Ductal"],
@@ -79,9 +87,12 @@ COMPS = ["multipotent", "tip", "trunk", "ductal", "acinar", "Ngn3 EP", "endocrin
 CCOL = {"multipotent": SCOL["Multipotent"], "tip": SCOL["Tip"], "trunk": SCOL["Trunk"],
         "ductal": SCOL["Ductal"], "acinar": SCOL["Mat. Acinar"], "Ngn3 EP": SCOL["Ngn3 high EP"],
         "endocrine": SCOL["Beta"]}
-TCOL = {"E12.5": "#3C6E9E", "E13.5": "#8FB2C6", "E14.5": "#C0803C", "E15.5": "#A24A28"}
+TCOL = {"E12.5": "#1A3A5C", "E13.5": "#9CC3E0", "E14.5": "#E8A33D", "E15.5": "#8A5A2B"}
 
 RET, REJ, BG = st.RULE, "#C0392B", "#E6E8EA"
+from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
+CMAP_REJ = LinearSegmentedColormap.from_list("rej", ["#FFFFFF", "#F2C4BF", "#C0392B"])
+CMAP_MASS = plt.get_cmap("Blues")
 ACTIVE_FLOOR = 0.10          # declared before drawing, as in Figure 4: a red frame marks a small active mass
 GSEA_MIN_CELLS = 300         # declared before drawing: a GSEA column needs this many cells of that cluster on
                              # that side, otherwise the enrichment rests on too few cells to show
@@ -335,7 +346,7 @@ def panel_e(sh, fits, flows, x, y, cw, rh, g):
         M = comp_flow(flows, k)
         R = M.div(M.sum(1).replace(0, np.nan), axis=0)
         ax = sh.ax(x + i * (len(COMPS) * cw + g), y, len(COMPS) * cw, len(COMPS) * rh)
-        cmap = plt.get_cmap("Blues").copy(); cmap.set_bad(BG)
+        cmap = CMAP_MASS.copy(); cmap.set_bad(BG)
         im = ax.imshow(np.ma.masked_invalid(R.to_numpy()), cmap=cmap, vmin=0, vmax=1, aspect="auto")
         ax.set_xticks([]); ax.set_yticks([])
         n = len(COMPS)
@@ -475,7 +486,7 @@ def panel_c_heat(sh, R, x, y, cw, rh):
             if len(r) and r.n.iat[0] > 0:
                 M[i, j] = r.rej.iat[0]; N[i, j] = int(r.n.iat[0])
     ax = sh.ax(x, y, cw * len(cols), rh * len(STATES))
-    cmap = plt.get_cmap("Reds").copy(); cmap.set_bad("#FFFFFF")
+    cmap = CMAP_REJ.copy(); cmap.set_bad("#FFFFFF")
     im = ax.imshow(np.ma.masked_invalid(M), cmap=cmap, vmin=0, vmax=1, aspect="auto")
     for i in range(len(STATES)):
         for j in range(len(cols)):
@@ -506,7 +517,7 @@ def panel_e_full(sh, fits, flows, x, y, cw, g):
         R = M.div(M.sum(1).replace(0, np.nan), axis=0)
         side = len(STATES) * cw
         ax = sh.ax(x + i * (side + g), y, side, side)
-        cmap = plt.get_cmap("Blues").copy(); cmap.set_bad(BG)
+        cmap = CMAP_MASS.copy(); cmap.set_bad(BG)
         im = ax.imshow(np.ma.masked_invalid(R.to_numpy()), cmap=cmap, vmin=0, vmax=1, aspect="equal")
         ax.set_xticks([]); ax.set_yticks([])
         nst = len(STATES)
@@ -804,7 +815,7 @@ def main():
     for i, (k, _, _, _) in enumerate(PAIRS):
         M_ = state_flow(flows, k)
         ax = sp.ax(0.52 + i * (bside + 0.30), yb2, bside, bside)
-        cmap = plt.get_cmap("Blues").copy()
+        cmap = CMAP_MASS
         im_b = ax.imshow(M_.to_numpy(), cmap=cmap, vmin=0, vmax=vmax, aspect="equal")
         ax.set_xticks([]); ax.set_yticks([])
         for j, s_ in enumerate(STATES):
