@@ -1908,6 +1908,73 @@ attempt at that edit put a comment at the end of the `kg = sh.ax(...)` line, whi
 the key axes then drew its own spines and 0-1 ticks over the heatmap. Caught on the next render and fixed. V18
 was re-rendered; only panel g's key block moved.
 
+### 9.18 LTL331 rebuilt as a narrowing argument (N1-N10, 2026-12-29)
+
+User request 2026-12-29: the LTL331 application is scientifically weaker than the zebrafish one; rebuild it so it
+narrows from the whole tumour to one population to its molecules, and say what ConfidenceOT adds beyond the
+paper. Nothing was refitted, recalibrated or re-preprocessed; every number comes from the frozen rerun.
+`28_ltl331_candidates.py` chooses the focus, `29_ltl331_figure_v2.py` draws the page and its supplement.
+
+**The mass accounting was checked, not assumed.** On all fourteen fitted sides sum(mass_all) = total_mass and
+sum(mass_active) = active_mass to 3e-13, mass_active is 0 for every rejected cell, and **no cell has mass_all
+above its nominal 1/n**. The brief was right to warn that a UOT marginal need not stay under its nominal value:
+because it does here, the per-side split into active / to-a-rejected-partner / untransported is a partition and
+panel e is not a forced percentage. Every side transports only 0.73-0.78 of its nominal mass.
+
+**Choosing the focus.** Five criteria were written into the script before any number was read (300 cells on the
+side; rejection in [0.10, 0.90], two-sided so a population is neither excluded for a low rate nor chosen for the
+highest; pair active mass >= 0.05; the state fitted on both sides of one middle collection; |AUROC - 0.5| >= 0.10
+on one of the authors' own programmes). Eleven of 64 non-empty state x pair x side combinations pass, and
+supplementary panel c plots all 64 with the criteria drawn on it, not only the winner.
+
+**The focus: 12 wk AR-low PRAD, 11,062 cells**, the only large population fitted twice.
+
+| | rejected | active mass | share of that pair's active mass |
+|---|---|---|---|
+| target of 8 -> 12 wk | 0.295 | 0.332 | 0.87 |
+| source of 12 -> 16 wk | **0.816** | 0.071 | 0.75 |
+
+**Two results in it.**
+
+1. *The two gates are nested.* both 2,035 · backward only 5,768 · neither 3,258 · **forward only 1**. Of
+   11,062 cells, one is retained forward but not backward. Correspondence is lost in one direction, not
+   reshuffled.
+2. *What the forward gate separates is the AR axis, and it survives depth.* AUROC rejected vs retained:
+   AR 0.581, NKX3-1 0.626, FOLH1 0.588, the authors' AD programme 0.587 and PRAD panel 0.613 - **the same sign in
+   every one of the four depth quartiles**. CHGA, SYP, ASCL1, INSM1 and NCAM1 sit at 0.50: at 12 weeks the NE
+   markers are simply off, so this is loss of the AR axis, not NE gain. Replicated in a second state at the same
+   collection, 12 wk pre / early EMT (AR 0.616, NKX3-1 0.608, FOLH1 0.614, n = 1,635).
+   The depth control is reported beside it: total counts gives AUROC 0.664, which is why the raw DE list is
+   topped by ribosomal genes. They are shown faded rather than filtered out, and the depth-stratified AUROC, not
+   the fold-change list, is the evidence.
+
+**What is new against the paper.** Sar et al. describe the PRAD -> EMT -> NEPC trajectory between clusters. This
+says something inside one cluster at one collection: cluster 0 at 12 weeks is not homogeneous with respect to
+the next tumour, and the part with a counterpart at 16 weeks is the part that has already lost the androgen
+programme. Cluster-level heterogeneity is in the same direction (forward rejection c12 0.117, c8 0.552,
+c0 0.865, c16 0.910; c12 also has the lowest mean AR).
+
+**What is not claimed.** Rejection is not death, the gate is not lineage, a low active mass is not proof that no
+intermediate exists, and the AR association is not causal. The series has one tumour per collection, so every
+cell-level contrast is exploratory and cells are not replicates.
+
+**The page.** a design · b joint UMAP and the eight collections · c the mass-true alluvial · d rejection per
+state and side · e where each side's nominal mass goes · f the focal population in its two fits · g the two
+gates crossed, per cell and per cluster · h the AR axis then NE on the same cells · i one DE contrast ·
+j programmes with the depth control. Supplement S6: the fourteen gate UMAPs, the fourteen state matrices
+(absolute and row-normalised), and the full candidate assessment.
+
+| Iteration | What was checked | Found and changed |
+|---|---|---|
+| N1 | scientific correctness: cell ids, annotation, gate definitions, mass accounting, focal choice | Twelve panels rendered, but the page overflowed the sheet and four row titles ran into the row above. The absolute matrices were invisible: a linear scale on a shared maximum leaves every pair but 2->4 blank, so they went to a square-root scale |
+| N2-N4 | the layout, on a cursor that walks down and cannot be moved back | The cursor's assert caught a 0.19 in overflow instead of letting it run off the page. d's tick labels hung into the e/f titles; f's rotated axis label crossed them; e's 0.126 in columns put "16->20R" on top of "20R->22R" |
+| N5 | the narrative, read as a reader who has not seen the paper | Twelve panels fitted, but the biological payload had the thinnest rows on the page. The fourteen gate UMAPs and the fourteen matrices moved to the supplement - panel d says per state and per side, with numbers, what the UMAPs say spatially - and the focal chain took the space |
+| N6-N9 | the focal chain at full size | The DE list is topped by ribosomal genes, which the depth difference predicts: shown faded and labelled rather than filtered. Row titles still sat on the panels' own titles - `row()` puts the content top exactly at the title baseline, so the clearance has to live inside content_h; raising title_h moves both and changes nothing |
+| N10, final | the whole page, and the supplement | b2's facet labels collided at a 0.545 in pitch; c's title crossed the alluvial's rotated y label. The supplement was rebuilt on the same cursor, losing 1.7 in of dead space |
+
+**Verdict on the five questions** is in the session reply and stands on the tables in
+`figures/ltl331/N10/source_data/` and `figures/ltl331/assessment/`.
+
 **Still open.** The prostate is the one icon in the project that is drawn rather than supplied. If an icon in the
 same style is produced for it, `26_cartoon_assets.py` takes any flat-colour PNG on a transparent ground and it
 drops straight in.
