@@ -1601,11 +1601,16 @@ All panels use the 51,726 cells of GSE297328 with no subsampling, the frozen app
 epsilon 0.1, lambda 1, within-side split null, acceptance 0.99), and one joint UMAP computed once over all cells
 (CP10k, log1p, 2,000 Seurat HVGs, 50 PCs, umap-learn with 15 neighbours and min_dist 0.3, seed 0) and reused
 without recomputation.
-**(a)** Design. LTL331, 11th generation, grafted under the kidney capsule of NOD-SCID hosts; the host is
-castrated and tumours are collected at eight time points, two of them after relapse (20 and 22 weeks, marked R).
-Cell numbers are those passing the authors' quality control, which was applied before deposit. **One tumour was
-collected per time point, so the design contains no biological replicate.** Arrows: the seven adjacent-pair OT
-fits; a middle time point enters two of them, as target of one and source of the next.
+**(a)** Design, drawn as a schematic. LTL331, 11th generation, grafted under the kidney capsule of male
+NOD-SCID hosts; the host is castrated at week 0 and tumours are collected at eight time points, two of them after
+relapse (20 and 22 weeks, marked R in the deposit's own sample names). The solid arrow is the one experimental
+step the drawing shows, the grafting; the dashed arrow is a correspondence rather than a procedure, and the
+right-hand icon is the clinical entity the relapsed graft models, treatment-induced NEPC. The two human icons
+differ only in the tumour's colour. The schematic's palette is deliberately disjoint from the state colours of
+b-e, so that no shape in it can be read as a key. Cell numbers are those passing the authors' quality control,
+which was applied before deposit. **One tumour was collected per time point, so the design contains no
+biological replicate.** Lower arrows: the seven adjacent-pair OT fits; a middle time point enters two of them,
+as target of one and source of the next.
 **(b)** The joint UMAP coloured by the authors' states. The 18 published clusters are grouped into eight states -
 AR-high PRAD (11, 15), AR-low PRAD (0, 2, 5, 8, 12, 16), pre / early EMT (4, 6), the intermediate EMT / stem
 cluster (17), ASCL1-positive NEPC (10), early ASCL1-negative NEPC (13), the terminal NEPC state (7) and the
@@ -1741,6 +1746,44 @@ there so that cost is visible.
 | V11 | the ribbon geometry, and the complete cluster-level reporting | **The ribbon was renormalised per pair** (9.9) - corrected to mass-true, with the inequality verified on all seven pairs and asserted at draw time. S4 and S5 written: all 18 clusters in every panel, N/A where a cluster has no cell. **Found**: S4 left 2.5 in of dead space, S5's h title ran through g's second row |
 | V12 | the two supplementary sheets | S4's foot now carries panel f, the merge-versus-cluster comparison; S5's blocks separated and its matrices enlarged. **Found**: the GSEA columns of the main figure still could not be placed without reading a long label |
 | V13 | all three sheets together | Main g gained a white rule between pairs and a source / target strip with its own key; S4 gained air between c and d; S5's matrices enlarged again to use the sheet. Rendered and inspected; no overlap, no clipping |
+
+
+### 9.13 Panel a redesigned on the project's own line art (V14, 2026-12-28)
+
+User request 2026-12-28: rebuild panel a around four supplied line-art icons (a mouse; the same mouse with a kidney
+and a graft nodule; a patient silhouette with a pale tumour; the same silhouette with a dark red tumour).
+
+**The icons are vector, not a bitmap.** The four drawings are flat-colour artwork on a transparent ground, so
+`26_cartoon_assets.py` converts them exactly rather than tracing them: every opaque pixel is assigned to one of four
+classes by its own colour - stroke (achromatic and dark), blue (kidney), pink (ears, paws, tail, tumour tissue), fill
+(the pale body) - and each class mask is contoured with `cv2.findContours(RETR_CCOMP)`, simplified at 0.9 px and
+normalised to unit height. Fill masks are dilated by 3 px, half the stroke width, so no white seam shows under the
+outline; the classes are drawn back to front, so that overlap is covered. Output `assets/cartoons.json` (74 KB, 68
+rings, 4,181 points), with the md5 of each source image; `23_ltl331_figure.py` draws it as `PathPatch`es. Nothing in
+panel a is rasterised: the 79 image objects in the PDF are the UMAP scatters, which were already rasterised by design.
+
+**What the panel now shows**, left to right: the patient's AR+ PRAD, an arrow labelled *graft*, the host mouse with the
+graft under the renal capsule (a hairline leader runs from the graft nodule to its caption; the leader's start is
+computed from the blue layer's own extent, not hard-coded), a dashed arrow labelled *castration, week 0 / relapse by
+20 wk*, and the relapsed tumour as the clinical entity it models. Below it, unchanged in content: the eight
+collections with their cell counts from the same table the other panels read, the no-replicate statement, and the
+seven adjacent-pair fits.
+
+**Three decisions worth recording.**
+
+| Decision | Why |
+|---|---|
+| The cartoon palette is disjoint from the state colours of panels b-e | A drawn shape must not be readable as a key. Pale `#E9CBCB` tissue and `#BF645B` for the relapsed tumour are in neither `SCOL` nor the retained / rejected pair |
+| The two human icons differ only in the tumour's colour | That is the one comparison they are there to make: AR+ PRAD against treatment-induced NEPC |
+| The plain mouse is in `assets/` but not drawn | The chain `patient -> host -> grafted host` put two mice side by side for one step; the second was redundant and cost the panel a third of its width. Recorded in `figure_provenance.json` as `in_asset_unused` |
+
+The arrow into the relapsed tumour is dashed because it is a correspondence, not a procedure performed on a patient;
+the solid arrow is the one experimental step the panel draws. "schematic" is stated in the panel title, not as grey
+text inside the drawing.
+
+| Version | Checked | Found and changed |
+|---|---|---|
+| V14 | panel a, rendered and viewed at full size three times | First attempt: the castration arrow was drawn as an arc from the third icon back to the timeline and swept across both mice and all three captions - removed, and castration moved onto the arrow that spans the time course. "schematic" had been set as grey text in the drawing - moved into the panel title. The plain mouse and the grafted mouse stood next to each other for one step - the plain mouse dropped. The leader to the kidney started at the kidney's centroid and crossed the hind leg - moved to the graft nodule and shortened |
 
 
 ### 8.9 Figure 3 with the authors' fibroblast subtypes, and the complete supplementary set (2026-12-28)
