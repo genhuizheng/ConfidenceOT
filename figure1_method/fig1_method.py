@@ -1,7 +1,8 @@
 """Figure 1 (user 2026-12-29): ConfidenceOT, why rejection is needed, how it differs from balanced / unbalanced OT, how it
 works, and what it outputs on a real benchmark unit.
 
-  python figure1_method/fig1_method.py --version V1 [--out figure1_method/out_V1]
+  python figure1_method/fig1_method.py --version V4 [--out figure1_method/out_V4]   (iterations V1-V4)
+  python figure1_method/fig1_method.py --version final                                (the final Figure 1 = V4)
 
 Panels a-c are schematics (marked in each title); only panel d carries data.
 
@@ -112,7 +113,7 @@ def txt(ax, x, y, s, size=fs.FS_SMALL, color=INK, ha="center", va="center", **kw
 
 
 # ------------------------------------------------------------------------------------------------------------- panel a
-POS = {"P1": (0.30, 0.76), "P2": (0.64, 0.47), "P3": (0.30, 0.18), "P4": (0.70, 0.18)}
+POS = {"P1": (0.30, 0.78), "P2": (0.64, 0.56), "P3": (0.30, 0.18), "P4": (0.70, 0.18)}
 NAME = {"P1": "state 1", "P2": "state 2", "P3": "state 3", "P4": "state 4"}
 
 
@@ -177,7 +178,7 @@ def panel_b(sh, y0, h):
              r"UOT + binary cell gates $\delta_i,\ \eta_j\in\{0,1\}$"]
     notes = ["every cell sends and receives all its mass:\nunmatched states are forced together",
              "less mass where matches are poor,\nbut no cell is declared unmatched",
-             "two outputs: retained x retained coupling\nand rejected cells on both sides"]
+             "two outputs: retained × retained coupling\nand rejected cells on both sides"]
     mass = [[1.0, 1.0, 1.0], [0.92, 0.92, 0.38], [1.0, 1.0, 0.0]]
     ys = [H - 0.60, H - 0.93, H - 1.26]
     for m in range(3):
@@ -266,7 +267,7 @@ def panel_c(sh, y0, h):
     ax2.set_ylabel("null cells accepted", fontsize=fs.FS_SMALL, labelpad=1)
     ax2.tick_params(labelsize=fs.FS_SMALL)
     fs.tidy(ax2)
-    ax2.text(0.03, 0.80, "c* = smallest c\naccepting >= 0.99\nof both halves", fontsize=fs.FS_SMALL, color=REJECTED,
+    ax2.text(0.03, 0.80, "c* = smallest c\naccepting ≥ 0.99\nof both halves", fontsize=fs.FS_SMALL, color=REJECTED,
              va="center", ha="left", linespacing=1.25)
     # ---- III
     x = xs[2]; lx = x + 0.10
@@ -279,7 +280,7 @@ def panel_c(sh, y0, h):
     for i, (lab, cc, f) in enumerate(steps):
         y = H - 0.58 - i * 0.27
         txt(ax, lx, y, lab, color=cc, ha="left")
-        txt(ax, lx + 0.02, y - 0.13, f, size=fs.FS_SMALL - 0.4, ha="left")
+        txt(ax, lx + 0.02, y - 0.13, f, size=fs.FS_SMALL, ha="left")
     ax.add_patch(FancyArrowPatch((x + 2.50, H - 1.25), (x + 2.50, H - 0.55), arrowstyle="-|>", mutation_scale=4.5, color=INK,
                                  lw=0.6, connectionstyle="arc3,rad=0.0"))
     txt(ax, x + 2.44, H - 0.95, "repeat until\nthe gates\nstop changing", ha="right", linespacing=1.2)
@@ -292,7 +293,7 @@ def panel_c(sh, y0, h):
     ax.add_patch(Rectangle((ox, oy), s, s, fc="none", ec=INK, lw=0.5, zorder=4))
     txt(ax, ox - 0.06, oy + s / 2, "source cells", ha="right", rotation=90)
     txt(ax, ox + s / 2, oy + s + 0.07, "target cells", ha="center")
-    txt(ax, ox + s + 0.10, oy + s * 0.78, "output: retained x retained\nblock of the coupling", color=RETAINED, ha="left",
+    txt(ax, ox + s + 0.10, oy + s * 0.78, "output: retained × retained\nblock of the coupling", color=RETAINED, ha="left",
         linespacing=1.2)
     txt(ax, ox + s + 0.10, oy + s * 0.22, "rejected source and\ntarget cells", color=REJECTED, ha="left", linespacing=1.2)
 
@@ -383,12 +384,10 @@ def panel_d(sh, y0, h, src: Path):
             ax.text(j, i, f"{v:.2f}", fontsize=fs.FS_SMALL, ha="center", va="center", color="white" if v > 0.6 else INK)
     ax.set_xticks(range(len(cols_g))); ax.set_xticklabels([g.replace("Group", "") for g in cols_g], fontsize=fs.FS_SMALL)
     ax.set_yticks(range(len(rows_g))); ax.set_yticklabels([g.replace("Group", "") for g in rows_g], fontsize=fs.FS_SMALL)
-    ax.set_xlabel("target group", fontsize=fs.FS_SMALL, labelpad=1); ax.set_ylabel("source group", fontsize=fs.FS_SMALL, labelpad=1)
+    ax.set_xlabel("target group (row share)", fontsize=fs.FS_SMALL, labelpad=2); ax.set_ylabel("source group", fontsize=fs.FS_SMALL, labelpad=1)
     ax.xaxis.set_label_position("top"); ax.xaxis.tick_top()
-    sh.text(hx + (hw + 0.63) / 2, hy + hh + 0.36, "ConfidenceOT output coupling (retained x retained)", fontsize=fs.FS_ANNOT,
+    sh.text(hx + (hw + 0.63) / 2, hy + hh + 0.40, "ConfidenceOT output coupling (retained × retained)", fontsize=fs.FS_ANNOT,
             ha="center", va="bottom", color=INK)
-    sh.text(hx - 0.30, hy + hh + 0.22, "share of each source group's mass", fontsize=fs.FS_SMALL, ha="left", va="bottom",
-            color=INK)
     # row mass bars
     bx = sh.ax(hx + hw + 0.08, hy, 0.55, hh)
     rm = M.sum(axis=1).to_numpy()
@@ -397,7 +396,7 @@ def panel_d(sh, y0, h, src: Path):
     bx.set_xticks([0, 0.1]); bx.tick_params(labelsize=fs.FS_SMALL)
     fs.tidy(bx, left=False)
     bx.set_xlabel("row mass", fontsize=fs.FS_SMALL, labelpad=1)
-    sh.text(hx - 0.30, hy - 0.30, f"retained x retained mass {m_eff:.2f} of input mass 1 per side\n"
+    sh.text(hx - 0.30, hy - 0.30, f"retained × retained mass {m_eff:.2f} of input mass 1 per side\n"
             f"(full solver coupling {m_full:.2f}, incl. rows / columns of rejected cells)", fontsize=fs.FS_SMALL, ha="left",
             va="top", color=INK, linespacing=1.3)
     out = M.copy(); out["row_mass"] = rm; out.to_csv(src / "Figure1d_group_mass.tsv", sep="\t")
@@ -415,7 +414,7 @@ def main():
     fs.apply()
     ha, hb, hc, hd = 1.55, 1.95, 2.55, 3.15
     H = ha + hb + hc + hd + 0.30
-    sh = fs.Sheet(7.2, H, f"Figure1_{a.version}")
+    sh = fs.Sheet(7.2, H, "Figure1" if a.version == "final" else f"Figure1_{a.version}")
     y = H - ha
     panel_a(sh, y, ha); y -= hb + 0.10
     panel_b(sh, y, hb); y -= hc + 0.10

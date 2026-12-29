@@ -422,3 +422,62 @@ The rebuilt geometry has no material effect on the gate or the metrics, so the 2
   - Target F1 collapses for aligned BOT: 0.03 - 0.71 (default 1.00). This is the mechanism of section 19d of the PLAN: at small ε the plan concentrates near nearest neighbours while c barely changes.
   - Aligned UOT stays ≥ 0.96 from L1 on.
 - Matching accuracy rises for both backbones from L1 on, to about 0.99 vs 0.92 - 0.97. It falls where whole sides are small: L6 S25 / T25 in Case 2, aligned BOT 0.77 - 0.86, UOT 0.82 - 0.85.
+
+## 12. Figure 1: method figure, rebuilt from the frozen configuration (user 2026-12-29)
+
+Code: `figure1_method/fig1_method.py`. Iterations are in `figure1_method/out_V1` to `out_V4`; the final figure (= V4) is in `out_final/Figure1/`. Each output has PDF, SVG and PNG, one file per panel, and source data for panel d.
+
+Nothing was rerun. No OT, no preprocessing selection, and no metric change.
+
+**Old-configuration leftovers found and corrected.** Every algorithm fact was read from the code of the frozen configuration, listed in the script's docstring.
+
+| Item | Old Figure 1 (2026-12-02) | Frozen configuration (code) |
+|---|---|---|
+| Encoding | top 256 genes, value 1 - rank/256 | `rank_encode(K = 512, 'expected')`: top 512, value 1 - r/512, ties get the expected slot value |
+| Representation | 2,000 genes, scaled, PCA 50 | W_full: side weights 1/(2 n_S), 1/(2 n_T) for gene selection, centring, scaling and PCA 50; unit rows |
+| Correction | `mnncovlocal` (calibration v3) | symmetric min MNN gate (ref, dis = min over both orientations; open iff ref > dis and obs > dis); open: local shift of the target; closed: unchanged |
+| Calibration | "keeps 99% of a within-sample split null" | random halves of each side (≤ 2,000 cells; 5 calibration + 5 validation nulls per side); smallest c with acceptance ≥ 0.99 on both halves; M4-R validation on held-out nulls |
+| Panel d unit | v3 grid L2 rep2 (old configuration) | the Figure 2g unit (L5 rep101, Case 2a), chosen by the rule fixed before plotting: the ConfidenceOT-UOT replicate with the median Case 2 F1 |
+
+**Panel d checks.**
+- The per-cell labels reproduce the frozen EFF values: source Rejection F1 0.971, target FRR 0.291.
+- The group-mass table sums to the frozen M_eff, 0.424. The full solver coupling is 0.729; the retained × retained block is the output.
+- Group 5 (lost) has no retained source cell, so its row is shown as empty.
+- The acceptance curve in c-II is a schematic. The real calibration curve is not stored in the Phase 2 rows, so its shape is not data; only its direction and the selection rule are.
+
+**Iterations (each one rendered and inspected as a whole figure).**
+
+| Version | Problems found | Changes |
+|---|---|---|
+| V1 | Science correct. Panel d clipped; overlapping labels in a, b and c-III; empty boxes in module I; ConfidenceOT title in red (red means rejected); c* note clipped | — |
+| V2 | Clarity pass. Panel d still clipped at the bottom; module III label collision; heatmap labels crowded; c-II axis label cramped | Direct state labels; correspondence arrows; one key for b (ribbon = mass, blue ring = retained, red = rejected); icons in module I; c* note inside the axes; method titles in ink |
+| V3 | At final size, nothing clipped. "state 4" over the state 2 cloud; heatmap "target group" collides with the subtitle; formulas below 5.5 pt | Panel d enlarged; module III spacing; heatmap moved |
+| V4 (final) | No overlaps, nothing clipped, all text ≥ 5.5 pt | State layout; formulas at 5.5 pt; heatmap subtitle merged into the axis label; × and ≥ characters |
+
+**Caption.** Figure 1 | ConfidenceOT jointly estimates a transport correspondence and explicit cell-level rejection.
+
+**a**, Why rejection is needed (schematic, ground truth). Two samples share states 1 and 2, which have a correspondence. State 3 exists only in the source and state 4 only in the target. Neither has a counterpart, so both should be rejected (red regions).
+
+**b**, The same samples under three transport models (schematic).
+- Balanced OT fixes both marginals, so every cell sends and receives all its mass, and the unmatched states are forced together (dashed ribbon).
+- Unbalanced OT relaxes the marginals with KL penalties. It can move less mass where matches are poor, but it does not declare any cell unmatched.
+- ConfidenceOT adds binary cell gates to UOT. It outputs a retained × retained coupling (blue rings) and rejected cells on both sides (red).
+- Ribbon width shows transported mass.
+
+**c**, How ConfidenceOT works (schematic of the frozen benchmark configuration).
+- **I.** Counts are rank-encoded per cell: the top 512 genes get value 1 - r/512, and ties get the expected value over random tie-breaking. They are then embedded with both sides weighted equally (W_full: 2,000 genes, scaled, PCA 50, unit length). An MNN correction gate, which acts on the representation and not on cells, either shifts target cells locally (open) or leaves them unchanged (closed). The cost is the squared distance between unit vectors divided by its median.
+- **II.** The rejection cost c is calibrated on nulls built from random halves of one sample, which share all states by construction (source halves and target halves). c is the smallest cost at which M4-E accepts at least 99% of both halves. 0.99 is a calibration target on these nulls, not a guaranteed acceptance on new data. The curve is a schematic.
+- **III.** The coupling π is the KL-unbalanced OT plan (ε = 0.1, λ = 1) on the gated cost, where C~_ij = C_ij if both cells are retained and c otherwise. The source gate keeps cell i when its retained-partner transport cost Σ_j π_ij η_j (C_ij - c) is negative; the target gate follows with the updated source gate. The three steps repeat until the gates stop changing (M4-E). The output is the retained × retained block of π plus the rejected cells on both sides. Inside the solver, the rows and columns of rejected cells are not set to zero.
+
+**d**, Real output: Splatter simulation, level L5 (depth, dropout, batch, Group 1 perturbation, target composition), replicate 101, Case 2a (group 5 absent from the target). This is the same unit as Figure 2g, chosen by the median-F1 rule.
+- Rows show the cell states, the ground truth (blue: should be retained; red: should be rejected) and the ConfidenceOT-UOT prediction (blue: retained; red: rejected), for source and target separately.
+- All maps use one joint UMAP of the OT coordinates, for display only, with the same axes in every map.
+- Below the prediction maps: Rejection F1 on the side with cells to reject (source) and false rejection rate on the side without (target).
+- Right: the ConfidenceOT output coupling by group. Each row is the share of that source group's retained mass going to each target group; bars show each row's absolute mass. Group 5 has no retained cells. The retained × retained mass is 0.42 of an input mass of 1 per side; the full solver coupling is 0.73.
+
+**Old Figure 1 deleted (user 2026-12-29).**
+- Renders, removed from disk (untracked): `report_20261118/out/Figure1/`, including its old-configuration `data/example`, and `figures/schematic/fig_confidenceot_schematic.{png,pdf}`.
+- Generators, `git rm` (recoverable from history): `report_20261118/fig1_framework.py`, `tacc_fig1_example.{py,slurm}`, `scripts/make_method_schematic.py`.
+- The 2026-11-18 deck builders (`report_20261118/build_deck.py`, `assemble_docs.py`) still list a Figure 1 slot and will now find no Figure 1 there.
+
+**Observation (label only, nothing changed).** In the Phase 2 data, the pair folders and `pair_id` strings of L3-L6 reuse the stem `L2_depth_dropout`, for example `L5_batch_perturb_imbalance/N5000_rep101_L2_depth_dropout_population_lost`. The files sit under the correct condition folder, and the cell counts follow each level's design (L5 target 4,614 cells). Everything is keyed by level and replicate, so no table is affected.
