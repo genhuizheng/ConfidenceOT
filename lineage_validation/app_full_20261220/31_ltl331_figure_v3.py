@@ -62,7 +62,7 @@ SHORT = {"AR-high PRAD": "AR-high PRAD", "AR-low PRAD": "AR-low PRAD", "pre / ea
 
 
 # ---------------------------------------------------------------- d's own key: fill pattern and ribbon
-def key_d(sh, x, y, w, h):
+def key_d(sh, x, y, w, h, short=False):
     """d's own key, on two lines: the eight states above - repeated here, five inches from b's legend,
     because d, e, f and g all colour by state - and below it the fill pattern and the ribbon, which only d
     uses and which nothing else on the page keys."""
@@ -81,8 +81,9 @@ def key_d(sh, x, y, w, h):
     ax.text(0.103, 0.23, "rejected", va="center", fontsize=4.4, color=st.INK)
     plt.rcParams["hatch.linewidth"] = hl0
     ax.add_patch(Rectangle((0.162, 0.16), 0.045, 0.15, facecolor=c, alpha=0.55, lw=0))
-    ax.text(0.213, 0.23, "ribbon: retained \u2192 retained mass, on the same axis as the bars "
-                         "(uniform marginals, so a state's nominal mass is its share of the side's cells)",
+    ax.text(0.213, 0.23, "ribbon: retained \u2192 retained mass" if short else
+            "ribbon: retained \u2192 retained mass, on the same axis as the bars (uniform marginals, so a "
+            "state's nominal mass is its share of the side's cells)",
             va="center", fontsize=4.4, color=st.INK)
     return ax
 
@@ -312,11 +313,183 @@ def panel_l(sh, g, x, y, w, h):
     return D.loc[shown].join(M[["auroc_all", "auroc_matched"]])
 
 
+# ---------------------------------------------------------------- the same panels, laid out for slides
+SLIDE_W, SLIDE_H = 12.14, 6.24          # the deck's own content box, so a sheet fills a slide exactly
+
+
+def enlarge(sh, scale=1.95, floor=10.0):
+    """Slide type. The sheet is placed on the slide at its own size, so the figure's 4-6 pt labels are not
+    magnified by anything and have to grow absolutely. Every piece of text on the sheet is scaled and
+    floored; nothing is dropped, because a label too small to read on a slide is still the label."""
+    for t in sh.fig.texts:
+        if t.get_text():
+            t.set_fontsize(max(floor, t.get_fontsize() * scale))
+    for ax in sh.fig.axes:
+        items = list(ax.texts) + [ax.title, ax.xaxis.label, ax.yaxis.label]
+        items += list(ax.get_xticklabels()) + list(ax.get_yticklabels())
+        leg = ax.get_legend()
+        if leg is not None:
+            items += list(leg.get_texts())
+        for t in items:
+            if t.get_text():
+                t.set_fontsize(max(floor, t.get_fontsize() * scale))
+
+
+def slides(out, C, flows, fits, links, box, S, g, zb):
+    """One sheet per slide, each laid out for the slide's shape. The panels are the figure's own functions
+    called at slide sizes - nothing is cropped out of the printed page, which is why the type stays at its
+    own size instead of being magnified with the image."""
+    made = []
+
+    def ttl(*_a, **_k):
+        """Slides carry no caption above a panel: the letter and the panel itself, nothing else. Shadowing
+        the module's ttl here switches every caption in this function off in one place, so the layout keeps
+        the room it reserved for them as air between the rows."""
+        return None
+
+    def sheet():
+        sh = st.Sheet(SLIDE_W, SLIDE_H)
+        return sh, [SLIDE_H - 0.12]
+
+    def row(cur, title_h, content_h, gap=0.14):
+        t = cur[0] - title_h
+        y = t - content_h
+        cur[0] = y - gap
+        return t, y
+
+    # ---- 1: a, b, c
+    sh, cur = sheet()
+    t, y = row(cur, 0.20, 2.16)
+    F.panel_a(sh, C, 0.10, y - 0.10, 5.30, 2.26)
+    sh.panel("a", 0.02, t); ttl(sh, 0.18, t, "study design (schematic)")
+    F.panel_b1(sh, C, box, 5.72, y, 2.16, 2.16)
+    sh.panel("b", 5.58, t); ttl(sh, 5.74, t, "joint UMAP, all 51,726 cells")
+    kb = sh.ax(8.12, y + 0.18, 3.90, 1.90); blank(kb); kb.set_xlim(0, 1); kb.set_ylim(0, 1)
+    for i, s_ in enumerate(STATES):
+        kb.scatter([0.02], [0.95 - i * 0.092], s=14, c=SCOL[s_], linewidths=0)
+        kb.text(0.06, 0.95 - i * 0.092, SLAB[s_], va="center", fontsize=st.FS_LEGEND, color=st.INK)
+    for i, (c_, t_) in enumerate(((RET, "retained"), (REJ, "rejected"), (BG, "no cell / no mass"))):
+        kb.scatter([0.02], [0.17 - i * 0.075], s=14, c=c_, linewidths=0)
+        kb.text(0.06, 0.17 - i * 0.075, t_, va="center", fontsize=st.FS_LEGEND, color=st.INK)
+    t, y = row(cur, 0.18, 0.74 + 0.18)
+    F.panel_b2(sh, C, box, 0.40, y, 0.74, 0.44)
+    ttl(sh, 0.18, t, "one collection at a time; cells of other times in light grey")
+    cs = 0.70
+    t, y = row(cur, 0.20, 2 * cs + 0.26 + 0.26)
+    _plab, _tlab = F.PLAB, F.TLAB
+    F.PLAB = {k: PSHORT[k] for k in PSHORT}
+    F.TLAB = {"w00": "pre", "w02": "2", "w04": "4", "w08": "8", "w12": "12", "w16": "16",
+              "w20R": "20R", "w22R": "22R"}
+    F.panel_c(sh, C, box, 0.60, y + cs + 0.26, cs, 0.26)
+    F.PLAB, F.TLAB = _plab, _tlab
+    sh.panel("c", 0.02, t)
+    ttl(sh, 0.18, t, "retained and rejected, all seven pairs \u00d7 both sides \u00b7 a middle collection "
+                     "carries two independent gates, never merged")
+    print(f"  slide1 spare {cur[0]:.2f} in"); assert cur[0] > -0.02, cur[0]
+    made.append(("slide1_abc", sh))
+
+    # ---- 2: d, e
+    sh, cur = sheet()
+    t, y = row(cur, 0.20, 2.30 + 0.34 + 0.40)
+    F.panel_bars(sh, C, flows, S, 0.80, y + 0.74, 10.90, 2.30)
+    key_d(sh, 0.80, y + 0.08, 10.90, 0.42, short=True)
+    sh.panel("d", 0.02, t)
+    ttl(sh, 0.80, t, "composition of every fitted side \u00b7 the ribbon is never rescaled per pair")
+    eh = 0.165
+    t, y = row(cur, 0.20, len(STATES) * eh + 0.80)
+    im_e, Te, Tn = panel_e(sh, C, 2.70, y + 0.80, 0.300, eh)
+    sh.panel("e", 0.02, t)
+    ttl(sh, 0.18, t, "rejected fraction per state and side")
+    cax = sh.ax(7.20, y + 0.90, 0.07, len(STATES) * eh - 0.20)
+    cb = plt.colorbar(im_e, cax=cax); cb.outline.set_visible(False)
+    cb.ax.tick_params(labelsize=st.FS_MIN, length=1.6, color=st.RULE, labelcolor=st.INK)
+    cb.set_label("rejected", fontsize=st.FS_MIN, labelpad=2, color=st.INK)
+    print(f"  slide2 spare {cur[0]:.2f} in"); assert cur[0] > -0.02, cur[0]
+    made.append(("slide2_de", sh))
+
+    # ---- 3: f, g
+    sh, cur = sheet()
+    fh = 0.300
+    t, y = row(cur, 0.20, len(STATES) * fh + 0.46)
+    fy = y + 0.46
+    axn = sh.ax(0.10, fy, 2.10, len(STATES) * fh); blank(axn)
+    axn.set_xlim(0, 1); axn.set_ylim(len(STATES), 0)
+    for i, s_ in enumerate(STATES):
+        axn.add_patch(Rectangle((0.86, i + 0.22), 0.09, 0.56, facecolor=SCOL[s_], lw=0))
+        axn.text(0.82, i + 0.5, SHORT[s_], ha="right", va="center", fontsize=st.FS_LEGEND, color=st.INK)
+    Tf = panel_f(sh, C, flows, 2.26, fy, 1.10, fh)
+    sh.panel("f", 0.02, t)
+    ttl(sh, 0.18, t, "where each source state's nominal mass goes")
+    kf = sh.ax(10.10, fy + 0.20, 2.00, len(STATES) * fh - 0.30); blank(kf)
+    kf.set_xlim(0, 1); kf.set_ylim(0, 1)
+    for i, (c_, t_) in enumerate(((SCOL["AR-low PRAD"], "retained \u2192 retained, same state"),
+                                  ("#B9C7CF", "retained \u2192 retained, other states"),
+                                  (tint(REJ, 0.45), "partner rejected"), (BG, "never transported"))):
+        kf.add_patch(Rectangle((0.0, 0.80 - i * 0.17), 0.07, 0.10, facecolor=c_, lw=0))
+        kf.text(0.10, 0.85 - i * 0.17, t_, va="center", fontsize=st.FS_LEGEND, color=st.INK)
+    kf.text(0.0, 0.08, "each bar is that state's own nominal mass", fontsize=st.FS_MIN, color=st.INK)
+    gc = 0.200
+    t, y = row(cur, 0.20, len(STATES) * gc + 0.46)
+    im_g = panel_g(sh, fits, flows, 0.42, y, gc, 0.36)
+    sh.panel("g", 0.02, t)
+    ttl(sh, 0.18, t, "state \u2192 state mass, row-normalised \u00b7 red frame: total under 0.10")
+    ca = sh.ax(11.30, y + 0.10, 0.07, len(STATES) * gc - 0.20)
+    cbg = plt.colorbar(im_g, cax=ca); cbg.outline.set_visible(False)
+    cbg.ax.tick_params(labelsize=st.FS_MIN, length=1.6, color=st.RULE, labelcolor=st.INK)
+    cbg.set_label("share of row", fontsize=st.FS_MIN, labelpad=2, color=st.INK)
+    print(f"  slide3 spare {cur[0]:.2f} in"); assert cur[0] > -0.02, cur[0]
+    made.append(("slide3_fg", sh))
+
+    # ---- 4: h, i, j
+    sh, cur = sheet()
+    fs = 1.86
+    t, y = row(cur, 0.22, fs + 0.44)
+    panel_h(sh, C, g, zb, 0.34, y, fs, 0.20)
+    sh.panel("h", 0.02, t)
+    ttl(sh, 0.18, t, f"{SLAB[FOCAL_STATE]} at {TLAB[FOCAL_TIME]}, {len(g):,} cells, in the focal region of "
+                     f"the same UMAP \u00b7 its two fits, never merged")
+    cnt = G.panel_cross(sh, g, 6.10, y - 0.06, 2.46, fs + 0.46)
+    Ti = panel_i(sh, 9.70, y + 0.26, 1.08, fs - 0.42)
+    sh.panel("i", 8.74, t); ttl(sh, 8.90, t, "its own transport: mass and conditional share", fs=st.FS_SUB)
+    ms = 1.62
+    t, y = row(cur, 0.20, ms + 0.46)
+    panel_j(sh, C[(C.umap1.between(zb[0], zb[1])) & (C.umap2.between(zb[2], zb[3]))], g, zb,
+            0.52, y + 0.26, ms, 0.26)
+    sh.panel("j", 0.02, t)
+    ttl(sh, 0.18, t, "the same cells and the same region, AR axis then NE")
+    print(f"  slide4 spare {cur[0]:.2f} in"); assert cur[0] > -0.02, cur[0]
+    made.append(("slide4_hij", sh))
+
+    # ---- 5: k, l
+    sh, cur = sheet()
+    kh = 5.00
+    t, y = row(cur, 0.22, kh + 0.60)
+    Dv, im_k, vstyle, vorder = G.panel_volcano(sh, 0.80, y + 0.40, 5.00, kh)
+    sh.fig.axes[-1].set_title("")
+    sh.panel("k", 0.02, t)
+    ttl(sh, 0.18, t, "rejected vs retained, one cluster")
+    kv = sh.ax(1.10, y + kh - 0.70, 1.80, 0.80); blank(kv); kv.set_xlim(0, 1); kv.set_ylim(0, 1)
+    for i, kind in enumerate(vorder):
+        kv.scatter([0.05], [0.86 - i * 0.26], s=16, c=vstyle[kind][0], linewidths=0)
+        kv.text(0.13, 0.86 - i * 0.26, kind, va="center", fontsize=st.FS_LEGEND, color=st.INK)
+    panel_l(sh, g, 7.00, y + 0.40, 4.00, kh)
+    sh.fig.axes[-1].set_title("")
+    sh.panel("l", 6.30, t); ttl(sh, 6.46, t, "programme scores of the same cells")
+    print(f"  slide5 spare {cur[0]:.2f} in"); assert cur[0] > -0.02, cur[0]
+    made.append(("slide5_kl", sh))
+
+    sdir = out / "slides"; sdir.mkdir(parents=True, exist_ok=True)
+    for name, sheet_ in made:
+        enlarge(sheet_)
+        sheet_.save(sdir, name, dpi=300)
+    print("wrote", sdir)
+
+
 # ---------------------------------------------------------------- the page
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--version", required=True)
-    ap.add_argument("--what", default="main", choices=["main", "supp"])
+    ap.add_argument("--what", default="main", choices=["main", "supp", "slides"])
     a = ap.parse_args()
     out = RES / "figures" / "ltl331" / a.version
     out.mkdir(parents=True, exist_ok=True)
@@ -333,16 +506,21 @@ def main() -> None:
     if a.what == "supp":
         G.supplement(out, sd, C, flows, fits, box, S, g)
         return
+    if a.what == "slides":
+        slides(out, C, flows, fits, links, box, S, g, zb)
+        return
 
     W, H = 7.09, 9.72
     sh = st.Sheet(W, H)
     cur = H - 0.10
     GAP = 0.035
+    bands = []                      # (top, bottom) of each row, so the slide cutter need not measure
 
     def row(title_h, content_h):
         nonlocal cur
         t = cur - title_h
         y = t - content_h
+        bands.append((cur, y))
         cur = y - GAP
         return t, y
 
@@ -376,8 +554,7 @@ def main() -> None:
     F.PLAB, F.TLAB = _plab, _tlab
     Rt.to_csv(sd / "c_rejected_per_pair_side.tsv", sep="\t", index=False)
     sh.panel("c", 0.02, t)
-    ttl(sh, 0.15, t, "retained and rejected, all seven pairs \u00d7 both sides \u00b7 a middle collection "
-                     "carries two independent gates, never merged")
+    ttl(sh, 0.18, t, "retained and rejected, every pair \u00d7 side")
 
     # ================= Level II: state-specific correspondence
     t, y = row(0.14, 0.58 + 0.24 + 0.10 + 0.22)     # 0.22 at the foot for d's two-line key
@@ -385,7 +562,7 @@ def main() -> None:
     key_d(sh, 0.52, y, 6.30, 0.20)
     S.to_csv(sd / "d_side_composition.tsv", sep="\t", index=False)
     sh.panel("d", 0.02, t)
-    ttl(sh, 0.52, t, "composition of every fitted side \u00b7 the ribbon is never rescaled per pair")
+    ttl(sh, 0.80, t, "composition of every fitted side; the ribbon is never rescaled")
 
     eh = 0.058
     t, y = row(0.17, len(STATES) * eh + 0.42)      # 0.42 below for the s/t row and the
@@ -428,8 +605,7 @@ def main() -> None:
     t, y = row(0.15, fs + 0.24)
     inzoom = panel_h(sh, C, g, zb, 0.32, y, fs, 0.07)
     sh.panel("h", 0.02, t)
-    ttl(sh, 0.15, t, f"{SLAB[FOCAL_STATE]} at {TLAB[FOCAL_TIME]}, {len(g):,} cells, in the focal region of "
-                     f"the same UMAP \u00b7 its two fits, never merged", fs=st.FS_SUB)
+    ttl(sh, 0.18, t, f"{SLAB[FOCAL_STATE]} at {TLAB[FOCAL_TIME]}, {len(g):,} cells \u00b7 its two fits")
     cnt = G.panel_cross(sh, g, 2.12, y - 0.04, 1.54, fs + 0.22)
     Ti = panel_i(sh, 4.86, y + 0.02, 0.98, fs - 0.02)
     Ti.to_csv(sd / "i_focal_transport.tsv", sep="\t")
@@ -442,7 +618,7 @@ def main() -> None:
     Tj = panel_j(sh, inzoom, g, zb, 0.36, y + 0.10, ms, 0.05)
     Tj.to_csv(sd / "j_marker_ranges.tsv", sep="\t", index=False)
     sh.panel("j", 0.02, t)
-    ttl(sh, 0.15, t, "the same cells and the same region, AR axis then NE", fs=st.FS_SUB)
+    ttl(sh, 0.18, t, "the same cells, AR axis then NE")
 
     kh = 0.86
     t, y = row(0.15, kh + 0.46)
@@ -469,6 +645,10 @@ def main() -> None:
 
     sh.save(out, "Figure_ltl331_v3", dpi=400)
     json.dump({"version": a.version, "cells": int(len(C)), "zoom_box": [float(v) for v in zb],
+               "page": [W, H],
+               "rows": [{"name": nm, "top": round(t_, 4), "bottom": round(b_, 4)}
+                        for nm, (t_, b_) in zip(["ab", "collections", "c", "d", "ef", "g", "hi", "j", "kl"],
+                                                bands)],
                "focal": {"time": FOCAL_TIME, "state": FOCAL_STATE, "cells": int(len(g)),
                          "categories": {k: int(v) for k, v in cnt.items()}},
                "levels": {"I": ["a", "b", "c"], "II": ["d", "e", "f", "g"],
