@@ -33,8 +33,9 @@ LOGO = (0.10, 0.10, 3.29, 0.57)        # the deck's own geometry, measured from 
 TITLES = {1: "LTL331 PDX: the global cellular landscape",
           2: "ConfidenceOT: retained and rejected cells, and the transported mass",
           3: "State-specific correspondence across the seven adjacent pairs",
-          4: "The 12-week AR-low PRAD population in its two comparisons",
-          5: "Molecular characterisation of the focal population (exploratory)"}
+          4: "The global molecular landscape and GSEA across every comparison",
+          5: "The 12-week AR-low PRAD population: two gates, and where its mass goes",
+          6: "Rejection and marker expression on the same cells (exploratory)"}
 INK = RGBColor(0x33, 0x33, 0x33)
 
 

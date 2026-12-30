@@ -2268,6 +2268,90 @@ onto a 13.333 x 7.5 in canvas.
 eps 0.1, lambda 1, the existing within-side split null. No OT was rerun and no number recomputed; the
 source-data tables under `V19/source_data/` are written by the same calls that draw the panels.
 
+### 9.25 One integrated figure: rejection shown with expression, the global molecular context back, no volcano (E1-E4, 2026-12-29)
+
+User instruction: integrate into one figure, the PowerPoint stays the priority; restore the global Feature
+UMAPs and the global multi-comparison GSEA heatmap; put the rejection decision and marker expression in the
+same UMAP; and **"DEG 都烂成这样了就不放了"** - the volcano comes out. Code `34_ltl331_figure_v5.py`
+(page and slide assets) and `33_ltl331_rejection_marker.py` (the three designs and the rejected-fraction
+field). Nothing was rerun: coordinates, gates, couplings, expression, DE and GSEA are read as fitted.
+
+**The three integrated designs were rendered before one was chosen (D1).**
+
+| design | what it does | verdict |
+|---|---|---|
+| A: fill = expression, ring = rejected | 9,026 of 11,062 cells carry a ring | **rejected.** The rings darken the whole panel and what stands out is the 18% *without* one; it reads as separation that the data does not have |
+| B: expression + contours of the local rejected fraction | real structure, but repeated on every marker the contours become the panel's loudest feature and the inline labels break up | **kept once**, as a panel of its own, not per marker |
+| C: the same marker twice, retained then rejected, identical window / scale / background | sparse retained cells against the filled rejected body, directly comparable | **chosen** |
+
+The figure therefore shows C for NKX3-1, AR, FOLH1, KLK3, the PRAD programme and the AD programme, beside
+one B-style panel: each cell coloured by **the local rejected fraction of the cells around it**.
+
+**That field is a display object and it is defined here.** On a 56 x 56 grid over the focal window, the
+rejected count and the total count are each smoothed with a Gaussian (sigma 1.6 bins) and divided; a bin is
+blank where fewer than about 10 cells contribute. It is normalised by the total, so the 9,026 : 2,036
+imbalance is divided out, and it is **not** an estimated decision boundary. Grid, sigma and support were
+fixed before it was rendered. It is drawn on the cells themselves rather than as a painted grid, so the
+UMAP's own shape is not replaced by a blob (that was E1; corrected in E2).
+
+**What the field actually says, including the part that is weak.**
+
+| local rejected fraction | share of the occupied window |
+|---|---|
+| 0.00-0.25 | 10.4% |
+| 0.25-0.50 | 4.6% |
+| 0.50-0.75 | 13.8% |
+| 0.75-0.90 | 34.6% |
+| 0.90-1.00 | 36.6% |
+
+Retained cells sit at a median local rejected fraction of **0.759** (IQR 0.189-0.843), rejected cells at
+**0.878** (IQR 0.811-0.927); the global fraction is 0.816. So there is **one genuinely retained-enriched
+pocket** - about 15% of the occupied window below 0.5, where a quarter of the retained cells live - and
+**outside it retained and rejected cells are intermixed**. The figure shows the overlap rather than
+cropping to the pocket.
+
+**Restored.** Panel h: the nine global Feature UMAPs on the joint embedding (AR, KLK3, NCAM1, ASCL1, FOXA2,
+VIM, AD / NE / EMT UCell panels), each with its own 1st-99th percentile range printed on it because one
+shared bar would imply one scale across genes and scores. Panel m: the multi-comparison GSEA heatmap, 12
+hallmark sets x 42 comparisons (7 adjacent pairs x source / target x the preprint's focal clusters),
+diverging NES, a dot at FDR < 0.05, a dark / light strip for source / target, white rules between pairs -
+and **grey now means the comparison does not exist** (that cluster has no cells on that side), which white
+previously confused with NES ~ 0.
+
+**Removed.** The volcano, at the user's instruction. The differential expression itself is untouched and
+stays in `source_data/` and the supplement.
+
+**The single page is 180 x 495 mm.** The height is computed from the rows rather than assumed and printed
+on every run. Thirteen panels at a size where the gate UMAPs, the nine global Feature UMAPs and the 42-column
+GSEA heatmap stay readable need 19.49 in; a 180 x 247 mm page gives 9.6 in. The figure is one sheet, as
+asked, but it is **two journal pages tall**; `--scale` shrinks every panel if it has to fit one. This is
+reported, not resolved: it is the user's call.
+
+**Four rendered inspections.** D1 the three designs; E1 the first assembly (the field was a painted grid
+over the UMAP; panel j had 0.12 in for six state rows; the GSEA colour bar sat on its own last columns);
+E2 the field on the cells and the missing-comparison grey; E3 j given a row of its own with the violins
+beside it, and the GSEA note clear of its rotated labels; E4 the slide plots centred in their boxes.
+
+**The deck: `Progress_report2026_1229_fig4_ltl331_v5.pptx`, 28 slides, six of them LTL331.** Written under a
+new name because the previous file was open. Seventeen plots, each rendered again at its slide size and
+inserted as its own picture; the script reopens the saved file and asserts the count per slide
+(3 / 2 / 3 / 2 / 4 / 3).
+
+| slide | content |
+|---|---|
+| 23 | a design, b joint UMAP, the eight collections |
+| 24 | c the fourteen gate UMAPs, d the alluvial |
+| 25 | e state rejection, f state mass, g the transport matrices |
+| 26 | h the nine global Feature UMAPs, m the global GSEA heatmap |
+| 27 | i the focal population and its two gates, j its incoming and outgoing mass, l the programme violins |
+| 28 | k the local rejected fraction, and six markers / programmes retained vs rejected |
+
+**Unchanged and checked unchanged.** 51,726 cells, 8 collections, 7 adjacent-pair fits,
+`ranknm512-expected|none|scale|cos|pca50`, W_full, symmetric-min MNN gate, ConfidenceOT-UOT, M4-E, eps 0.1,
+lambda 1, the existing within-side split null. The rejection drawn in k and l is the **source side of
+12 -> 16** throughout; the 8 -> 12 gate is a separate decision and the two are never merged, which the panel
+says on its own face.
+
 ### 8.9 Figure 3 with the authors' fibroblast subtypes, and the complete supplementary set (2026-12-28)
 
 User request 2026-12-28 (complete cell-type reporting, heart / library robustness, no merged 'other fib.'). Code

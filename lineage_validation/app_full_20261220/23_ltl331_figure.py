@@ -523,7 +523,9 @@ def panel_f(sh, gsea, x, y, cw, rh, nsets=12):
     M, F, G = gsea_matrix(gsea, nsets=nsets)
     ax = sh.ax(x, y, cw * M.shape[1], rh * M.shape[0])
     v = np.nanmax(np.abs(M.to_numpy())) if M.size else 1.0
-    im = ax.imshow(M.to_numpy(), cmap="RdBu_r", vmin=-v, vmax=v, aspect="auto")
+    # a comparison that does not exist (that cluster has no cells on that side) must not read as NES ~ 0
+    cmap = plt.get_cmap("RdBu_r").copy(); cmap.set_bad(BG)
+    im = ax.imshow(np.ma.masked_invalid(M.to_numpy()), cmap=cmap, vmin=-v, vmax=v, aspect="auto")
     ax.set_xticks(range(M.shape[1])); ax.set_yticks(range(M.shape[0]))
     ax.set_xticklabels(list(M.columns), fontsize=st.FS_MIN, color=st.INK, rotation=90)
     ax.set_yticklabels([t.replace("HALLMARK_", "").replace("_", " ").title() for t in M.index],
