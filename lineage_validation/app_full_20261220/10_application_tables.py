@@ -151,6 +151,36 @@ def heart_of(library: str) -> str:
     return re.sub(r"(?<=\d)[abv]$", "", library)
 
 
+# The authors' 18 clusters grouped into the eight states panels b-g use. This is a verbatim copy of
+# STATE_MAP in 22_ltl331_annotation_check.py, which quotes the sentence of Sar et al., bioRxiv
+# 2025.04.25.650369v2 that defines each group; `check_state_map` below refuses to run if the two drift
+# apart. Nothing here decides the grouping - it is read from that file's authority.
+LTL331_STATE_MAP = {
+    11: "AR-high PRAD", 15: "AR-high PRAD",
+    0: "AR-low PRAD", 2: "AR-low PRAD", 5: "AR-low PRAD", 8: "AR-low PRAD",
+    12: "AR-low PRAD", 16: "AR-low PRAD",
+    4: "pre / early EMT", 6: "pre / early EMT",
+    17: "intermediate EMT / stem",
+    10: "NEPC ASCL1+", 13: "early NEPC ASCL1-", 7: "terminal NEPC ASCL1-",
+    1: "other NEPC ASCL1-", 3: "other NEPC ASCL1-", 9: "other NEPC ASCL1-", 14: "other NEPC ASCL1-",
+}
+
+
+def check_state_map() -> None:
+    """Fail loudly if the copy above has drifted from 22_'s, which is the one checked against the paper."""
+    import importlib.util
+    src = Path(__file__).resolve().parent / "22_ltl331_annotation_check.py"
+    if not src.exists():
+        print("22_ltl331_annotation_check.py not beside this file; state map not cross-checked", flush=True)
+        return
+    spec = importlib.util.spec_from_file_location("_a22", src)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    assert m.STATE_MAP == LTL331_STATE_MAP, "LTL331_STATE_MAP differs from 22_ltl331_annotation_check.STATE_MAP"
+    print(f"state map cross-checked against 22_: {len(LTL331_STATE_MAP)} clusters, "
+          f"{len(set(LTL331_STATE_MAP.values()))} states", flush=True)
+
+
 DATASETS = {
     "zebrafish": dict(
         ot="zebrafish", manifest="zebrafish",
@@ -172,6 +202,9 @@ DATASETS = {
         # seurat_clusters first: the authors' 18 states (Sar et al.: AR-high PRAD 11/15, AR-low PRAD 0/2/4/5/6/8/12/16,
         # EMT / stem-like 17, NEPC 1/3/7/9/10/13/14); coarse_celltype's 'Basal' / 'Other' have no written definition
         id_col="cellid", labels=("seurat_clusters", "coarse_celltype"),
+        # "state" is the eight-state grouping of those clusters; it is not produced by default, it is
+        # asked for with --labels state so the cluster-level tables stay exactly as they were fitted
+        derived={"state": ("seurat_clusters", LTL331_STATE_MAP)},
         keep=("orig.ident", "timepoint", "phase_castration", "is_regrowth", "phase", "S_score", "G2M_score", "latent_time",
               "percent.mt", "nCount_RNA", "nFeature_RNA"),
         replicate=None, replicate_name="sample", mito_prefix="MT-", markers=PCA_MARKERS, orthologs=False),
@@ -383,6 +416,11 @@ def load_cells(cfg, manifest: Path):
     assert np.allclose(v[:5_000_000], np.round(v[:5_000_000])), "counts not integer"
     U.X = sp.csr_matrix(U.X, dtype=np.float32)
     U.obs["replicate"] = cfg["replicate"](U.obs) if cfg["replicate"] else U.obs["time"].astype(str)
+    for lab, (src, mapping) in cfg.get("derived", {}).items():
+        v = pd.to_numeric(U.obs[src], errors="coerce").astype("Int64")
+        U.obs[lab] = v.map(mapping).astype(str)
+        miss = sorted(set(v[U.obs[lab].eq("<NA>") | U.obs[lab].eq("nan")].dropna().unique()))
+        assert not miss, f"{lab}: no mapping for {src} {miss}"
     for lab in cfg["labels"]:
         U.obs[lab] = "all" if lab == "all" else norm_label(U.obs[lab])
     return U, checks
@@ -756,8 +794,21 @@ def main() -> None:
                    "05_franca_pdx_reference.py table; Schiebinger: WOT tutorial gene_sets.gmx)")
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--threads", type=int, default=16)
+    p.add_argument("--labels", help="comma-separated label columns to use instead of the dataset's own, "
+                   "e.g. --labels state. A derived label is built from the dataset's `derived` entry. "
+                   "Write to a separate --out: this changes which groupings deg and gsea produce, "
+                   "nothing else.")
     a = p.parse_args()
-    cfg = DATASETS[a.dataset]
+    cfg = dict(DATASETS[a.dataset])
+    if a.labels:
+        want = tuple(x.strip() for x in a.labels.split(",") if x.strip())
+        known = set(cfg["labels"]) | set(cfg.get("derived", {})) | {"all"}
+        bad = [w for w in want if w not in known]
+        assert not bad, f"unknown label(s) {bad}; this dataset has {sorted(known)}"
+        cfg["labels"] = want
+        print(f"labels overridden: {want}", flush=True)
+    if a.dataset == "ltl331" and "state" in cfg["labels"]:
+        check_state_map()
     {"cells": stage_cells, "deg": stage_deg, "gsea": stage_gsea, "links": stage_links, "clones": stage_clones}[a.stage](cfg, a)
 
 
