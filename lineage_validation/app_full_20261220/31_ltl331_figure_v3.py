@@ -111,9 +111,9 @@ def panel_e(sh, C, x, y, cw, rh, names=True):
                     clip_on=False)
         for j in range(len(SIDES)):
             if N[i, j] == 0:
-                continue                      # grey from set_bad: no cell of that state on that side
-            if M[i, j] == 0:
-                ax.text(j, i, "0", ha="center", va="center", fontsize=4.0, color=st.INK)
+                continue        # grey, from set_bad: no cell of that state on that side. A rejected
+                                # fraction of exactly 0 gets no mark either: white is 0 on this scale,
+                                # and the four entries that reach it hold 1, 1, 2 and 33 cells
             if N[i, j] < 30:
                 ax.add_patch(Rectangle((j - 0.5, i - 0.5), 1, 1, facecolor="none", edgecolor=st.RULE,
                                        lw=0.35, linestyle=(0, (1.2, 1.0))))
@@ -277,7 +277,7 @@ def panel_j(sh, inzoom, g, zb, x, y, s, gap):
 
 
 # ---------------------------------------------------------------- l: programmes, retained vs rejected
-def panel_l(sh, g, x, y, w, h):
+def panel_l(sh, g, x, y, w, h, show_or=True):
     """The distributions the contrast is actually made of, with the adjusted odds ratio printed on each:
     the point of the panel is that the separation is real and small."""
     D = pd.read_csv(ASSESS / "focal_adjusted_effects.tsv", sep="\t").set_index("term")
@@ -294,6 +294,8 @@ def panel_l(sh, g, x, y, w, h):
                 b.set_facecolor(c_); b.set_alpha(0.85); b.set_linewidth(0)
             ax.plot([i + off - 0.09, i + off + 0.09], [np.median(v[m])] * 2, color="white", lw=0.7,
                     zorder=3)
+        if not show_or:
+            continue
         orr, p = D.loc[name, "or_adj"], D.loc[name, "p_adj"]
         # inside the axes: above it is where the axes title goes
         ax.text(i, 0.985, f"OR {orr:.2f}{'' if p < 0.05 else ' n.s.'}", transform=ax.get_xaxis_transform(),
@@ -472,7 +474,7 @@ def slides(out, C, flows, fits, links, box, S, g, zb):
     for i, kind in enumerate(vorder):
         kv.scatter([0.05], [0.86 - i * 0.26], s=16, c=vstyle[kind][0], linewidths=0)
         kv.text(0.13, 0.86 - i * 0.26, kind, va="center", fontsize=st.FS_LEGEND, color=st.INK)
-    panel_l(sh, g, 7.00, y + 0.40, 4.00, kh)
+    panel_l(sh, g, 7.00, y + 0.40, 4.00, kh, show_or=False)
     sh.fig.axes[-1].set_title("")
     sh.panel("l", 6.30, t); ttl(sh, 6.46, t, "programme scores of the same cells")
     print(f"  slide5 spare {cur[0]:.2f} in"); assert cur[0] > -0.02, cur[0]
