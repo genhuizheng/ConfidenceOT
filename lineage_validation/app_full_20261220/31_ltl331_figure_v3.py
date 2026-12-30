@@ -278,35 +278,53 @@ def panel_j(sh, inzoom, g, zb, x, y, s, gap):
 
 # ---------------------------------------------------------------- l: programmes, retained vs rejected
 def panel_l(sh, g, x, y, w, h, show_or=True):
-    """The adjusted p value of each programme, as -log10, beside the effect size it belongs to.
+    """The distributions the contrast is made of, with the significance of the adjusted test above each
+    pair and the effect size below it.
 
-    A p value at n = 11,062 is not a measure of size: every one of these terms would be significant on a
-    difference far too small to see. So the bar is the evidence against no association and the number at
-    its end is the effect - the depth-matched AUROC - and the panel is read as the pair."""
+    Stars use the usual convention on the **depth-adjusted** p from
+    `rejected ~ programme + log10 counts + log10 genes + mito`: *** < 0.001, ** < 0.01, * < 0.05, ns above.
+    At n = 11,062 a star is cheap - Proliferation earns *** on a depth-matched AUROC of 0.45 - so the
+    matched AUROC is printed under every programme and the panel is read as the pair, never the stars
+    alone."""
     D = pd.read_csv(ASSESS / "focal_adjusted_effects.tsv", sep="\t").set_index("term")
     M = pd.read_csv(ASSESS / "focal_depth_matched.tsv", sep="\t").set_index("term")
-    shown = ["PRAD", "AD", "Epithelial", "Luminal", "EMT", "Proliferation", "NE", "Neuroendocrine"]
+    shown = ["PRAD", "AD", "NE", "Neuroendocrine"]
+    rej = (~g[f"retained__{FWD[0]}__{FWD[1]}"].astype(bool)).to_numpy()
     ax = sh.ax(x, y, w, h)
-    yy = np.arange(len(shown))[::-1]
-    nlp = [-np.log10(max(D.loc[n, "p_adj"], 1e-300)) for n in shown]
-    up = [D.loc[n, "or_adj"] > 1 for n in shown]
-    ax.barh(yy, nlp, color=[REJ if u else RET for u in up], height=0.66, lw=0)
-    ax.axvline(-np.log10(0.05), color=st.RULE, lw=st.LW_REF, linestyle=(0, (2, 1.6)))
-    xmax = max(nlp) * 1.38
-    ax.set_xlim(0, xmax)
-    for i, n in enumerate(shown):
-        ax.text(nlp[i] + xmax * 0.02, yy[i], f"{M.loc[n, 'auroc_matched']:.2f}", va="center",
-                fontsize=st.FS_MIN, color=st.INK)
-    ax.set_yticks(yy); ax.set_yticklabels(shown, fontsize=st.FS_MIN)
-    ax.tick_params(axis="y", length=0, pad=1)
-    ax.tick_params(axis="x", labelsize=st.FS_MIN, length=1.6, color=st.RULE, labelcolor=st.INK)
-    ax.set_xlabel("\u2212log10 p, adjusted for depth and mito", fontsize=st.FS_AXLAB, labelpad=1)
-    for s2 in ("top", "right", "left"):
+    lo, hi = np.inf, -np.inf
+    for i, name in enumerate(shown):
+        v = g[G.PROG[name]].to_numpy()
+        lo, hi = min(lo, v.min()), max(hi, v.max())
+        for m, c_, off in ((~rej, RET, -0.18), (rej, REJ, 0.18)):
+            parts = ax.violinplot([v[m]], positions=[i + off], widths=0.32, showextrema=False)
+            for b in parts["bodies"]:
+                b.set_facecolor(c_); b.set_alpha(0.85); b.set_linewidth(0)
+            ax.plot([i + off - 0.09, i + off + 0.09], [np.median(v[m])] * 2, color="white", lw=0.8,
+                    zorder=3)
+    span = hi - lo
+    ax.set_ylim(lo - 0.04 * span, hi + 0.20 * span)
+    for i, name in enumerate(shown):
+        pv = D.loc[name, "p_adj"]
+        star = "***" if pv < 1e-3 else "**" if pv < 1e-2 else "*" if pv < 0.05 else "ns"
+        yb = hi + 0.07 * span
+        ax.plot([i - 0.18, i - 0.18, i + 0.18, i + 0.18], [yb, yb + 0.02 * span, yb + 0.02 * span, yb],
+                color=st.RULE, lw=st.LW_AXIS, clip_on=False)
+        ax.text(i, yb + 0.035 * span, star, ha="center", va="bottom",
+                fontsize=st.FS_SUB if star != "ns" else st.FS_MIN,
+                color=st.INK if star != "ns" else st.RULE)
+    ax.set_xticks(range(len(shown)))
+    ax.set_xticklabels([f"{n}\n{M.loc[n, 'auroc_matched']:.2f}" for n in shown], fontsize=st.FS_MIN,
+                       linespacing=1.3)
+    ax.tick_params(axis="x", length=0, pad=1)
+    ax.tick_params(axis="y", labelsize=st.FS_MIN, length=1.4, color=st.RULE, labelcolor=st.INK)
+    ax.set_ylabel("programme score", fontsize=st.FS_AXLAB, labelpad=1)
+    for s2 in ("top", "right"):
         ax.spines[s2].set_visible(False)
-    ax.spines["bottom"].set_linewidth(st.LW_AXIS); ax.spines["bottom"].set_color(st.RULE)
+    for s2 in ("left", "bottom"):
+        ax.spines[s2].set_linewidth(st.LW_AXIS); ax.spines[s2].set_color(st.RULE)
     T = D.loc[shown].join(M[["auroc_all", "auroc_matched"]])
-    T["minus_log10_p_adj"] = nlp
-    T["higher_in_rejected"] = up
+    T["stars_on_p_adj"] = ["***" if q < 1e-3 else "**" if q < 1e-2 else "*" if q < 0.05 else "ns"
+                           for q in T.p_adj]
     return T
 
 

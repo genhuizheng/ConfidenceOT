@@ -2142,8 +2142,11 @@ with the two gates crossed per cell. **(i)** Its own retained-to-retained mass, 
 16 weeks, as absolute mass with the conditional share printed. **(j)** The same cells and region, AR axis
 then NE. **(k)** Rejected versus retained inside author cluster 0 at 12 weeks as the source of 12 to 16
 weeks (8,466 versus 1,316 cells), Wilcoxon with BH; **all 105 ribosomal and mitochondrial genes are kept
-and marked, nothing was removed**. **(l)** Adjusted p value per programme with the depth-matched AUROC at
-the end of each bar. The matching is 1:1 on log10 total counts within 0.05 dex, a caliper chosen here
+and marked, nothing was removed**. **(l)** Programme score of the same cells, retained in grey against rejected in red, with the
+significance of the **depth-adjusted** test above each pair (*** p < 0.001, ** < 0.01, * < 0.05, ns above;
+the p is from `rejected ~ programme + log10 counts + log10 genes + mito`) and the depth-matched AUROC
+under each programme. **A star is cheap at n = 11,062**: Proliferation reaches *** on a matched AUROC of
+0.45, so the pair is what is read, never the stars alone. The matching is 1:1 on log10 total counts within 0.05 dex, a caliper chosen here
 rather than taken from a source: it changes nothing, because the 2,036 retained cells bind before the
 caliper does (0.01 to 0.20 dex all give 2,036 pairs and PRAD 0.598-0.599). The greedy matching order
 moves it more than the caliper: over three seeds PRAD is 0.584-0.599, so read these as 0.59 +/- 0.01. **Every cell-level contrast here is exploratory: one tumour per collection means
