@@ -2103,7 +2103,11 @@ panel e: white is already zero on that scale and grey is already "no cell", and 
 reach exactly zero hold 1, 1, 2 and 33 cells, so the mark drew the eye to the thinnest numbers on the
 panel. The slide keeps no odds ratios either - a term that needs a sentence has no room on a slide.
 
-**2. Panel l is p values instead of violins**, at the user's suggestion. The violins showed distributions
+**2. Panel l is p values instead of violins**, at the user's suggestion. *(Reversed later the same
+day, at the user's request: panel l is violins again, with significance brackets from the same adjusted
+p. The matched AUROC printed under each bar went with the bars and is now reported in the supplement and
+in the technical disclosure below. The reasoning in this paragraph still holds and is why the AUROC is
+reported at all.)* The violins showed distributions
 that overlap almost completely, which is honest but unreadable. The bar is now -log10 of the adjusted p
 from `rejected ~ programme + log10 counts + log10 genes + mito`, red where the programme is higher in
 rejected cells and grey where it is lower, with the dashed line at p = 0.05.
@@ -2114,9 +2118,12 @@ the largest -log10 p, about 104, on a matched AUROC of **0.45** - a difference t
 very precisely. PRAD and AD, the two that matter, sit at -log10 p of 25 and 15 on matched AUROC 0.59 and
 0.57. The bar is the evidence against no association; the number is the association.
 
-#### Figure caption (v3)
+#### Figure caption (v4, two sheets)
 
-**ConfidenceOT on the LTL331 neuroendocrine transdifferentiation PDX (GSE297328).** All panels use the
+**ConfidenceOT on the LTL331 neuroendocrine transdifferentiation PDX (GSE297328).** The figure is two
+sheets at 180 mm width: **a-g** (180 x 247 mm) the global and state-level result, **h-l** (180 x 179 mm)
+the focal population. The split is a layout consequence of drawing every row at full width; no panel was
+dropped or moved to the supplement. All panels use the
 51,726 cells of the deposit with no subsampling, the frozen application configuration
 (`ranknm512-expected|none|scale|cos|pca50`, W_full coordinates, symmetric min MNN gate, ConfidenceOT-UOT
 M4-E, epsilon 0.1, lambda 1, within-side split null, acceptance 0.99) and one joint UMAP computed once
@@ -2138,12 +2145,13 @@ separately in the supplement. **(f)** Where each source state's own nominal mass
 by all seven pairs: retained to retained within the same state, retained to retained to other states,
 transported to a rejected partner, never transported. The four are a partition because no cell's
 transported mass exceeds its nominal 1/n, which was verified on all fourteen sides. **(g)** State to state
-mass, row-normalised, with each pair's absolute total printed above; **a red frame marks a total below
-0.10**, set before drawing, and the absolute matrices are in the supplement. **(h)** The focal population,
+mass, row-normalised, with each pair's absolute total printed above each matrix; the absolute matrices
+are in the supplement. **(h)** The focal population,
 AR-low PRAD at 12 weeks (11,062 cells), in the focal region of the same UMAP and in each of its two fits,
-with the two gates crossed per cell. **(i)** Its own retained-to-retained mass, in from 8 weeks and out to
-16 weeks, as absolute mass with the conditional share printed. **(i)** Its own retained-to-retained mass, in from 8 weeks and out to 16 weeks, as absolute mass with
-the conditional share printed, and the same cells and region for the AR axis then NE. **(j)** Rejected
+with the two gates crossed per cell. **(i)** Its own retained-to-retained mass, in from 8 weeks and out to 16 weeks, as absolute mass with
+the conditional share printed, then the same cells and region coloured for the AR axis (NKX3-1, AR,
+FOLH1, KLK3) and for NE (CHGA, SYP); the range under each is the 1st to 99th percentile within the focal
+cells, so CHGA's 0.0-0.0 means it is not detected in them. **(j)** Rejected
 versus retained inside author cluster 0 at 12 weeks as the source of 12 to 16 weeks (8,466 versus 1,316
 cells), Wilcoxon with BH; **all 105 ribosomal and mitochondrial genes are kept and marked, nothing was
 removed**. **(k)** Hallmark GSEA already computed for that same contrast, cell-level ranking, sets at
@@ -2185,7 +2193,8 @@ none of them hiding a row, since all 64 candidates are plotted in the supplement
 |---|---|---|
 | 300 cells; rejection in [0.10, 0.90]; active mass >= 0.05; \|AUROC - 0.5\| >= 0.10 | choosing the focal population | mine (28_) |
 | 0.05 dex | the depth-matching caliper | mine (30_) |
-| 30 cells; active mass < 0.10 | the dotted outline in e and the red frame in g | mine (9.6) |
+| 30 cells | the dotted outline in e | mine (9.6) |
+| ~~active mass < 0.10~~ | ~~the red frame in g~~ | **withdrawn 9.24**: a cutoff of mine, keyed nowhere, over a number every title already prints |
 
 **The caliper, the only one that moves a reported number, was tested rather than defended.** Matched pairs
 are 2,036 at every caliper from 0.01 to 0.20 dex, because the 2,036 retained cells bind before the caliper
@@ -2196,6 +2205,68 @@ is now in the caption.
 **Still open.** The prostate is the one icon in the project that is drawn rather than supplied. If an icon in the
 same style is produced for it, `26_cartoon_assets.py` takes any flat-colour PNG on a transparent ground and it
 drops straight in.
+
+### 9.24 Rebuilt as drawn axes at publication size, on two sheets (V19, 2026-12-29)
+
+User instruction: audit the rendering, then rebuild so the plots occupy the page; name the panels that
+were too small; at least three rendered inspections; the PowerPoint stays individually rendered and
+individually inserted plots.
+
+**The audit answered the wrong suspicion, which is itself the finding.** `31_ltl331_figure_v3.py` has no
+`imread`, no `Image.open`, no `imshow` of a picture, no `OffsetImage` and no `figimage`. Every panel is a
+`fig.add_axes` through `nbt_style.Sheet.ax`, panel a's illustration is `PathPatch` from
+`assets/cartoons.json`, and the only raster in the page is five `rasterized=True` scatter calls (the UMAP
+point clouds, deliberately, at 400 dpi). Nothing was ever pasted. The fault was the layout arithmetic:
+panel c placed seven columns of 0.262 in across 3.0 in of a 7.09 in page, so a third of the width was
+white.
+
+**Why the figure is now two sheets.** Filling 180 mm of width with the rows the figure has - fourteen gate
+UMAPs, seven 8 x 8 matrices, eight collections, six marker UMAPs - needs about 11.5 in of height. A
+180 x 247 mm page gives 9.6 in. The arithmetic was run twice (short by 2.43 in, then by 1.79 in after the
+UMAP aspect was corrected) before the page was split at the boundary the narrative already has:
+
+| sheet | size | panels |
+|---|---|---|
+| `Figure_ltl331_v4_global` | 7.09 x 9.72 in = 180 x 247 mm | a-g, the global and state-level result |
+| `Figure_ltl331_v4_focal`  | 7.09 x 7.04 in = 180 x 179 mm | h-l, the 12 wk AR-low PRAD population |
+
+Nothing was dropped and no panel was moved to the supplement. **This is an engineering consequence of
+filling the width, not an approved manuscript decision**: one page is still available at smaller panels.
+
+**Three structural fixes, now in the code.**
+
+| fix | before | after |
+|---|---|---|
+| `spread(n, size, span)` | gaps guessed per row | `(span - n*size)/(n-1)`, so a row provably reaches both margins |
+| UMAP aspect | square axes | the joint UMAP is 1.27 : 1 and the focal window 0.84 : 1; square axes wasted ~21% of each panel's height. New `panel_c_rect` for the gate grid |
+| cursor | `row(title_h, content_h)` | unchanged, but clearance for a panel's own axes title must sit inside `content_h`: raising `title_h` moves content down with it |
+
+**Seven rendered inspections (Y1-Y7), each at 400 dpi and read at full size.** Y1 row 1 collided and only
+six of eight collections were visible; Y2 filled every row but clipped panel a's note; Y3 fixed row 1; Y4
+over-grew e / f / g so d's time labels fell into its key and g's matrices touched; Y5 restored d and
+re-gapped g; Y6 fixed the colour-bar labels, which at `labelpad=1` sat on their own ticks; Y7 took the
+dead space out of sheet 2 and stopped the volcano's x = 0 line running up into empty headroom. V19 is Y7
+plus the g colour bar moved in from the page edge. The intermediate folders (N, R, W, X, Y: 118 MB) were
+deleted; V18 and V19 are kept.
+
+**Two things removed as unsourced.** The red frame on panel g marked `active_mass < 0.10` - a cutoff of
+mine, keyed nowhere, over a number printed in every matrix title (9.23 table amended). The GSEA key's
+circles were figure-fraction `Circle` patches, so they were ellipses on any non-square sheet; they are
+`Ellipse` with both axes in inches now.
+
+**The deck (`Progress_report2026_1229_fig4_ltl331.pptx`, 27 slides).** `31_ --what assets` renders each
+plot again at its own slide size, `enlarge(scale=1.55, floor=9.0)` grows every label, and `32_` inserts
+each file as its own picture; the script reopens the saved file and asserts the picture count per slide
+(3 / 2 / 3 / 4 / 3). At 9 pt type four plots no longer fitted their boxes and were rebuilt rather than
+shrunk: panel a now spans the full slide width (its station captions were clipped at the left edge), the
+eight collections go two rows of four, panel f's key moved under its bars, and the crossed-gate panel
+wraps its title and keys in one column. Slides were checked by compositing the manifest's own positions
+onto a 13.333 x 7.5 in canvas.
+
+**Unchanged, and checked unchanged.** 51,726 cells, 8 collections, 7 adjacent-pair fits,
+`ranknm512-expected|none|scale|cos|pca50`, W_full, symmetric-min MNN gate, ConfidenceOT-UOT, M4-E,
+eps 0.1, lambda 1, the existing within-side split null. No OT was rerun and no number recomputed; the
+source-data tables under `V19/source_data/` are written by the same calls that draw the panels.
 
 ### 8.9 Figure 3 with the authors' fibroblast subtypes, and the complete supplementary set (2026-12-28)
 

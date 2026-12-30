@@ -247,7 +247,7 @@ def panel_focal_umap(sh, C, g, box, x, y, s, gap):
 
 
 # ---------------------------------------------------------------- i: the two gates crossed
-def panel_cross(sh, g, x, y, w, h):
+def panel_cross(sh, g, x, y, w, h, cols=2, wrap=False):
     ax = sh.ax(x, y, w, h); blank(ax)
     n = len(g)
     cnt = g.cat.value_counts()
@@ -262,11 +262,12 @@ def panel_cross(sh, g, x, y, w, h):
             ax.text(left + v / 2, 0.71, f"{100 * v:.0f}%", ha="center", va="center", fontsize=st.FS_MIN,
                     color="white")
         left += v
-    ax.text(0, 0.90, f"{n:,} cells of {FOCAL_STATE} at {TLAB[FOCAL_TIME]}, by the two gates",
+    sep = "\n" if wrap else " "
+    ax.text(0, 0.90, f"{n:,} cells of {FOCAL_STATE} at {TLAB[FOCAL_TIME]},{sep}by the two gates",
             fontsize=st.FS_SUB, color=st.INK, va="bottom")
     for i, c in enumerate(CATS):
-        xx = 0.02 + (i % 2) * 0.50
-        yy = 0.38 - (i // 2) * 0.17
+        xx = 0.02 + (i % cols) * (0.50 if cols > 1 else 0.0)
+        yy = (0.38 - (i // 2) * 0.17) if cols > 1 else (0.44 - i * 0.12)
         ax.add_patch(Rectangle((xx, yy), 0.035, 0.10, facecolor=CATCOL[c], lw=0))
         ax.text(xx + 0.05, yy + 0.05, f"{c}  {cnt.get(c, 0):,}", va="center", fontsize=st.FS_MIN,
                 color=st.INK)
@@ -470,8 +471,11 @@ def panel_volcano(sh, x, y, w, h, label_n=9):
         c_, sz = style[kind]
         ax.scatter(q.log2fc, q.nlp, s=sz, c=c_, linewidths=0, rasterized=(kind == "other"),
                    zorder=3 if sz > 5 else 2)
-    for _, r in d[d.kind.isin(("AR axis", "NE"))].iterrows():
-        ax.annotate(r.gene, (r.log2fc, r.nlp), textcoords="offset points", xytext=(3, 2),
+    # labelled genes sit on top of one another where two sit at the same point (KLK3 and TMPRSS2);
+    # alternate the offset so both stay readable. Positions are unchanged.
+    for i, (_, r) in enumerate(d[d.kind.isin(("AR axis", "NE"))].sort_values("log2fc").iterrows()):
+        ax.annotate(r.gene, (r.log2fc, r.nlp), textcoords="offset points",
+                    xytext=(3, 2) if i % 2 == 0 else (3, -6),
                     fontsize=4.4, color=st.INK, zorder=4)
     ax.axvline(0, color=st.RULE, lw=st.LW_REF)
     ax.axhline(-np.log10(0.05), color=st.RULE, lw=st.LW_REF, linestyle=(0, (2, 1.6)))

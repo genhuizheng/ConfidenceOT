@@ -86,6 +86,31 @@ def key_d(sh, x, y, w, h, short=False):
     return ax
 
 
+def panel_c_rect(sh, C, box, x, y, w, h, gap):
+    """23_'s gate grid, but with the axes given the UMAP's own aspect instead of a square, and laid out on
+    a pitch that fills the page. Same data, same colours, same two independent gates per middle time."""
+    rows = []
+    for j, side in enumerate(("source", "target")):
+        for i, (k, _, ts, tt) in enumerate(PAIRS):
+            tpt = ts if side == "source" else tt
+            col = f"retained__{k}__{side}"
+            ax = sh.ax(x + i * (w + gap), y - j * (h + 0.20), w, h)
+            v = C[col].to_numpy()
+            m = ~pd.isna(v)
+            cols = np.where(np.where(m, v, False).astype(bool), RET, REJ)
+            umap(ax, C, box, cols, s=0.20, bg=~m)
+            rej = int((~v[m].astype(bool)).sum()); tot = int(m.sum())
+            ax.set_title(f"{F.TLAB[tpt]}  {100 * rej / tot:.0f}% rej", fontsize=4.6, color=st.INK, pad=1.2)
+            rows.append({"pair": k, "side": side, "time": tpt, "cells": tot, "rejected": rej,
+                         "rejected_fraction": rej / tot})
+        sh.text(x - 0.13, y - j * (h + 0.20) + h / 2, side, fontsize=st.FS_MIN, color=st.INK,
+                rotation=90, ha="center", va="center")
+    for i, (k, _, _, _) in enumerate(PAIRS):
+        sh.text(x + i * (w + gap) + w / 2, y + h + 0.13, PSHORT[k], fontsize=st.FS_SUB, color=st.INK,
+                ha="center")
+    return pd.DataFrame(rows)
+
+
 # ---------------------------------------------------------------- e: rejection per state, with names
 def panel_e(sh, C, x, y, cw, rh, names=True):
     M = np.full((len(STATES), len(SIDES)), np.nan)
@@ -193,8 +218,6 @@ def panel_g(sh, fits, flows, x, y, cw, gap):
             s2.set_linewidth(st.LW_AXIS); s2.set_color(st.RULE)
         am = fits[k]["active_mass"]
         ax.set_title(f"{PSHORT[k]}\nmass {am:.3f}", fontsize=4.6, color=st.INK, pad=2.2, linespacing=1.2)
-        if am < 0.10:
-            ax.add_patch(Rectangle((-0.5, -0.5), n, n, facecolor="none", edgecolor=REJ, lw=0.8, zorder=5))
     return im
 
 
@@ -223,24 +246,26 @@ def panel_gsea(sh, gsea, x, y, cw, rh, fdr=0.05, dscale=1.0, fs=None):
     return g.loc[terms].reset_index()
 
 
-def gsea_key(sh, x, y, dscale=1.0, fs=None, dy=0.085):
+def gsea_key(sh, x, y, dscale=1.0, fs=None, dy=0.085, lx=0.34):
     """The dot key, in inches on the sheet: area for |NES|, then the three colour and fill meanings."""
-    from matplotlib.patches import Circle as _C
+    from matplotlib.patches import Ellipse as _E   # a figure-fraction circle is an ellipse on a
+    #                                                   non-square sheet; give it both axes in inches
     fs = fs or st.FS_MIN
     sh.text(x, y, "|NES|", fontsize=fs, color=st.INK, va="center")
     step = 0.30 * (1 + 0.5 * (dscale > 1))
     for i, v in enumerate((1.5, 2.0, 2.5)):
         r = np.sqrt(((v * 2.4) ** 1.7) * dscale) / 72 / 2
-        cx = x + 0.34 + i * step
-        sh.fig.patches.append(_C((cx / sh.W, y / sh.H), radius=r / sh.W, transform=sh.fig.transFigure,
-                                 facecolor="white", edgecolor=st.INK, lw=0.5))
+        cx = x + lx + i * step
+        sh.fig.patches.append(_E((cx / sh.W, y / sh.H), width=2 * r / sh.W, height=2 * r / sh.H,
+                                 transform=sh.fig.transFigure, facecolor="white", edgecolor=st.INK,
+                                 lw=0.5))
         sh.text(cx + r + 0.04, y, f"{v}", fontsize=fs, color=st.INK, va="center")
     for i, (c, t, filled) in enumerate(((REJ, "up in rejected", True), (RET, "up in retained", True),
                                         (st.INK, "FDR \u2265 0.05", False))):
         yy = y - dy * (i + 1)
-        sh.fig.patches.append(_C(((x + 0.035) / sh.W, yy / sh.H), radius=0.026 / sh.W,
-                                 transform=sh.fig.transFigure, facecolor=c if filled else "white",
-                                 edgecolor=c, lw=0.5))
+        sh.fig.patches.append(_E(((x + 0.035) / sh.W, yy / sh.H), width=0.052 / sh.W,
+                                 height=0.052 / sh.H, transform=sh.fig.transFigure,
+                                 facecolor=c if filled else "white", edgecolor=c, lw=0.5))
         sh.text(x + 0.10, yy, t, fontsize=fs, color=st.INK, va="center")
 
 
@@ -252,12 +277,12 @@ def zoom_box(g, q=ZOOM_Q, pad=0.06):
     return (x0 - dx, x1 + dx, y0 - dy, y1 + dy)
 
 
-def panel_h(sh, C, g, zb, x, y, s, gap):
+def panel_h(sh, C, g, zb, x, y, s, hh, gap):
     inzoom = C[(C.umap1.between(zb[0], zb[1])) & (C.umap2.between(zb[2], zb[3]))]
     for i, (lab, col) in enumerate((("all cells here", None),
                                     (f"target of {PSHORT[BACK[0]]}", f"retained__{BACK[0]}__{BACK[1]}"),
                                     (f"source of {PSHORT[FWD[0]]}", f"retained__{FWD[0]}__{FWD[1]}"))):
-        ax = sh.ax(x + i * (s + gap), y, s, s); blank(ax)
+        ax = sh.ax(x + i * (s + gap), y, s, hh); blank(ax)
         ax.scatter(inzoom.umap1, inzoom.umap2, s=0.5, c=BG, linewidths=0, rasterized=True)
         if col is None:
             ax.scatter(g.umap1, g.umap2, s=0.5, c=SCOL[FOCAL_STATE], linewidths=0, rasterized=True)
@@ -302,10 +327,10 @@ def panel_i(sh, x, y, w, h):
 
 
 # ---------------------------------------------------------------- j: markers on the same region
-def panel_j(sh, inzoom, g, zb, x, y, s, gap):
+def panel_j(sh, inzoom, g, zb, x, y, s, hh, gap):
     rows = []
     for i, gn in enumerate(MARKERS):
-        ax = sh.ax(x + i * (s + gap), y, s, s); blank(ax)
+        ax = sh.ax(x + i * (s + gap), y, s, hh); blank(ax)
         v = g["expr__" + gn].to_numpy()
         lo, hi = np.percentile(v, [1, 99])
         ax.scatter(inzoom.umap1, inzoom.umap2, s=0.4, c=BG, linewidths=0, rasterized=True)
@@ -549,27 +574,28 @@ def slides(out, C, flows, fits, links, box, S, g, zb):
 # moved, resized or replaced in PowerPoint. Nothing is cropped and no composite sheet is made.
 #   name, slide, (left, top, width, height) on a 13.333 x 7.5 in slide, panel letter for the text box
 ASSETS = [
-    ("a_design",      1, (0.40, 0.95, 6.40, 2.60), "a"),
-    ("b_umap",        1, (7.05, 0.95, 5.70, 2.60), "b"),
-    ("b_collections", 1, (0.40, 3.85, 12.40, 1.70), ""),
-    ("c_gates",       2, (0.40, 0.90, 12.40, 3.00), "c"),
-    ("d_alluvial",    2, (0.40, 4.10, 12.40, 2.50), "d"),
-    ("e_rejection",   3, (0.40, 0.95, 5.70, 2.60), "e"),
-    ("f_mass",        3, (6.35, 0.95, 6.40, 2.60), "f"),
-    ("g_matrices",    3, (0.40, 3.90, 12.40, 2.30), "g"),
-    ("h_focal",       4, (0.40, 0.95, 5.10, 2.30), "h"),
-    ("h_crossed",     4, (5.70, 0.95, 3.50, 2.30), ""),
-    ("i_transport",   4, (9.40, 0.95, 3.35, 2.30), "i"),
-    ("i_markers",     4, (0.40, 3.60, 12.40, 2.10), ""),
-    ("j_volcano",     5, (0.40, 0.95, 4.40, 5.10), "j"),
-    ("k_gsea",        5, (5.00, 0.95, 4.30, 5.10), "k"),
-    ("l_violins",     5, (9.45, 0.95, 3.35, 5.10), "l"),
+    ("a_design",      1, (0.40, 0.88, 12.40, 2.20), "a"),
+    ("b_umap",        1, (0.40, 3.40, 5.90, 3.45), "b"),
+    ("b_collections", 1, (6.50, 3.40, 6.30, 3.45), ""),
+    ("c_gates",       2, (0.40, 0.88, 12.40, 3.10), "c"),
+    ("d_alluvial",    2, (0.40, 4.15, 12.40, 2.75), "d"),
+    ("e_rejection",   3, (0.40, 0.88, 5.60, 3.05), "e"),
+    ("f_mass",        3, (6.20, 0.88, 6.60, 3.05), "f"),
+    ("g_matrices",    3, (0.40, 4.25, 12.40, 2.45), "g"),
+    ("h_focal",       4, (0.40, 0.88, 4.60, 2.65), "h"),
+    ("h_crossed",     4, (5.20, 0.88, 2.95, 2.65), ""),
+    ("i_transport",   4, (8.40, 0.88, 4.40, 2.65), "i"),
+    ("i_markers",     4, (0.40, 3.80, 12.40, 3.05), ""),
+    ("j_volcano",     5, (0.40, 0.88, 4.40, 5.95), "j"),
+    ("k_gsea",        5, (5.00, 0.88, 4.15, 5.95), "k"),
+    ("l_violins",     5, (9.30, 0.88, 3.50, 5.95), "l"),
 ]
 
 
 def assets(out, C, flows, fits, gsea, box, S, g, zb):
     """Render every plot of the figure once more, each on its own sheet at its slide size."""
     adir = out / "assets"; adir.mkdir(parents=True, exist_ok=True)
+    ASPECT = (box[1] - box[0]) / (box[3] - box[2])
     inzoom = C[(C.umap1.between(zb[0], zb[1])) & (C.umap2.between(zb[2], zb[3]))]
     man = []
 
@@ -578,8 +604,10 @@ def assets(out, C, flows, fits, gsea, box, S, g, zb):
         if name == "a_design":
             F.panel_a(sh, C, 0.10, 0.10, w - 0.20, h - 0.20)
         elif name == "b_umap":
-            F.panel_b1(sh, C, box, 0.10, 0.10, h - 0.20, h - 0.20)
-            kb = sh.ax(h + 0.10, 0.18, w - h - 0.25, h - 0.36); blank(kb)
+            uh = min(h - 0.20, (w - 2.15) / ASPECT)
+            uw = uh * ASPECT
+            F.panel_b1(sh, C, box, 0.10, (h - uh) / 2, uw, uh)
+            kb = sh.ax(uw + 0.26, 0.18, w - uw - 0.34, h - 0.36); blank(kb)
             kb.set_xlim(0, 1); kb.set_ylim(0, 1)
             for i, s_ in enumerate(STATES):
                 kb.scatter([0.03], [0.95 - i * 0.090], s=16, c=SCOL[s_], linewidths=0)
@@ -588,7 +616,16 @@ def assets(out, C, flows, fits, gsea, box, S, g, zb):
                 kb.scatter([0.03], [0.18 - i * 0.075], s=16, c=c_, linewidths=0)
                 kb.text(0.09, 0.18 - i * 0.075, t_, va="center", fontsize=st.FS_LEGEND, color=st.INK)
         elif name == "b_collections":
-            F.panel_b2(sh, C, box, 0.18, 0.14, h - 0.46, (w - 0.36 - 8 * (h - 0.46)) / 7)
+            # two rows of four, each at the joint UMAP's own aspect: eight in one row would be a
+            # fifth of this width each, which is what made them unreadable on the slide.
+            cwv = (w - 0.30 - 3 * 0.16) / 4
+            chv = cwv / ASPECT
+            for i, t_ in enumerate(TIMES):
+                r_, c_ = divmod(i, 4)
+                ax = sh.ax(0.15 + c_ * (cwv + 0.16), h - 0.34 - (r_ + 1) * chv - r_ * 0.40, cwv, chv)
+                m_ = (C.time == t_).to_numpy()
+                umap(ax, C, box, C.state.map(SCOL).to_numpy(), s=0.25, bg=~m_)
+                ax.set_title(f"{F.TLAB[t_]}  n={m_.sum():,}", fontsize=st.FS_SUB, color=st.INK, pad=1.4)
         elif name == "c_gates":
             cs = (h - 0.70) / 2
             _plab, _tlab = F.PLAB, F.TLAB
@@ -598,52 +635,58 @@ def assets(out, C, flows, fits, gsea, box, S, g, zb):
             F.panel_c(sh, C, box, 0.34, 0.26 + cs + 0.30, cs, (w - 0.60 - 7 * cs) / 6)
             F.PLAB, F.TLAB = _plab, _tlab
         elif name == "d_alluvial":
-            F.panel_bars(sh, C, flows, S, 0.55, 0.78, w - 0.75, h - 1.00)
-            key_d(sh, 0.55, 0.10, w - 0.75, 0.52)
+            F.panel_bars(sh, C, flows, S, 0.55, 0.98, w - 0.75, h - 1.22)
+            key_d(sh, 0.55, 0.08, w - 0.75, 0.58)
         elif name == "e_rejection":
             eh = (h - 1.00) / len(STATES)
             im = panel_e(sh, C, 1.80, 0.90, (w - 2.40) / len(SIDES), eh)[0]
             ca = sh.ax(w - 0.44, 1.10, 0.07, h - 1.50)
             cb = plt.colorbar(im, cax=ca); cb.outline.set_visible(False)
             cb.ax.tick_params(labelsize=st.FS_MIN, length=1.6, color=st.RULE, labelcolor=st.INK)
-            cb.set_label("rejected", fontsize=st.FS_MIN, labelpad=2, color=st.INK)
+            cb.set_label("rejected", fontsize=st.FS_MIN, labelpad=10, color=st.INK)
         elif name == "f_mass":
-            fh = (h - 0.55) / len(STATES)
-            axn = sh.ax(0.10, 0.40, 1.50, fh * len(STATES)); blank(axn)
+            fh = (h - 1.30) / len(STATES)
+            axn = sh.ax(0.10, 1.00, 1.50, fh * len(STATES)); blank(axn)
             axn.set_xlim(0, 1); axn.set_ylim(len(STATES), 0)
             for i, s_ in enumerate(STATES):
                 axn.add_patch(Rectangle((0.88, i + 0.24), 0.10, 0.52, facecolor=SCOL[s_], lw=0))
                 axn.text(0.84, i + 0.5, SHORT[s_], ha="right", va="center", fontsize=st.FS_LEGEND,
                          color=st.INK)
-            panel_f(sh, C, flows, 1.66, 0.40, (w - 3.60) / len(PAIRS), fh)
-            kf = sh.ax(w - 1.84, 0.70, 1.76, fh * len(STATES) - 0.40); blank(kf)
+            panel_f(sh, C, flows, 1.66, 1.00, (w - 1.80) / len(PAIRS), fh)
+            kf = sh.ax(0.10, 0.06, w - 0.20, 0.56); blank(kf)
             kf.set_xlim(0, 1); kf.set_ylim(0, 1)
             for i, (c_, t_) in enumerate(((SCOL["AR-low PRAD"], "retained \u2192 retained, same state"),
                                           ("#B9C7CF", "retained \u2192 retained, other states"),
                                           (tint(REJ, 0.45), "partner rejected"),
                                           (BG, "never transported"))):
-                kf.add_patch(Rectangle((0.0, 0.78 - i * 0.17), 0.08, 0.10, facecolor=c_, lw=0))
-                kf.text(0.12, 0.83 - i * 0.17, t_, va="center", fontsize=st.FS_LEGEND, color=st.INK)
-            kf.text(0.0, 0.06, "each bar is that state's own nominal mass", fontsize=st.FS_MIN,
+                cx_, cy_ = (0.0 if i < 2 else 0.52), (0.80 - (i % 2) * 0.30)
+                kf.add_patch(Rectangle((cx_, cy_ - 0.11), 0.022, 0.22, facecolor=c_, lw=0))
+                kf.text(cx_ + 0.035, cy_, t_, va="center", fontsize=st.FS_LEGEND, color=st.INK)
+            kf.text(0.0, 0.08, "each bar is that state's own nominal mass", fontsize=st.FS_MIN,
                     color=st.INK)
         elif name == "g_matrices":
-            gc = (h - 0.80) / len(STATES)
+            gc = min((h - 0.80) / len(STATES), (w - 1.25 - 6 * 0.16) / (7 * len(STATES)))
             im = panel_g(sh, fits, flows, 0.40, 0.30, gc,
-                         (w - 1.60 - 7 * len(STATES) * gc) / 6)
-            ca = sh.ax(w - 0.50, 0.45, 0.07, h - 1.15)
+                         (w - 1.25 - 7 * len(STATES) * gc) / 6)
+            ca = sh.ax(w - 0.72, 0.45, 0.07, h - 1.15)
             cb = plt.colorbar(im, cax=ca); cb.outline.set_visible(False)
             cb.ax.tick_params(labelsize=st.FS_MIN, length=1.6, color=st.RULE, labelcolor=st.INK)
-            cb.set_label("share of row", fontsize=st.FS_MIN, labelpad=2, color=st.INK)
+            cb.set_label("share of row", fontsize=st.FS_MIN, labelpad=10, color=st.INK)
         elif name == "h_focal":
             fs = min((w - 0.50) / 3 - 0.14, h - 0.60)
-            panel_h(sh, C, g, zb, 0.18, 0.22, fs, 0.14)
+            panel_h(sh, C, g, zb, 0.18, 0.22, fs, fs, 0.14)
         elif name == "h_crossed":
-            G.panel_cross(sh, g, 0.12, 0.12, w - 0.24, h - 0.24)
+            G.panel_cross(sh, g, 0.12, 0.12, w - 0.24, h - 0.24, cols=1, wrap=True)
         elif name == "i_transport":
-            panel_i(sh, 1.10, 0.52, (w - 1.34) / 2, h - 0.92)
+            cwi = (w - 1.62 - 0.14) / 2
+            panel_i(sh, 1.62, 0.56, cwi, h - 1.00)
+            for ax in sh.fig.axes[-2:]:
+                ax.set_xlabel("")
+            sh.text(1.62 + cwi + 0.07, 0.20, "retained \u2192 retained mass", ha="center",
+                    fontsize=st.FS_MIN, color=st.INK)
         elif name == "i_markers":
             ms = min((w - 0.60) / 6 - 0.16, h - 0.60)
-            panel_j(sh, inzoom, g, zb, 0.30, 0.34, ms, 0.16)
+            panel_j(sh, inzoom, g, zb, 0.30, 0.34, ms, ms, 0.16)
         elif name == "j_volcano":
             G.panel_volcano(sh, 0.72, 0.58, w - 0.92, h - 0.90)
             sh.fig.axes[-1].set_title("")
@@ -658,7 +701,7 @@ def assets(out, C, flows, fits, gsea, box, S, g, zb):
                      & (gsea.value.astype(str) == str(FOCAL_CLUSTER)) & (gsea.level == "cells")
                      & (gsea.fdr < 0.05)).sum())
             panel_gsea(sh, gsea, w - 1.00, 0.92, 0.34, (h - 1.30) / n, dscale=3.2, fs=st.FS_LEGEND)
-            gsea_key(sh, 0.22, 0.56, dscale=3.2, fs=st.FS_LEGEND, dy=0.17)
+            gsea_key(sh, 0.22, 0.78, dscale=3.2, fs=st.FS_LEGEND, dy=0.21, lx=0.68)
         elif name == "l_violins":
             panel_l(sh, g, 0.72, 0.46, w - 0.90, h - 0.70)
         else:
@@ -704,158 +747,173 @@ def main() -> None:
         assets(out, C, flows, fits, gsea, box, S, g, zb)
         return
 
-    W, H = 7.09, 9.72
-    sh = st.Sheet(W, H)
+    # Two sheets, not one. Filling 180 mm of width with seven-pair rows (fourteen gate UMAPs, seven
+    # matrices) and six feature UMAPs needs about 11.5 in of height; a 180 x 247 mm page gives 9.6. One
+    # page can hold all twelve panels only by shrinking every plot, which is the fault being corrected.
+    # Split at the level boundary the narrative already has: the global and state-level result, then the
+    # focal population. Every panel is drawn into a newly allocated axes; nothing is pasted or rescaled.
+    L, Rr = 0.42, 7.00
+    SPAN = Rr - L
+    ASP = (box[1] - box[0]) / (box[3] - box[2])      # the joint UMAP's own width : height
+    ZASP = (zb[1] - zb[0]) / (zb[3] - zb[2])         # the focal window's
+
+    def spread(n, size, span=SPAN):
+        return (span - n * size) / (n - 1) if n > 1 else 0.0
 
     def ttl(*_a, **_k):
-        """The page carries no caption above a panel either: the letter and the panel, nothing else. What
-        those lines used to say - the ribbon is never rescaled, a middle collection carries two gates that
-        are never merged, the red frame is a total under 0.10, dotted is under 30 cells - is in the figure
-        caption in CELL_AUDIT, where a reader looks for it."""
-        return None
+        return None                                  # captions belong to the caption
 
-    cur = H - 0.10
-    GAP = 0.031
-    bands = []                      # (top, bottom) of each row, so the slide cutter need not measure
+    # ==================================================================== sheet 1: a-g, global and state
+    sh = st.Sheet(7.09, 9.72)
+    cur = [9.72 - 0.12]
+    GAP = 0.09
 
     def row(title_h, content_h):
-        nonlocal cur
-        t = cur - title_h
+        t = cur[0] - title_h
         y = t - content_h
-        bands.append((cur, y))
-        cur = y - GAP
+        cur[0] = y - GAP
         return t, y
 
-    # ================= Level I: the global landscape
-    t, y = row(0.14, 0.99)
-    F.panel_a(sh, C, 0.10, y - 0.06, 3.30, 1.05)
-    sh.panel("a", 0.02, t); ttl(sh, 0.15, t, "study design (schematic)")
-    F.panel_b1(sh, C, box, 3.64, y, 0.99, 0.99)
-    sh.panel("b", 3.54, t); ttl(sh, 3.66, t, "joint UMAP, all 51,726 cells")
-    kb = sh.ax(4.73, y + 0.02, 2.31, 0.95); blank(kb); kb.set_xlim(0, 1); kb.set_ylim(0, 1)
+    # a and the joint UMAP share the first row; the eight collections get a row of their own across the
+    # full width, which is the only way eight square-ish panels are legible.
+    r1 = 1.66                      # a's own height sets the row; the UMAP takes the aspect from there
+    bu = (r1 - 0.14) * ASP
+    t, y = row(0.16, r1)
+    F.panel_a(sh, C, 0.10, y + 0.38, 3.20, 1.28)     # 0.38 clears the state key below it
+    sh.panel("a", 0.02, t)
+    ks = sh.ax(0.16, y + 0.02, 3.00, 0.32); blank(ks); ks.set_xlim(0, 1); ks.set_ylim(0, 1)
     for i, s_ in enumerate(STATES):
-        kb.scatter([0.02], [0.96 - i * 0.092], s=9, c=SCOL[s_], linewidths=0)
-        kb.text(0.06, 0.96 - i * 0.092, SLAB[s_], va="center", fontsize=st.FS_MIN, color=st.INK)
+        ks.scatter([0.01 + (i % 4) * 0.252], [0.76 - (i // 4) * 0.46], s=11, c=SCOL[s_],
+                   linewidths=0)
+        ks.text(0.035 + (i % 4) * 0.252, 0.76 - (i // 4) * 0.46, SHORT[s_], va="center",
+                fontsize=4.6, color=st.INK)
+    F.panel_b1(sh, C, box, 3.42, y + 0.08, bu, r1 - 0.14)
+    sh.panel("b", 3.30, t)
+    kb = sh.ax(5.62, y + 0.20, 1.38, r1 - 0.34); blank(kb); kb.set_xlim(0, 1); kb.set_ylim(0, 1)
     for i, (c_, t_) in enumerate(((RET, "retained"), (REJ, "rejected"), (BG, "no cell / no mass"))):
-        kb.scatter([0.02], [0.18 - i * 0.068], s=9, c=c_, linewidths=0)
-        kb.text(0.06, 0.18 - i * 0.068, t_, va="center", fontsize=st.FS_MIN, color=st.INK)
+        kb.scatter([0.04], [0.90 - i * 0.14], s=11, c=c_, linewidths=0)
+        kb.text(0.12, 0.90 - i * 0.14, t_, va="center", fontsize=st.FS_MIN, color=st.INK)
 
-    t, y = row(0.12, 0.38 + 0.12)
-    F.panel_b2(sh, C, box, 0.22, y, 0.38, 0.22)
-    ttl(sh, 0.10, t, "one collection at a time; cells of other times in light grey", fs=st.FS_SUB)
+    bw = 0.72
+    t, y = row(0.13, bw / ASP + 0.24)
+    bg_ = spread(8, bw)
+    for i, tt in enumerate(TIMES):
+        ax = sh.ax(L + i * (bw + bg_), y, bw, bw / ASP)
+        m = (C.time == tt).to_numpy()
+        umap(ax, C, box, C.state.map(SCOL).to_numpy(), s=0.20, bg=~m)
+        ax.set_title(f"{TLAB[tt]}  {m.sum():,}", fontsize=st.FS_MIN, color=st.INK, pad=1.4)
 
-    cs = 0.262
-    t, y = row(0.14, 2 * cs + 0.17 + 0.24)
-    # 23_'s panel_c titles its columns with the long pair names and its facets with the long time names,
-    # both of which collide at this pitch. Short names for this call only; 23_ is left as it is.
+    cs = 0.68
+    ch = cs / ASP
+    t, y = row(0.16, 2 * ch + 0.40)
     _plab, _tlab = F.PLAB, F.TLAB
     F.PLAB = {k: PSHORT[k] for k in PSHORT}
     F.TLAB = {"w00": "pre", "w02": "2", "w04": "4", "w08": "8", "w12": "12", "w16": "16",
               "w20R": "20R", "w22R": "22R"}
-    Rt = F.panel_c(sh, C, box, 0.32, y + cs + 0.17, cs, 0.17)
+    Rt = panel_c_rect(sh, C, box, L + 0.18, y + ch + 0.24, cs, ch, spread(7, cs, SPAN - 0.18))
     F.PLAB, F.TLAB = _plab, _tlab
     Rt.to_csv(sd / "c_rejected_per_pair_side.tsv", sep="\t", index=False)
     sh.panel("c", 0.02, t)
-    ttl(sh, 0.18, t, "retained and rejected, every pair \u00d7 side")
 
-    # ================= Level II: state-specific correspondence
-    t, y = row(0.14, 0.58 + 0.24 + 0.10 + 0.22)     # 0.22 at the foot for d's two-line key
-    F.panel_bars(sh, C, flows, S, 0.52, y + 0.46, 6.30, 0.58)
-    key_d(sh, 0.52, y, 6.30, 0.20)
+    t, y = row(0.16, 0.86 + 0.26 + 0.36)
+    F.panel_bars(sh, C, flows, S, L + 0.18, y + 0.62, SPAN - 0.18, 0.86)
+    key_d(sh, L + 0.18, y + 0.04, SPAN - 0.18, 0.44)
     S.to_csv(sd / "d_side_composition.tsv", sep="\t", index=False)
     sh.panel("d", 0.02, t)
-    ttl(sh, 0.80, t, "composition of every fitted side; the ribbon is never rescaled")
 
-    eh = 0.062
-    t, y = row(0.17, len(STATES) * eh + 0.42)      # 0.42 below for the s/t row and the
-    ey = y + 0.42                                  # rotated pair labels
-    im_e, Te, Tn = panel_e(sh, C, 1.26, ey, 0.082, eh)
+    eh = 0.118
+    t, y = row(0.16, len(STATES) * eh + 0.52)
+    ey = y + 0.52
+    ecw = 0.122
+    im_e, Te, Tn = panel_e(sh, C, 1.46, ey, ecw, eh)
     Te.to_csv(sd / "e_rejection_state_by_side.tsv", sep="\t")
     Tn.to_csv(sd / "e_cells_state_by_side.tsv", sep="\t")
     sh.panel("e", 0.02, t)
-    ttl(sh, 0.15, t, "rejected fraction per state and side", fs=st.FS_SUB)
-    cax = sh.ax(2.52, ey + 0.04, 0.026, len(STATES) * eh - 0.08)
+    cax = sh.ax(1.46 + 14 * ecw + 0.09, ey + 0.08, 0.042, len(STATES) * eh - 0.16)
     cb = plt.colorbar(im_e, cax=cax); cb.outline.set_visible(False)
-    cb.ax.tick_params(labelsize=4.2, length=1.2, color=st.RULE, labelcolor=st.INK)
-    cb.set_label("rejected", fontsize=4.2, labelpad=1, color=st.INK)
-    Tf = panel_f(sh, C, flows, 3.00, ey, 0.40, eh)
+    cb.ax.tick_params(labelsize=st.FS_MIN, length=1.5, color=st.RULE, labelcolor=st.INK)
+    cb.set_label("rejected", fontsize=st.FS_MIN, labelpad=12, color=st.INK)
+    fx = 1.46 + 14 * ecw + 0.58
+    Tf = panel_f(sh, C, flows, fx, ey, (Rr - fx - 1.26) / len(PAIRS), eh)
     Tf.to_csv(sd / "f_mass_four_components.tsv", sep="\t", index=False)
-    sh.panel("f", 2.78, t)
-    ttl(sh, 3.00, t, "where each source state's nominal mass goes, all seven pairs", fs=st.FS_SUB)
-    kf = sh.ax(5.94, ey + 0.02, 1.10, len(STATES) * eh); blank(kf); kf.set_xlim(0, 1); kf.set_ylim(0, 1)
-    for i, (c_, t_) in enumerate(((SCOL["AR-low PRAD"], "retained \u2192 retained, same state"),
-                                  ("#B9C7CF", "retained \u2192 retained, other states"),
-                                  (tint(REJ, 0.45), "partner rejected"),
-                                  (BG, "never transported"))):
-        kf.add_patch(Rectangle((0.0, 0.80 - i * 0.22), 0.11, 0.13, facecolor=c_, lw=0))
-        kf.text(0.15, 0.865 - i * 0.22, t_, va="center", fontsize=4.4, color=st.INK)
-    kf.text(0.0, 0.03, "each bar is that state's own nominal mass", fontsize=4.2, color=st.INK)
+    sh.panel("f", fx - 0.14, t)
+    kf = sh.ax(Rr - 1.22, ey + 0.04, 1.22, len(STATES) * eh); blank(kf)
+    kf.set_xlim(0, 1); kf.set_ylim(0, 1)
+    for i, (c_, t_) in enumerate(((SCOL["AR-low PRAD"], "ret \u2192 ret, same state"),
+                                  ("#B9C7CF", "ret \u2192 ret, other states"),
+                                  (tint(REJ, 0.45), "partner rejected"), (BG, "never transported"))):
+        kf.add_patch(Rectangle((0.0, 0.74 - i * 0.18), 0.09, 0.11, facecolor=c_, lw=0))
+        kf.text(0.13, 0.795 - i * 0.18, t_, va="center", fontsize=st.FS_MIN, color=st.INK)
+    kf.text(0.0, 0.03, "each bar is that state's own nominal mass", fontsize=4.6, color=st.INK)
 
-    gc = 0.051
-    t, y = row(0.14, len(STATES) * gc + 0.26)
-    im_g = panel_g(sh, fits, flows, 0.46, y, gc, 0.21)
+    gc = 0.098
+    gw = len(STATES) * gc
+    t, y = row(0.16, gw + 0.40)
+    im_g = panel_g(sh, fits, flows, L + 0.14, y, gc, spread(7, gw, SPAN - 0.14 - 0.52))
     sh.panel("g", 0.02, t)
-    ttl(sh, 0.15, t, "state \u2192 state retained \u2192 retained mass, row-normalised, with each pair's total "
-                     "beside it \u00b7 red frame: total under 0.10 \u00b7 absolute matrices in the supplement")
-    ca = sh.ax(6.10, y + 0.02, 0.026, len(STATES) * gc - 0.04)
+    ca = sh.ax(Rr - 0.52, y + 0.05, 0.040, gw - 0.10)
     cbg = plt.colorbar(im_g, cax=ca); cbg.outline.set_visible(False)
-    cbg.ax.tick_params(labelsize=4.2, length=1.2, color=st.RULE, labelcolor=st.INK)
-    cbg.set_label("share of row", fontsize=4.2, labelpad=1, color=st.INK)
+    cbg.ax.tick_params(labelsize=st.FS_MIN, length=1.5, color=st.RULE, labelcolor=st.INK)
+    cbg.set_label("share of row", fontsize=st.FS_MIN, labelpad=12, color=st.INK)
+    assert cur[0] > 0.02, f"sheet 1 overflows: {cur[0]:.3f} in"
+    print(f"  sheet 1 (a-g): {cur[0]:.3f} in left")
+    sh.save(out, "Figure_ltl331_v4_global", dpi=400)
 
-    # ================= Level III: the focal population
-    fs = 0.54
-    t, y = row(0.15, fs + 0.24)
-    inzoom = panel_h(sh, C, g, zb, 0.32, y, fs, 0.07)
+    # ==================================================================== sheet 2: h-l, the focal population
+    sh = st.Sheet(7.09, 7.04)       # its own page; the limit is 9.72 and this leaves room
+    cur = [7.04 - 0.12]
+    GAP = 0.16
+
+    fw = 1.32
+    fh = fw / ZASP
+    t, y = row(0.17, fh + 0.34)
+    panel_h(sh, C, g, zb, L, y, fw, fh, 0.14)
     sh.panel("h", 0.02, t)
-    ttl(sh, 0.18, t, f"{SLAB[FOCAL_STATE]} at {TLAB[FOCAL_TIME]}, {len(g):,} cells \u00b7 its two fits")
-    cnt = G.panel_cross(sh, g, 2.12, y - 0.04, 1.54, fs + 0.22)
-    Ti = panel_i(sh, 4.86, y + 0.02, 0.98, fs - 0.02)
+    cnt = G.panel_cross(sh, g, 4.82, y + fh - 0.96, 2.18, 0.96)
+    Ti = panel_i(sh, 5.40, y, 0.74, fh - 0.98)
     Ti.to_csv(sd / "i_focal_transport.tsv", sep="\t")
-    sh.panel("i", 3.78, t)
-    ttl(sh, 3.90, t, "its own transport: mass and conditional share", fs=st.FS_SUB)
+    sh.panel("i", 4.68, t)
     pd.DataFrame({"cells": cnt}).to_csv(sd / "h_two_gates_crossed.tsv", sep="\t")
 
-    # ---- i continued: the focal population's markers, on the same region
-    ms = 0.295
-    t, y = row(0.13, ms + 0.26)
+    mw = 1.04
+    t, y = row(0.14, mw / ZASP + 0.28)
     Tj = panel_j(sh, C[(C.umap1.between(zb[0], zb[1])) & (C.umap2.between(zb[2], zb[3]))], g, zb,
-                 0.52, y + 0.12, ms, 0.06)
+                 L, y + 0.16, mw, mw / ZASP, spread(6, mw))
     Tj.to_csv(sd / "i_marker_ranges.tsv", sep="\t", index=False)
-    ttl(sh, 0.18, t, "the same cells, AR axis then NE")
 
-    # ---- j the volcano, k the hallmark GSEA of the same contrast, l the programme distributions
-    kh = 1.10
-    t, y = row(0.17, kh + 0.40)
-    y9 = y + 0.22
-    Dv, im_k, vstyle, vorder = G.panel_volcano(sh, 0.56, y9, 1.52, kh)
+    kh = 2.02
+    t, y = row(0.17, kh + 0.46)
+    y9 = y + 0.28
+    Dv, im_k, vstyle, vorder = G.panel_volcano(sh, L + 0.30, y9, 2.00, kh)
+    # the x = 0 reference line ran into the axes' headroom, where it reads as a stray tick
+    sh.fig.axes[-1].set_ylim(top=float(Dv.nlp.max()) * 1.03)
     sh.fig.axes[-1].set_title(f"cluster {FOCAL_CLUSTER}, {TLAB[FOCAL_TIME]}, source of {PSHORT[FWD[0]]}"
                               f"\n8,466 rejected vs 1,316 retained", fontsize=st.FS_SUB, color=st.INK,
-                              pad=2.0, linespacing=1.25)
+                              pad=2.4, linespacing=1.25)
     Dv.to_csv(sd / "j_de_volcano.tsv.gz", sep="\t", index=False)
     sh.panel("j", 0.02, t)
-    kv = sh.ax(0.64, y9 + kh - 0.30, 0.52, 0.28); blank(kv); kv.set_xlim(0, 1); kv.set_ylim(0, 1)
+    kv = sh.ax(L + 0.44, y9 + kh - 0.44, 0.80, 0.40); blank(kv); kv.set_xlim(0, 1); kv.set_ylim(0, 1)
     for i, kind in enumerate(vorder):
-        kv.scatter([0.06], [0.86 - i * 0.28], s=9, c=vstyle[kind][0], linewidths=0)
-        kv.text(0.16, 0.86 - i * 0.28, kind, va="center", fontsize=4.2, color=st.INK)
+        kv.scatter([0.05], [0.86 - i * 0.28], s=11, c=vstyle[kind][0], linewidths=0)
+        kv.text(0.13, 0.86 - i * 0.28, kind, va="center", fontsize=st.FS_MIN, color=st.INK)
 
-    Tg = panel_gsea(sh, gsea, 3.62, y9 + 0.02, 0.26, 0.062)
+    ng = int(((gsea.pair == FWD[0]) & (gsea.side == FWD[1]) & (gsea.label == "seurat_clusters")
+              & (gsea.value.astype(str) == str(FOCAL_CLUSTER)) & (gsea.level == "cells")
+              & (gsea.fdr < 0.05)).sum())
+    Tg = panel_gsea(sh, gsea, 4.46, y9 + 0.26, 0.34, (kh - 0.40) / ng, dscale=2.6, fs=st.FS_SUB)
     Tg.to_csv(sd / "k_gsea_focal.tsv", sep="\t", index=False)
-    sh.panel("k", 2.26, t)
-    gsea_key(sh, 3.98, y9 + 0.46)
+    sh.panel("k", 2.60, t)
+    gsea_key(sh, 2.76, y9 + 0.20, dscale=2.6, dy=0.15)
 
-    Tl = panel_l(sh, g, 5.28, y9 + 0.06, 1.46, kh - 0.14)
+    Tl = panel_l(sh, g, 5.14, y9 + 0.12, Rr - 5.14, kh - 0.24)
     Tl.to_csv(sd / "l_programmes.tsv", sep="\t")
-    sh.panel("l", 4.96, t)
+    sh.panel("l", 4.88, t)
+    assert cur[0] > 0.02, f"sheet 2 overflows: {cur[0]:.3f} in"
+    print(f"  sheet 2 (h-l): {cur[0]:.3f} in left \u00b7 UMAP aspect {ASP:.2f}, focal {ZASP:.2f}")
 
-    assert cur > 0.02, f"the page overflows: the cursor ended at {cur:.3f} in"
-    print(f"  layout: {cur:.3f} in left at the foot")
-
-    sh.save(out, "Figure_ltl331_v3", dpi=400)
+    sh.save(out, "Figure_ltl331_v4_focal", dpi=400)
     json.dump({"version": a.version, "cells": int(len(C)), "zoom_box": [float(v) for v in zb],
-               "page": [W, H],
-               "rows": [{"name": nm, "top": round(t_, 4), "bottom": round(b_, 4)}
-                        for nm, (t_, b_) in zip(["ab", "collections", "c", "d", "ef", "g", "hi", "j", "kl"],
-                                                bands)],
+               "pages": {"global": [7.09, 9.72], "focal": [7.09, 7.04]},
                "focal": {"time": FOCAL_TIME, "state": FOCAL_STATE, "cells": int(len(g)),
                          "categories": {k: int(v) for k, v in cnt.items()}},
                "levels": {"I": ["a", "b", "c"], "II": ["d", "e", "f", "g"],
