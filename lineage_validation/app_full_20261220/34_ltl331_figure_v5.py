@@ -117,9 +117,8 @@ def paired_grid(sh, inzoom, g, zb, items, x, y, cw, ch, gap, rowgap=0.30, labels
 
 
 def section(sh, y, label):
-    """A rule and three words, so the three parts of the argument are visible without reading the caption."""
-    ax = sh.ax(0.02, y, 7.05, 0.02); blank(ax); ax.set_xlim(0, 1); ax.set_ylim(0, 1)
-    ax.plot([0, 1], [0.5, 0.5], color=st.RULE, lw=0.6, solid_capstyle="butt")
+    """Three words at the left margin. No rule: the user asked for none, so the sections are set off by
+    the space around them and by the label alone."""
     sh.text(0.02, y + 0.12, label, fontsize=st.FS_TITLE, color=st.INK, va="center")
 
 
