@@ -278,41 +278,36 @@ def panel_j(sh, inzoom, g, zb, x, y, s, gap):
 
 # ---------------------------------------------------------------- l: programmes, retained vs rejected
 def panel_l(sh, g, x, y, w, h, show_or=True):
-    """The distributions the contrast is actually made of, with the adjusted odds ratio printed on each:
-    the point of the panel is that the separation is real and small."""
+    """The adjusted p value of each programme, as -log10, beside the effect size it belongs to.
+
+    A p value at n = 11,062 is not a measure of size: every one of these terms would be significant on a
+    difference far too small to see. So the bar is the evidence against no association and the number at
+    its end is the effect - the depth-matched AUROC - and the panel is read as the pair."""
     D = pd.read_csv(ASSESS / "focal_adjusted_effects.tsv", sep="\t").set_index("term")
     M = pd.read_csv(ASSESS / "focal_depth_matched.tsv", sep="\t").set_index("term")
-    shown = ["PRAD", "AD", "NE", "Neuroendocrine"]
-    rej = (~g[f"retained__{FWD[0]}__{FWD[1]}"].astype(bool)).to_numpy()
+    shown = ["PRAD", "AD", "Epithelial", "Luminal", "EMT", "Proliferation", "NE", "Neuroendocrine"]
     ax = sh.ax(x, y, w, h)
-    for i, name in enumerate(shown):
-        col = G.PROG[name]
-        v = g[col].to_numpy()
-        for j, (m, c_, off) in enumerate(((~rej, RET, -0.18), (rej, REJ, 0.18))):
-            parts = ax.violinplot([v[m]], positions=[i + off], widths=0.32, showextrema=False)
-            for b in parts["bodies"]:
-                b.set_facecolor(c_); b.set_alpha(0.85); b.set_linewidth(0)
-            ax.plot([i + off - 0.09, i + off + 0.09], [np.median(v[m])] * 2, color="white", lw=0.7,
-                    zorder=3)
-        if not show_or:
-            continue
-        orr, p = D.loc[name, "or_adj"], D.loc[name, "p_adj"]
-        # inside the axes: above it is where the axes title goes
-        ax.text(i, 0.985, f"OR {orr:.2f}{'' if p < 0.05 else ' n.s.'}", transform=ax.get_xaxis_transform(),
-                ha="center", va="top", fontsize=4.4, color=st.INK if p < 0.05 else st.RULE)
-    ax.set_xticks(range(len(shown)))
-    ax.set_xticklabels([f"{n}\n{M.loc[n, 'auroc_all']:.2f}\u2192{M.loc[n, 'auroc_matched']:.2f}"
-                        for n in shown], fontsize=4.6, linespacing=1.3)
-    ax.tick_params(axis="x", length=0, pad=1)
-    ax.tick_params(axis="y", labelsize=4.6, length=1.4, color=st.RULE, labelcolor=st.INK)
-    ax.set_ylabel("programme score", fontsize=st.FS_AXLAB, labelpad=1)
-    for s2 in ("top", "right"):
+    yy = np.arange(len(shown))[::-1]
+    nlp = [-np.log10(max(D.loc[n, "p_adj"], 1e-300)) for n in shown]
+    up = [D.loc[n, "or_adj"] > 1 for n in shown]
+    ax.barh(yy, nlp, color=[REJ if u else RET for u in up], height=0.66, lw=0)
+    ax.axvline(-np.log10(0.05), color=st.RULE, lw=st.LW_REF, linestyle=(0, (2, 1.6)))
+    xmax = max(nlp) * 1.38
+    ax.set_xlim(0, xmax)
+    for i, n in enumerate(shown):
+        ax.text(nlp[i] + xmax * 0.02, yy[i], f"{M.loc[n, 'auroc_matched']:.2f}", va="center",
+                fontsize=st.FS_MIN, color=st.INK)
+    ax.set_yticks(yy); ax.set_yticklabels(shown, fontsize=st.FS_MIN)
+    ax.tick_params(axis="y", length=0, pad=1)
+    ax.tick_params(axis="x", labelsize=st.FS_MIN, length=1.6, color=st.RULE, labelcolor=st.INK)
+    ax.set_xlabel("\u2212log10 p, adjusted for depth and mito", fontsize=st.FS_AXLAB, labelpad=1)
+    for s2 in ("top", "right", "left"):
         ax.spines[s2].set_visible(False)
-    for s2 in ("left", "bottom"):
-        ax.spines[s2].set_linewidth(st.LW_AXIS); ax.spines[s2].set_color(st.RULE)
-    ax.set_title("grey retained, red rejected \u00b7 OR adjusted for depth\nunder each: AUROC all cells "
-                 "\u2192 depth-matched", fontsize=st.FS_SUB, color=st.INK, pad=2.0, linespacing=1.3)
-    return D.loc[shown].join(M[["auroc_all", "auroc_matched"]])
+    ax.spines["bottom"].set_linewidth(st.LW_AXIS); ax.spines["bottom"].set_color(st.RULE)
+    T = D.loc[shown].join(M[["auroc_all", "auroc_matched"]])
+    T["minus_log10_p_adj"] = nlp
+    T["higher_in_rejected"] = up
+    return T
 
 
 # ---------------------------------------------------------------- the same panels, laid out for slides
@@ -474,7 +469,7 @@ def slides(out, C, flows, fits, links, box, S, g, zb):
     for i, kind in enumerate(vorder):
         kv.scatter([0.05], [0.86 - i * 0.26], s=16, c=vstyle[kind][0], linewidths=0)
         kv.text(0.13, 0.86 - i * 0.26, kind, va="center", fontsize=st.FS_LEGEND, color=st.INK)
-    panel_l(sh, g, 7.00, y + 0.40, 4.00, kh, show_or=False)
+    panel_l(sh, g, 7.00, y + 0.40, 4.00, kh)
     sh.fig.axes[-1].set_title("")
     sh.panel("l", 6.30, t); ttl(sh, 6.46, t, "programme scores of the same cells")
     print(f"  slide5 spare {cur[0]:.2f} in"); assert cur[0] > -0.02, cur[0]
@@ -514,6 +509,14 @@ def main() -> None:
 
     W, H = 7.09, 9.72
     sh = st.Sheet(W, H)
+
+    def ttl(*_a, **_k):
+        """The page carries no caption above a panel either: the letter and the panel, nothing else. What
+        those lines used to say - the ribbon is never rescaled, a middle collection carries two gates that
+        are never merged, the red frame is a total under 0.10, dotted is under 30 cells - is in the figure
+        caption in CELL_AUDIT, where a reader looks for it."""
+        return None
+
     cur = H - 0.10
     GAP = 0.035
     bands = []                      # (top, bottom) of each row, so the slide cutter need not measure
@@ -625,6 +628,8 @@ def main() -> None:
     kh = 0.86
     t, y = row(0.15, kh + 0.46)
     Dv, im_k, vstyle, vorder = G.panel_volcano(sh, 0.62, y + 0.20, 1.64, kh)
+    sh.fig.axes[-1].set_title(f"cluster {FOCAL_CLUSTER}, {TLAB[FOCAL_TIME]}, source of {PSHORT[FWD[0]]} "
+                              f"\u00b7 8,466 vs 1,316 cells", fontsize=st.FS_SUB, color=st.INK, pad=2.0)
     Dv.to_csv(sd / "k_de_volcano.tsv.gz", sep="\t", index=False)
     sh.panel("k", 0.02, t)
     kv = sh.ax(0.70, y + kh - 0.22, 0.52, 0.26); blank(kv); kv.set_xlim(0, 1); kv.set_ylim(0, 1)
@@ -635,13 +640,6 @@ def main() -> None:
     Tl.to_csv(sd / "l_programmes.tsv", sep="\t")
     sh.panel("l", 2.46, t)
     ttl(sh, 2.58, t, "programme scores of the same cells", fs=st.FS_SUB)
-    sh.text(4.86, y + kh + 0.10,
-            "One tumour per collection: no biological replicate, so every\n"
-            "cell-level contrast here is exploratory. After adjusting for\n"
-            "depth the AR-axis association holds but weakens (NKX3-1\n"
-            "AUROC 0.63\u21920.59) and the NE direction does not hold.\n"
-            "Full statistics in the supplement.",
-            fontsize=4.4, color=st.INK, va="top", linespacing=1.5)
     assert cur > 0.02, f"the page overflows: the cursor ended at {cur:.3f} in"
     print(f"  layout: {cur:.3f} in left at the foot")
 

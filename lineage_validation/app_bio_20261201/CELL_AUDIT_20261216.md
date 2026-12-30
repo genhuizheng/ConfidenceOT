@@ -2091,6 +2091,60 @@ Per the user's instruction, the earlier recommendation to move the application t
 as premature: LTL331's contribution is the characterisation of partial and asymmetric correspondence, and the
 manuscript decision comes after all applications are compared.
 
+### 9.22 No captions on the figure, and panel l reports p values (W10 / W11, 2026-12-29)
+
+Two user decisions, 2026-12-29.
+
+**1. The captions above the panels are gone, from the page as well as the slides.** `ttl` is shadowed
+inside both layout functions, so every row caption switches off in one place; the volcano's and the
+violins' own sentences go with them, and the paragraph of caveat that sat beside panel l is removed. What
+those lines said now lives in the caption below, where a reader looks for it. The "0" marks also go from
+panel e: white is already zero on that scale and grey is already "no cell", and the four entries that
+reach exactly zero hold 1, 1, 2 and 33 cells, so the mark drew the eye to the thinnest numbers on the
+panel. The slide keeps no odds ratios either - a term that needs a sentence has no room on a slide.
+
+**2. Panel l is p values instead of violins**, at the user's suggestion. The violins showed distributions
+that overlap almost completely, which is honest but unreadable. The bar is now -log10 of the adjusted p
+from `rejected ~ programme + log10 counts + log10 genes + mito`, red where the programme is higher in
+rejected cells and grey where it is lower, with the dashed line at p = 0.05.
+
+**The number at the end of each bar is the depth-matched AUROC, and it is there because the p value is
+not a measure of size.** At n = 11,062 the panel makes that impossible to miss: *Proliferation* has by far
+the largest -log10 p, about 104, on a matched AUROC of **0.45** - a difference too small to see, measured
+very precisely. PRAD and AD, the two that matter, sit at -log10 p of 25 and 15 on matched AUROC 0.59 and
+0.57. The bar is the evidence against no association; the number is the association.
+
+#### Figure caption (v3)
+
+**ConfidenceOT on the LTL331 neuroendocrine transdifferentiation PDX (GSE297328).** All panels use the
+51,726 cells of the deposit with no subsampling, the frozen application configuration
+(`ranknm512-expected|none|scale|cos|pca50`, W_full coordinates, symmetric min MNN gate, ConfidenceOT-UOT
+M4-E, epsilon 0.1, lambda 1, within-side split null, acceptance 0.99) and one joint UMAP computed once
+over all cells and reused. **(a)** Design, schematic; eight separately collected tumours, one per time
+point, so the series contains no biological replicate; the points are equally spaced and not to scale.
+**(b)** The joint UMAP by the authors' eight states (18 published clusters grouped per Sar et al.,
+bioRxiv 2025.04.25.650369v2), then one collection at a time. **(c)** Retained and rejected cells of all
+seven pairs on both sides; **a middle collection carries two independent gates, which are never merged**.
+**(d)** Composition of every fitted side, solid retained and hatched rejected; **ribbon thickness is the
+transported retained-to-retained mass itself and is never rescaled per pair** - the marginals are uniform,
+so a state's nominal mass is its share of that side's cells. **(e)** Rejected fraction of each state on
+each fitted side; grey is no cell of that state there, a dotted outline is fewer than 30 cells, s and t
+are the source and target sides. **(f)** Where each source state's own nominal mass goes, all eight states
+by all seven pairs: retained to retained within the same state, retained to retained to other states,
+transported to a rejected partner, never transported. The four are a partition because no cell's
+transported mass exceeds its nominal 1/n, which was verified on all fourteen sides. **(g)** State to state
+mass, row-normalised, with each pair's absolute total printed above; **a red frame marks a total below
+0.10**, set before drawing, and the absolute matrices are in the supplement. **(h)** The focal population,
+AR-low PRAD at 12 weeks (11,062 cells), in the focal region of the same UMAP and in each of its two fits,
+with the two gates crossed per cell. **(i)** Its own retained-to-retained mass, in from 8 weeks and out to
+16 weeks, as absolute mass with the conditional share printed. **(j)** The same cells and region, AR axis
+then NE. **(k)** Rejected versus retained inside author cluster 0 at 12 weeks as the source of 12 to 16
+weeks (8,466 versus 1,316 cells), Wilcoxon with BH; **all 105 ribosomal and mitochondrial genes are kept
+and marked, nothing was removed**. **(l)** Adjusted p value per programme with the depth-matched AUROC at
+the end of each bar. **Every cell-level contrast here is exploratory: one tumour per collection means
+cells are not biological replicates.** Rejection is a statement about correspondence in this geometry, not
+about cell death, and these are not observed transitions.
+
 **Still open.** The prostate is the one icon in the project that is drawn rather than supplied. If an icon in the
 same style is produced for it, `26_cartoon_assets.py` takes any flat-colour PNG on a transparent ground and it
 drops straight in.
