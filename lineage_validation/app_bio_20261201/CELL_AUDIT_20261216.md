@@ -2129,7 +2129,9 @@ seven pairs on both sides; **a middle collection carries two independent gates, 
 transported retained-to-retained mass itself and is never rescaled per pair** - the marginals are uniform,
 so a state's nominal mass is its share of that side's cells. **(e)** Rejected fraction of each state on
 each fitted side; grey is no cell of that state there, a dotted outline is fewer than 30 cells, s and t
-are the source and target sides. **(f)** Where each source state's own nominal mass goes, all eight states
+are the source and target sides. **The null for every rejection fraction in this figure is 1%**: the fit sets its
+rejection cost so that a side split against itself accepts at least 0.99 (`calibration` in `fit.json`),
+so 29.5% and 81.6% are 30 and 80 times the rate the gate rejects when there is nothing to reject. **(f)** Where each source state's own nominal mass goes, all eight states
 by all seven pairs: retained to retained within the same state, retained to retained to other states,
 transported to a rejected partner, never transported. The four are a partition because no cell's
 transported mass exceeds its nominal 1/n, which was verified on all fourteen sides. **(g)** State to state
@@ -2141,9 +2143,40 @@ with the two gates crossed per cell. **(i)** Its own retained-to-retained mass, 
 then NE. **(k)** Rejected versus retained inside author cluster 0 at 12 weeks as the source of 12 to 16
 weeks (8,466 versus 1,316 cells), Wilcoxon with BH; **all 105 ribosomal and mitochondrial genes are kept
 and marked, nothing was removed**. **(l)** Adjusted p value per programme with the depth-matched AUROC at
-the end of each bar. **Every cell-level contrast here is exploratory: one tumour per collection means
+the end of each bar. The matching is 1:1 on log10 total counts within 0.05 dex, a caliper chosen here
+rather than taken from a source: it changes nothing, because the 2,036 retained cells bind before the
+caliper does (0.01 to 0.20 dex all give 2,036 pairs and PRAD 0.598-0.599). The greedy matching order
+moves it more than the caliper: over three seeds PRAD is 0.584-0.599, so read these as 0.59 +/- 0.01. **Every cell-level contrast here is exploratory: one tumour per collection means
 cells are not biological replicates.** Rejection is a statement about correspondence in this geometry, not
 about cell death, and these are not observed transitions.
+
+### 9.23 Metric audit (user, /execution-fidelity, 2026-12-29)
+
+Every quantity reported for LTL331 is a standard one, and none was invented: the rejected fraction is the
+gate's own readout, active and total mass and the per-cell `mass_active` / `mass_all` are written by the
+fit, AUROC is rank AUROC against 0.5, the odds ratio is `exp(coef)` of a standardised term in a
+`statsmodels` logistic regression against 1, the p value is that model's Wald p, and the fold changes come
+from the project's existing Wilcoxon DE. No hand-rolled score appears anywhere.
+
+**The null that was missing.** The rejection fractions had never been reported against anything. The fit's
+`calibration` block sets the rejection cost so that **a side split against itself accepts at least 0.99**,
+so the null rejection rate is 1% by construction, and the figure's 29.5% and 81.6% are 30 and 80 times it.
+Added to the caption.
+
+**What is mine rather than sourced** - thresholds, not metrics, all fixed before the numbers were read and
+none of them hiding a row, since all 64 candidates are plotted in the supplement:
+
+| threshold | used for | source |
+|---|---|---|
+| 300 cells; rejection in [0.10, 0.90]; active mass >= 0.05; \|AUROC - 0.5\| >= 0.10 | choosing the focal population | mine (28_) |
+| 0.05 dex | the depth-matching caliper | mine (30_) |
+| 30 cells; active mass < 0.10 | the dotted outline in e and the red frame in g | mine (9.6) |
+
+**The caliper, the only one that moves a reported number, was tested rather than defended.** Matched pairs
+are 2,036 at every caliper from 0.01 to 0.20 dex, because the 2,036 retained cells bind before the caliper
+does, and PRAD stays at 0.598-0.599, NKX3-1 at 0.585-0.588. The greedy matching **order** matters more:
+over three seeds PRAD is 0.584-0.599. So the depth-matched AUROCs should be read as 0.59 +/- 0.01, which
+is now in the caption.
 
 **Still open.** The prostate is the one icon in the project that is drawn rather than supplied. If an icon in the
 same style is produced for it, `26_cartoon_assets.py` takes any flat-colour PNG on a transparent ground and it
