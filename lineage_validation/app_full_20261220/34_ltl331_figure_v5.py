@@ -86,6 +86,43 @@ def aligned_pair(sh, inzoom, g, zb, col, lab, x, y, w, h, gap, cmap="magma_r"):
     return im, lo, hi
 
 
+def paired_grid(sh, inzoom, g, zb, items, x, y, cw, ch, gap, rowgap=0.30, labels=True):
+    """Columns are markers or programmes, the upper row is the cells the 12->16 source gate retains and the
+    lower row those it rejects. Within a column both rows share one colour scale, one window, one point
+    size and one plotting order, so the only thing that differs between them is which cells are drawn.
+    The two rows hold 2,036 and 9,026 cells, so the lower row is denser everywhere: density is the group
+    size, not expression."""
+    ret = g.fwd_retained.to_numpy()
+    for j, (col, lab) in enumerate(items):
+        v = g[col].to_numpy().astype(float)
+        lo, hi = np.nanpercentile(v, [1, 99])
+        hi = max(hi, lo + 1e-9)
+        cx = x + j * (cw + gap)
+        for i, m in enumerate((ret, ~ret)):
+            ax = sh.ax(cx, y + (1 - i) * (ch + rowgap), cw, ch); blank(ax)
+            ax.scatter(inzoom.umap1, inzoom.umap2, s=0.45, c=BG, linewidths=0, rasterized=True)
+            o = np.argsort(v[m])
+            ax.scatter(g.umap1.to_numpy()[m][o], g.umap2.to_numpy()[m][o], s=1.0,
+                       c=np.clip(v[m][o], lo, hi), cmap="magma_r", vmin=lo, vmax=hi, linewidths=0,
+                       rasterized=True)
+            ax.set_xlim(zb[0], zb[1]); ax.set_ylim(zb[2], zb[3])
+            if i == 0:
+                ax.set_title(lab, fontsize=st.FS_SUB, color=st.INK, pad=1.6)
+        sh.text(cx + cw / 2, y - 0.09, f"{lo:.1f}\u2013{hi:.1f}", ha="center", va="center",
+                fontsize=st.FS_MIN, color=st.INK)
+    if labels:
+        for i, (t_, n_) in enumerate((("retained", int(ret.sum())), ("rejected", int((~ret).sum())))):
+            sh.text(x - 0.07, y + (1 - i) * (ch + rowgap) + ch / 2, f"{t_}\n{n_:,}", ha="right",
+                    va="center", fontsize=st.FS_SUB, color=st.INK, linespacing=1.25)
+
+
+def section(sh, y, label):
+    """A rule and three words, so the three parts of the argument are visible without reading the caption."""
+    ax = sh.ax(0.02, y, 7.05, 0.02); blank(ax); ax.set_xlim(0, 1); ax.set_ylim(0, 1)
+    ax.plot([0, 1], [0.5, 0.5], color=st.RULE, lw=0.6, solid_capstyle="butt")
+    sh.text(0.02, y + 0.12, label, fontsize=st.FS_TITLE, color=st.INK, va="center")
+
+
 def field_panel(sh, inzoom, g, zb, x, y, w, h):
     """Where the focal cells are rejected, as the cells' own local rejected fraction: smoothed rejected
     count over smoothed total count on a 56 x 56 grid (sigma 1.6 bins), blank where fewer than 10 cells
@@ -124,9 +161,8 @@ ASSETS = [
     ("i_crossed",     5, (8.00, 0.88, 4.80, 2.75), ""),
     ("j_transport",   5, (0.40, 3.90, 7.00, 2.95), "j"),
     ("l_violins",     5, (7.70, 3.90, 5.10, 2.95), "l"),
-    ("k_field",       6, (0.40, 0.95, 3.00, 3.00), "k"),
-    ("k_ar_axis",     6, (3.70, 0.95, 9.10, 3.00), ""),
-    ("k_programmes",  6, (0.40, 4.20, 12.40, 2.65), ""),
+    ("k_field",       6, (0.40, 1.95, 3.05, 3.85), "k"),
+    ("k_paired",      6, (3.75, 1.75, 9.05, 4.35), ""),
 ]
 
 
@@ -136,16 +172,16 @@ def assets(out, C, flows, fits, gsea, box, S, g, zb, inzoom):
     ZASP = (zb[1] - zb[0]) / (zb[3] - zb[2])
     man = []
 
-    def pairs_row(sh, items, w, h, top=0.34, bottom=0.26):
-        n = 2 * len(items)
-        gp = 0.14
-        cw = (w - 0.24 - (n - 1) * gp) / n
-        chh = min(cw / ZASP, h - top - bottom)
+    def paired_block(sh, items, w, h, left=1.10, gp=0.12, rowgap=0.44):
+        """The slide version of the page's paired grid: columns are markers, the upper row is retained and
+        the lower row rejected, one colour scale per column."""
+        n = len(items)
+        cw = (w - left - 0.18 - (n - 1) * gp) / n
+        chh = min(cw / ZASP, (h - 0.80 - rowgap) / 2)
         cw = chh * ZASP
-        y0 = bottom + (h - top - bottom - chh) / 2
-        x0 = (w - (n * cw + (n - 1) * gp)) / 2
-        for i, (col, lab) in enumerate(items):
-            aligned_pair(sh, inzoom, g, zb, col, lab, x0 + 2 * i * (cw + gp), y0, cw, chh, gp)
+        x0 = left + (w - left - 0.18 - (n * cw + (n - 1) * gp)) / 2
+        y0 = 0.34 + (h - 0.80 - rowgap - 2 * chh) / 2
+        paired_grid(sh, inzoom, g, zb, items, x0, y0, cw, chh, gp, rowgap=rowgap)
 
     def draw(name, w, h):
         sh = st.Sheet(w, h)
@@ -263,10 +299,8 @@ def assets(out, C, flows, fits, gsea, box, S, g, zb, inzoom):
             cb.ax.tick_params(labelsize=st.FS_MIN, length=1.6, color=st.RULE, labelcolor=st.INK, pad=1)
             cb.set_label("local rejected fraction of the same cells", fontsize=st.FS_MIN, labelpad=1,
                          color=st.INK)
-        elif name == "k_ar_axis":
-            pairs_row(sh, [("expr__" + gn, gn) for gn in INT_GENES], w, h)
-        elif name == "k_programmes":
-            pairs_row(sh, [("expr__" + gn, gn) for gn in INT_GENES2] + INT_PROGS, w, h)
+        elif name == "k_paired":
+            paired_block(sh, [("expr__" + gn, gn) for gn in INT_GENES + INT_GENES2] + INT_PROGS, w, h)
         else:
             raise KeyError(name)
         return sh
@@ -323,29 +357,33 @@ def main() -> None:
     eh, ecw = 0.102 * k, 0.118 * k                  # panel e cell
     gc = 0.094 * k                                  # panel g cell
     hs = (SPAN - 8 * 0.055) / 9                     # one global feature UMAP (9 across, always full width)
-    fw = 1.20 * k; fh = fw / ZASP                   # one focal UMAP
-    iw = 0.84 * k; ih = iw / ZASP                   # one integrated UMAP
-    jh = 0.84 * k                                   # one focal-transport chart
+    fw = 1.18 * k; fh = fw / ZASP                   # one focal UMAP
+    ffw = 1.45 * k; ffh = ffw / ZASP                # the rejected-fraction panel, beside the grid
+    gx0 = L + ffw + 0.52                            # where the paired grid starts
+    cwp = (Rr - gx0 - 5 * 0.07) / 6                 # one cell of the paired grid
+    chp = cwp / ZASP
+    jh = 0.80 * k                                   # one focal-transport chart
+    SEC = 0.40                                      # a section rule and its label
     nset = 12
     grh = 0.098 * k                                 # one GSEA row
     gcw = (SPAN - 1.62) / 42                        # one GSEA column
 
     ROWS = [
-        ("a/b", 0.16, 1.60 * k),
+        ("a/b", 0.16, 1.52 * k),
         ("coll", 0.11, bw / ASP + 0.22),
         ("c", 0.16, 2 * ch + 0.38),
         ("d", 0.16, 0.78 * k + 0.30 + 0.34),
         ("e/f", 0.16, len(STATES) * eh + 0.50),
         ("g", 0.16, len(STATES) * gc + 0.38),
-        ("h", 0.16, hs + 0.30),
-        ("i", 0.16, fh + 0.30),
-        ("j/l", 0.16, jh + 0.46),
-        ("k1", 0.16, ih + 0.40),
-        ("k2", 0.13, ih + 0.40),
-        ("m", 0.16, nset * grh + 0.76),
+        ("h", 0.14, hs + 0.30),
+        ("i", 0.14, fh + 0.30),
+        ("j", 0.14, jh + 0.44),
+        ("k", 0.14, max(2 * chp + 0.26 + 0.26, ffh + 0.32)),
+        ("l", 0.14, 0.98 * k + 0.30),
+        ("m", 0.14, nset * grh + 0.76),
     ]
     GAP = 0.09
-    H = 0.12 + sum(t + c for _, t, c in ROWS) + GAP * (len(ROWS) - 1) + 0.15
+    H = 0.12 + sum(t + c for _, t, c in ROWS) + GAP * (len(ROWS) - 1) + 3 * SEC + 0.15
     print(f"  rows need {H:.2f} in = {H * 25.4:.0f} mm at 180 mm wide "
           f"({'fits' if H <= 9.72 else f'{H - 9.72:.2f} in over a 247 mm page'})")
 
@@ -360,6 +398,11 @@ def main() -> None:
 
     def ttl(*_a, **_k):
         return None
+
+    # ================================================================ I. the global landscape
+    cur[0] -= SEC - 0.12
+    section(sh, cur[0] + 0.06, "I   the global cellular landscape")
+    cur[0] -= 0.06
 
     # ---------------------------------------------------------------- a, b
     t, y = row(*ROWS[0][1:])
@@ -406,6 +449,11 @@ def main() -> None:
     S.to_csv(sd / "d_side_composition.tsv", sep="\t", index=False)
     sh.panel("d", 0.02, t)
 
+    # ================================================================ II. state-specific correspondence
+    cur[0] -= SEC - 0.10
+    section(sh, cur[0] + 0.06, "II   state-specific correspondence")
+    cur[0] -= 0.06
+
     # ---------------------------------------------------------------- e, f
     t, y = row(*ROWS[4][1:])
     ey = y + 0.50
@@ -433,12 +481,12 @@ def main() -> None:
     # ---------------------------------------------------------------- g
     t, y = row(*ROWS[5][1:])
     gw = len(STATES) * gc
-    im_g = V.panel_g(sh, fits, flows, L + 0.14, y, gc, spread(7, gw, SPAN - 0.14 - 0.70))
+    im_g = V.panel_g(sh, fits, flows, L + 0.14, y, gc, spread(7, gw, SPAN - 0.14 - 0.60))
     sh.panel("g", 0.02, t)
-    ca = sh.ax(Rr - 0.52, y + 0.05, 0.040, gw - 0.10)
+    ca = sh.ax(Rr - 0.48, y + 0.05, 0.036, gw - 0.10)
     cbg = plt.colorbar(im_g, cax=ca); cbg.outline.set_visible(False)
     cbg.ax.tick_params(labelsize=st.FS_MIN, length=1.5, color=st.RULE, labelcolor=st.INK)
-    cbg.set_label("share of row", fontsize=st.FS_MIN, labelpad=12, color=st.INK)
+    cbg.set_label("share of row", fontsize=st.FS_MIN, labelpad=10, color=st.INK)
 
     # ---------------------------------------------------------------- h: the global Feature UMAPs
     t, y = row(*ROWS[6][1:])
@@ -447,6 +495,11 @@ def main() -> None:
     sh.panel("h", 0.02, t)
 
     # ---------------------------------------------------------------- i, j
+    # ================================================================ III. the focal population
+    cur[0] -= SEC - 0.10
+    section(sh, cur[0] + 0.06, "III   the 12 wk AR-low PRAD population")
+    cur[0] -= 0.06
+
     t, y = row(*ROWS[7][1:])
     V.panel_h(sh, C, g, zb, L, y, fw, fh, 0.12)
     sh.panel("i", 0.02, t)
@@ -456,44 +509,37 @@ def main() -> None:
 
     # ---------------------------------------------------------------- j: where the focal mass comes and goes
     t, y = row(*ROWS[8][1:])
-    jw = 1.46 * k
-    Ti = V.panel_i(sh, L + 1.10, y + 0.30, jw, jh - 0.12)
+    jx = L + 1.18
+    jw = (Rr - jx - 0.22) / 2
+    Ti = V.panel_i(sh, jx, y + 0.28, jw, jh)
     for ax_ in sh.fig.axes[-2:]:
         ax_.set_xlabel("")
-    sh.text(L + 1.10 + jw + 0.06, y + 0.10, "retained \u2192 retained mass", ha="center",
+    sh.text(jx + jw + 0.11, y + 0.08, "retained \u2192 retained mass", ha="center",
             fontsize=st.FS_MIN, color=st.INK)
     Ti.to_csv(sd / "j_focal_transport.tsv", sep="\t")
     sh.panel("j", 0.02, t)
-    lx = L + 1.10 + 2 * jw + 0.52
-    Tl = V.panel_l(sh, g, lx + 0.30, y + 0.22, Rr - lx - 0.34, jh + 0.10)
-    Tl.to_csv(sd / "l_programmes.tsv", sep="\t")
-    sh.panel("l", lx + 0.02, t)
 
     # ---------------------------------------------------------------- k: rejection x expression
     t, y = row(*ROWS[9][1:])
-    ig = spread(7, iw)
-    im_fd, frac = field_panel(sh, inzoom, g, zb, L, y + 0.16, iw, ih - 0.16)
+    gy = y + 0.26
+    im_fd, frac = field_panel(sh, inzoom, g, zb, L + 0.02, gy + (2 * chp + 0.26 - ffh), ffw, ffh)
     sh.panel("k", 0.02, t)
-    ckf = sh.ax(L + 0.06, y + 0.04, iw - 0.12, 0.045)
+    ckf = sh.ax(L + 0.10, gy + 0.06, ffw - 0.18, 0.045)
     cbf = plt.colorbar(im_fd, cax=ckf, orientation="horizontal"); cbf.outline.set_visible(False)
     cbf.set_ticks([0, 0.5, 1.0])
     cbf.ax.tick_params(labelsize=st.FS_MIN, length=1.5, color=st.RULE, labelcolor=st.INK, pad=1)
-    cbf.set_label("local rejected fraction", fontsize=st.FS_MIN, labelpad=1, color=st.INK)
-    for i, gene in enumerate(INT_GENES):
-        aligned_pair(sh, inzoom, g, zb, "expr__" + gene, gene,
-                     L + (1 + 2 * i) * (iw + ig), y, iw, ih, ig)
+    cbf.set_label("local rejected fraction of the same cells", fontsize=st.FS_MIN, labelpad=1,
+                  color=st.INK)
     pd.DataFrame(frac).to_csv(sd / "k_local_rejected_fraction.tsv", sep="\t")
 
+    items = [("expr__" + gn, gn) for gn in INT_GENES + INT_GENES2] + INT_PROGS
+    paired_grid(sh, inzoom, g, zb, items, gx0, gy, cwp, chp, 0.07, rowgap=0.26)
+
+    # ---------------------------------------------------------------- l: the programme scores
     t, y = row(*ROWS[10][1:])
-    items2 = [("expr__" + gn, gn) for gn in INT_GENES2] + INT_PROGS
-    ig2 = spread(2 * len(items2), iw)
-    for i, (col, lab) in enumerate(items2):
-        aligned_pair(sh, inzoom, g, zb, col, lab, L + 2 * i * (iw + ig2), y + 0.24, iw, ih, ig2)
-    kf2 = sh.ax(L, y + 0.01, SPAN, 0.18); blank(kf2)
-    kf2.set_xlim(0, 1); kf2.set_ylim(0, 1)
-    kf2.text(0.0, 0.5, "k, l: retained and rejected are the 12\u219216 source gate on the same 11,062 cells; "
-                       "the 8\u219212 gate is a separate decision and is never merged with it",
-             va="center", fontsize=4.6, color=st.INK)
+    Tl = V.panel_l(sh, g, L + 0.46, y + 0.22, Rr - L - 0.46, ROWS[10][2] - 0.30)
+    Tl.to_csv(sd / "l_programmes.tsv", sep="\t")
+    sh.panel("l", 0.02, t)
 
     # ---------------------------------------------------------------- m: the global GSEA heatmap
     t, y = row(*ROWS[11][1:])

@@ -2352,6 +2352,56 @@ lambda 1, the existing within-side split null. The rejection drawn in k and l is
 12 -> 16** throughout; the 8 -> 12 gate is a separate decision and the two are never merged, which the panel
 says on its own face.
 
+### 9.26 Layout refinement: the paired grid, three sections, no new science (F1-F3, 2026-12-29)
+
+User instruction: the scientific content is approved; this is layout only. Pair retained and rejected
+explicitly, reorganise into three sections with a fixed reading order, widen the GSEA heatmap, remove
+blank regions, keep every panel, metric and number.
+
+**1. Panel k is now a grid, not a run of side-by-side pairs.** Columns are the six markers and programmes
+(NKX3-1, AR, FOLH1, KLK3, PRAD programme, AD programme); the upper row is the cells the 12 -> 16 source
+gate retains, the lower row those it rejects. Within a column both rows share one colour scale, one
+window, one point size, one plotting order and one grey background, so the only thing that differs is
+which cells are drawn. Row labels carry the counts (2,036 / 9,026) and the 1st-99th percentile range is
+printed once per column. The colour scales are **not** normalised per group. The rejected row holds 4.4x
+more cells and is therefore denser everywhere: that is group size, not expression, and it is said in the
+caption rather than on the panel. The local rejected-fraction panel sits immediately to the left of the
+grid with its own horizontal colour bar, so it precedes the paired block without interrupting it.
+
+**2. Three sections, with a rule and a label each**, and the reading order the brief sets:
+
+| section | panels |
+|---|---|
+| I the global cellular landscape | a design, b joint UMAP + the eight collections, c the fourteen gate UMAPs, d the alluvial |
+| II state-specific correspondence | e state rejection, f mass decomposition, g the seven transport matrices, h the nine global Feature UMAPs |
+| III the 12 wk AR-low PRAD population | i focal UMAPs + the four-category gate comparison, j incoming and outgoing mass, k the paired grid, l the programme violins, m the global GSEA heatmap |
+
+The violins moved out of j's row to sit after k, so transport and molecular panels no longer alternate:
+focal population -> rejection decisions -> transport destinations -> paired molecular -> quantitative
+molecular -> GSEA context. Letters follow that order.
+
+**3. Blank regions removed.** g's matrices took back the 0.18 in the colour bar was holding and its label
+now clears the page edge; k lost a 0.46 in dead band under the grid; l spans the full text width instead
+of leaving two inches of white beside it; the explanatory line under k was deleted from the figure and
+moved to the caption, per the standing rule that notes belong in captions.
+
+**Page: 180 x 537 mm.** Still computed from the rows and printed on every run, still two journal pages
+tall, still `--scale` if it must fit one. Nothing was shrunk to make it fit.
+
+**Three rendered inspections.** F1 established the paired grid and the sections (the caption line ran off
+the right edge; l left a blank quarter-page; the k row's height was computed from a cell size the grid did
+not use). F2 fixed those three. F3 recovered g's colour-bar label, closed k's dead band and gave the
+section labels air; the slide assets were then rebuilt and slide 28 inspected.
+
+**Deck: `Progress_report2026_1229_fig4_ltl331_v6.pptx`, 28 slides.** Slide 28 now carries the same paired
+structure as the page: the rejected-fraction panel at the left, the 6 x 2 grid beside it, as two separately
+inserted pictures. Sixteen plots in all, each rendered at its slide size; the script reopens the file and
+asserts the count per slide (3 / 2 / 3 / 2 / 4 / 2). No unrelated slide was touched.
+
+**Nothing scientific changed.** No OT, no preprocessing, no UMAP coordinates, no rejection decision, no
+transported mass, no new metric or model, no marker redefined, no panel removed, violins still violins,
+significance annotations and the depth qualifications unchanged.
+
 ### 8.9 Figure 3 with the authors' fibroblast subtypes, and the complete supplementary set (2026-12-28)
 
 User request 2026-12-28 (complete cell-type reporting, heart / library robustness, no merged 'other fib.'). Code
