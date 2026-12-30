@@ -533,7 +533,7 @@ def supplement(out, sd, C, flows, fits, box, S, g):
     """What the main figure gave up when it narrowed: the fourteen gate UMAPs and the fourteen state
     matrices, both at full size, and the assessment that chose the focus - every candidate, not only the
     one taken."""
-    W, H = 7.09, 8.50
+    W, H = 7.09, 10.10
     sh = st.Sheet(W, H)
     cur = H - 0.10
     GAP = 0.13
@@ -609,6 +609,42 @@ def supplement(out, sd, C, flows, fits, box, S, g):
         kk.scatter([0.10], [0.94 - i * 0.118], s=9, c=SCOL[s_], linewidths=0)
         kk.text(0.26, 0.94 - i * 0.118, str(i + 1), va="center", fontsize=st.FS_MIN, color=st.INK)
     A.to_csv(sd / "s_candidates.tsv", sep="\t", index=False)
+
+    # e: the depth diagnostics, kept here rather than beside every panel of the main figure
+    t, y = row(0.34, 1.36)      # 0.34 for the two sub-panel titles each draws above itself
+    Tadj = panel_adjusted(sh, 1.30, y + 0.26, 1.80, 1.10)
+    Tadj.to_csv(sd / "s_depth_adjusted_effects.tsv", sep="\t", index=False)
+    MM = pd.read_csv(ASSESS / "focal_depth_matched.tsv", sep="\t").set_index("term")
+    mx = sh.ax(3.90, y + 0.26, 1.40, 1.10)
+    kk = list(Tadj.term); yy = np.arange(len(kk))[::-1]
+    mx.axvline(0.5, color=st.RULE, lw=st.LW_REF)
+    for i_, t_ in enumerate(kk):
+        a0, a1 = MM.loc[t_, "auroc_all"], MM.loc[t_, "auroc_matched"]
+        mx.plot([a0, a1], [yy[i_]] * 2, color=st.NEUTRAL, lw=0.7, solid_capstyle="round", zorder=1)
+        mx.scatter([a0], [yy[i_]], s=7, facecolors="white", edgecolors=st.RULE, linewidths=0.5, zorder=3)
+        mx.scatter([a1], [yy[i_]], s=11, color=st.INK, zorder=4, linewidths=0)
+    mx.set_yticks([]); mx.set_xlim(0.28, 0.72); mx.set_xticks([0.3, 0.4, 0.5, 0.6, 0.7])
+    mx.tick_params(axis="x", labelsize=4.8, length=1.6, color=st.RULE, labelcolor=st.INK)
+    mx.set_xlabel("AUROC", fontsize=st.FS_AXLAB, labelpad=1)
+    for s2 in ("top", "right", "left"):
+        mx.spines[s2].set_visible(False)
+    mx.spines["bottom"].set_linewidth(st.LW_AXIS); mx.spines["bottom"].set_color(st.RULE)
+    mx.set_title("open: all cells \u00b7 filled: 2,036 pairs matched on\nlog10 counts (its own AUROC then "
+                 "0.500)", fontsize=st.FS_SUB, color=st.INK, pad=2.0, linespacing=1.3)
+    sh.panel("e", 0.02, t)
+    ttl(sh, 0.16, t, "depth diagnostics")
+    sh.text(5.44, y + 1.18,
+            "The 0.05 dex caliper was chosen\n"
+            "here, not taken from a source. It\n"
+            "changes nothing: 0.01 to 0.20 dex\n"
+            "all give 2,036 pairs, because the\n"
+            "2,036 retained cells bind first, and\n"
+            "PRAD stays at 0.598-0.599. The\n"
+            "matching order matters more - PRAD\n"
+            "0.584-0.599 over three seeds - so\n"
+            "read these as 0.59 +/- 0.01.",
+            fontsize=4.6, color=st.INK, va="top", linespacing=1.5)
+
     assert cur > 0.02, f"the supplement overflows: {cur:.3f} in"
     print(f"  supplement: {cur:.3f} in left at the foot")
     sh.save(out, "FigureS6_ltl331_v2_supplement", dpi=400)

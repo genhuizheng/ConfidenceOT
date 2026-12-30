@@ -2129,9 +2129,12 @@ seven pairs on both sides; **a middle collection carries two independent gates, 
 transported retained-to-retained mass itself and is never rescaled per pair** - the marginals are uniform,
 so a state's nominal mass is its share of that side's cells. **(e)** Rejected fraction of each state on
 each fitted side; grey is no cell of that state there, a dotted outline is fewer than 30 cells, s and t
-are the source and target sides. **The null for every rejection fraction in this figure is 1%**: the fit sets its
-rejection cost so that a side split against itself accepts at least 0.99 (`calibration` in `fit.json`),
-so 29.5% and 81.6% are 30 and 80 times the rate the gate rejects when there is nothing to reject. **(f)** Where each source state's own nominal mass goes, all eight states
+are the source and target sides. The rejection cost of each fit is set by a
+**calibration target**: within-sample split-null raw acceptance of at least 0.99 (`calibration` in
+`fit.json`). That is a property of the calibration procedure on splits of one sample. It is **not** a
+validated background rate for cross-time comparisons, and the fractions here are not fold-changes
+over a universal 1% null; the calibration curves and their held-out behaviour are reported
+separately in the supplement. **(f)** Where each source state's own nominal mass goes, all eight states
 by all seven pairs: retained to retained within the same state, retained to retained to other states,
 transported to a rejected partner, never transported. The four are a partition because no cell's
 transported mass exceeds its nominal 1/n, which was verified on all fourteen sides. **(g)** State to state
@@ -2139,18 +2142,27 @@ mass, row-normalised, with each pair's absolute total printed above; **a red fra
 0.10**, set before drawing, and the absolute matrices are in the supplement. **(h)** The focal population,
 AR-low PRAD at 12 weeks (11,062 cells), in the focal region of the same UMAP and in each of its two fits,
 with the two gates crossed per cell. **(i)** Its own retained-to-retained mass, in from 8 weeks and out to
-16 weeks, as absolute mass with the conditional share printed. **(j)** The same cells and region, AR axis
-then NE. **(k)** Rejected versus retained inside author cluster 0 at 12 weeks as the source of 12 to 16
-weeks (8,466 versus 1,316 cells), Wilcoxon with BH; **all 105 ribosomal and mitochondrial genes are kept
-and marked, nothing was removed**. **(l)** Programme score of the same cells, retained in grey against rejected in red, with the
-significance of the **depth-adjusted** test above each pair (*** p < 0.001, ** < 0.01, * < 0.05, ns above;
-the p is from `rejected ~ programme + log10 counts + log10 genes + mito`) and the depth-matched AUROC
-under each programme. **A star is cheap at n = 11,062**: Proliferation reaches *** on a matched AUROC of
-0.45, so the pair is what is read, never the stars alone. The matching is 1:1 on log10 total counts within 0.05 dex, a caliper chosen here
-rather than taken from a source: it changes nothing, because the 2,036 retained cells bind before the
-caliper does (0.01 to 0.20 dex all give 2,036 pairs and PRAD 0.598-0.599). The greedy matching order
-moves it more than the caliper: over three seeds PRAD is 0.584-0.599, so read these as 0.59 +/- 0.01. **Every cell-level contrast here is exploratory: one tumour per collection means
-cells are not biological replicates.** Rejection is a statement about correspondence in this geometry, not
+16 weeks, as absolute mass with the conditional share printed. **(i)** Its own retained-to-retained mass, in from 8 weeks and out to 16 weeks, as absolute mass with
+the conditional share printed, and the same cells and region for the AR axis then NE. **(j)** Rejected
+versus retained inside author cluster 0 at 12 weeks as the source of 12 to 16 weeks (8,466 versus 1,316
+cells), Wilcoxon with BH; **all 105 ribosomal and mitochondrial genes are kept and marked, nothing was
+removed**. **(k)** Hallmark GSEA already computed for that same contrast, cell-level ranking, sets at
+FDR < 0.05; dot area is (|NES| x 2.4)^1.7, filled below FDR 0.05 and hollow above, coloured by direction.
+**(l)** Programme-score distributions of retained and rejected cells with significance brackets
+(*** p < 0.001, ** < 0.01, * < 0.05, ns above). **Those p values are covariate-adjusted association p
+values over cells** from `rejected ~ programme + log10 counts + log10 genes + mito`; they are not a test
+between biological replicates.
+
+**Technical disclosure.** Sequencing depth is associated with rejection in this population (total counts
+reach AUROC 0.664 for the forward gate). Every molecular association attenuates after adjusting for depth
+and mitochondrial fraction, and what survives is modest: depth-matched AUROC 0.59 +/- 0.01 for PRAD, 0.57
+for the AD programme, 0.59 for NKX3-1, while the Neuroendocrine panel's association disappears
+(adjusted OR 1.04, p = 0.38). **There is one tumour per collection, so cells are not biological
+replicates and every molecular comparison here is exploratory.** The full depth analysis - unadjusted and
+adjusted odds ratios, matched AUROCs, the caliper sensitivity and the candidate assessment - is in the
+supplement, not repeated beside the panels.
+
+Rejection is a statement about correspondence in this geometry, not
 about cell death, and these are not observed transitions.
 
 ### 9.23 Metric audit (user, /execution-fidelity, 2026-12-29)
