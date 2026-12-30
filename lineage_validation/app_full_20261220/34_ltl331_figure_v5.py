@@ -116,12 +116,6 @@ def paired_grid(sh, inzoom, g, zb, items, x, y, cw, ch, gap, rowgap=0.30, labels
                     va="center", fontsize=st.FS_SUB, color=st.INK, linespacing=1.25)
 
 
-def section(sh, y, label):
-    """Three words at the left margin. No rule: the user asked for none, so the sections are set off by
-    the space around them and by the label alone."""
-    sh.text(0.02, y + 0.12, label, fontsize=st.FS_TITLE, color=st.INK, va="center")
-
-
 def field_panel(sh, inzoom, g, zb, x, y, w, h):
     """Where the focal cells are rejected, as the cells' own local rejected fraction: smoothed rejected
     count over smoothed total count on a 56 x 56 grid (sigma 1.6 bins), blank where fewer than 10 cells
@@ -362,7 +356,6 @@ def main() -> None:
     cwp = (Rr - gx0 - 5 * 0.07) / 6                 # one cell of the paired grid
     chp = cwp / ZASP
     jh = 0.80 * k                                   # one focal-transport chart
-    SEC = 0.40                                      # a section rule and its label
     nset = 12
     grh = 0.098 * k                                 # one GSEA row
     gcw = (SPAN - 1.62) / 42                        # one GSEA column
@@ -382,7 +375,7 @@ def main() -> None:
         ("m", 0.14, nset * grh + 0.76),
     ]
     GAP = 0.09
-    H = 0.12 + sum(t + c for _, t, c in ROWS) + GAP * (len(ROWS) - 1) + 3 * SEC + 0.15
+    H = 0.12 + sum(t + c for _, t, c in ROWS) + GAP * (len(ROWS) - 1) + 0.15
     print(f"  rows need {H:.2f} in = {H * 25.4:.0f} mm at 180 mm wide "
           f"({'fits' if H <= 9.72 else f'{H - 9.72:.2f} in over a 247 mm page'})")
 
@@ -398,10 +391,6 @@ def main() -> None:
     def ttl(*_a, **_k):
         return None
 
-    # ================================================================ I. the global landscape
-    cur[0] -= SEC - 0.12
-    section(sh, cur[0] + 0.06, "I   the global cellular landscape")
-    cur[0] -= 0.06
 
     # ---------------------------------------------------------------- a, b
     t, y = row(*ROWS[0][1:])
@@ -448,10 +437,6 @@ def main() -> None:
     S.to_csv(sd / "d_side_composition.tsv", sep="\t", index=False)
     sh.panel("d", 0.02, t)
 
-    # ================================================================ II. state-specific correspondence
-    cur[0] -= SEC - 0.10
-    section(sh, cur[0] + 0.06, "II   state-specific correspondence")
-    cur[0] -= 0.06
 
     # ---------------------------------------------------------------- e, f
     t, y = row(*ROWS[4][1:])
@@ -494,10 +479,6 @@ def main() -> None:
     sh.panel("h", 0.02, t)
 
     # ---------------------------------------------------------------- i, j
-    # ================================================================ III. the focal population
-    cur[0] -= SEC - 0.10
-    section(sh, cur[0] + 0.06, "III   the 12 wk AR-low PRAD population")
-    cur[0] -= 0.06
 
     t, y = row(*ROWS[7][1:])
     V.panel_h(sh, C, g, zb, L, y, fw, fh, 0.12)

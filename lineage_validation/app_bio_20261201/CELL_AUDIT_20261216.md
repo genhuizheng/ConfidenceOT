@@ -2368,7 +2368,7 @@ more cells and is therefore denser everywhere: that is group size, not expressio
 caption rather than on the panel. The local rejected-fraction panel sits immediately to the left of the
 grid with its own horizontal colour bar, so it precedes the paired block without interrupting it.
 
-**2. Three sections**, each marked by a three-word label at the left margin and the space around it, and the reading order the brief sets (the dividing rules of F1-F3 were removed at the user's request, 2026-12-29):
+**2. The reading order the brief sets.** The three parts are a property of the order, not of any mark on the page: the dividing rules, then the I / II / III headings, then the wider gap at each boundary were all removed at the user's request (2026-12-29), so every row is spaced alike and nothing divides the figure:
 
 | section | panels |
 |---|---|
@@ -2385,7 +2385,7 @@ now clears the page edge; k lost a 0.46 in dead band under the grid; l spans the
 of leaving two inches of white beside it; the explanatory line under k was deleted from the figure and
 moved to the caption, per the standing rule that notes belong in captions.
 
-**Page: 180 x 537 mm.** Still computed from the rows and printed on every run, still two journal pages
+**Page: 180 x 506 mm** (537 mm before the section marks came out). Still computed from the rows and printed on every run, still two journal pages
 tall, still `--scale` if it must fit one. Nothing was shrunk to make it fit.
 
 **Three rendered inspections.** F1 established the paired grid and the sections (the caption line ran off
